@@ -1,0 +1,21 @@
+{
+  "name": "agent-authentication",
+  "version": "1.0.0",
+  "description": "Auth Gateway handling M365 SSO and Proxying",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.6",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-session": "^1.18.0",
+    "http-proxy-middleware": "^3.0.0",
+    "passport": "^0.7.0",
+    "passport-microsoft": "^2.1.0",
+    "pg": "^8.11.5"
+  }
+}

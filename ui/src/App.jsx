@@ -1,0 +1,53 @@
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider } from '@/contexts/AuthContext';
+import { ThemeProvider } from '@/app/ThemeProvider';
+import ProtectedRoute from '@/components/ProtectedRoute';
+import Layout from '@/components/ui/Layout';
+
+// Feature Routes - These could be React.lazy() if the bundle scaled significantly
+import Login from '@/features/auth/Login';
+import AppsPage from '@/features/dashboard/AppsPage';
+import AgentSettingsPage from '@/features/dashboard/AgentSettingsPage';
+import SettingsPage from '@/features/settings/SettingsPage';
+import ClientAnalyzerRoutes from '@/features/agent-client-analyzer/routes';
+
+function App() {
+  return (
+    <ThemeProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <Routes>
+            {/* Public Authentication Route */}
+            <Route path="/login" element={<Login />} />
+            
+            {/* Protected Platform Routes */}
+            <Route path="/" element={
+              <ProtectedRoute>
+                <Layout />
+              </ProtectedRoute>
+            }>
+              {/* Central Dashboard */}
+              <Route index element={<AppsPage />} />
+              
+              {/* Settings / User Management */}
+              <Route path="settings" element={<SettingsPage />} />
+              
+              {/* Agent Feature Modules (To be configured per agent) */}
+              <Route path="agents/agent-client-analyzer/*" element={<ClientAnalyzerRoutes />} />
+              
+              {/* Generic Agent Settings */}
+              <Route path="agents/:agentName/settings" element={<AgentSettingsPage />} />
+              
+              {/* Other apps can dynamically fall back, or be explicitly mapped */}
+              <Route path="agents/:agentId" element={<div className="p-8 text-center text-xl mt-20">App Module UI Not Scaffolded Yet</div>} />
+              
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </BrowserRouter>
+    </ThemeProvider>
+  );
+}
+
+export default App;

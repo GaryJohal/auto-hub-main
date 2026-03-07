@@ -1,0 +1,129 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15
+    container_name: agent_postgres_db
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: agent_rbac
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init_db.sql:/docker-entrypoint-initdb.d/init_db.sql
+    networks:
+      - agent-net
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U admin -d agent_rbac" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: agent_caddy_proxy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - agent-net
+    depends_on:
+      - ui
+
+  ui:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+    container_name: agent_ui
+    environment:
+      - NODE_ENV=development
+      # Use docker internal host mapping for local dev API calls if BFF makes external-like calls, but generally BFF talks to internal services
+    networks:
+      - agent-net
+    depends_on:
+      db:
+        condition: service_healthy
+
+  agent-authentication:
+    build:
+      context: ./agent-authentication
+      dockerfile: Dockerfile
+    container_name: agent_authentication_service
+    env_file:
+      - ./agent-authentication/.env
+    ports:
+      - "4000:4000"
+    networks:
+      - agent-net
+    depends_on:
+      db:
+        condition: service_healthy
+
+  automation-hub-service:
+    build:
+      context: ./automation-hub-service
+      dockerfile: Dockerfile
+    container_name: automation_hub_service
+    environment:
+      - PORT=4001
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=admin
+      - DB_PASSWORD=password
+      - DB_NAME=agent_rbac
+    ports:
+      - "4001:4001"
+    networks:
+      - agent-net
+    depends_on:
+      db:
+        condition: service_healthy
+
+  agent-client-analyzer:
+    build:
+      context: ./agent-client-analyzer
+      dockerfile: Dockerfile
+    container_name: agent_client_analyzer_service
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=admin
+      - DB_PASSWORD=password
+      - DB_NAME=agent_rbac
+    networks:
+      - agent-net
+    depends_on:
+      db:
+        condition: service_healthy
+
+  agent-digital-qbr:
+    build:
+      context: ./agent-digital-qbr
+      dockerfile: Dockerfile
+    container_name: agent_digital_qbr_service
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=admin
+      - DB_PASSWORD=password
+      - DB_NAME=agent_rbac
+    networks:
+      - agent-net
+    depends_on:
+      db:
+        condition: service_healthy
+
+networks:
+  agent-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:
