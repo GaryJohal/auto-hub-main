@@ -12,7 +12,7 @@ exports.getAllAgents = async (req, res) => {
 
 exports.createAgent = async (req, res) => {
   try {
-    const { name, display_name, description, icon, version, tags } = req.body;
+    const { name, display_name, description, icon, version, tags, status } = req.body;
     
     // Validate required fields
     if (!name) {
@@ -20,8 +20,8 @@ exports.createAgent = async (req, res) => {
     }
 
     const insertQuery = `
-      INSERT INTO agents (name, display_name, description, icon, version, tags)
-      VALUES ($1, $2, $3, $4, $5, $6)
+      INSERT INTO agents (name, display_name, description, icon, version, tags, status)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
       RETURNING *
     `;
     
@@ -31,7 +31,8 @@ exports.createAgent = async (req, res) => {
       description || '', 
       icon || null,
       version || '1.0.0',
-      tags || []
+      tags || [],
+      status || 'In Development'
     ]);
 
     res.status(201).json(result.rows[0]);

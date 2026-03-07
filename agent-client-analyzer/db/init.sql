@@ -163,6 +163,8 @@ CREATE TABLE integration_sources (
     CONSTRAINT uq_integration_source_definition UNIQUE (integration_definition_id)
 );
 
+
+
 CREATE INDEX idx_integration_sources_definition ON integration_sources (integration_definition_id);
 
 

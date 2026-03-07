@@ -60,7 +60,8 @@ def get_tickets(count: int = 50, ticket_type_id: Optional[int] = None, page_no: 
     """
     params = {
         "count": count,
-        "page_no": page_no
+        "page_no": page_no,
+        "paginate": True
     }
     
     if ticket_type_id is not None:
@@ -68,14 +69,39 @@ def get_tickets(count: int = 50, ticket_type_id: Optional[int] = None, page_no: 
         
     return _make_api_request("Tickets", params=params)
 
-def get_clients(count: int = 50, page_no: int = 1, **kwargs) -> Dict[str, Any]:
+def get_clients_from_sql(sql_query: str) -> Dict[str, Any]:
+    """
+    Retrieves clients using a raw SQL statement via HaloPSA's report engine.
+    Ensures that the output matches the expected format (id, name, etc.).
+    """
+    res = execute_report_sql(sql_query)
+    if not res.get("success"):
+        return res
+        
+    # The UI and import logic expect at least 'id' and 'name'
+    # The execute_report_sql returns an array of dicts mimicking the database columns.
+    return {
+        "success": True,
+        "status_code": res.get("status_code", 200),
+        "data": res.get("data", []),
+        "error": None
+    }
+
+
+def get_clients(count: int = 1000, page_no: int = 1, **kwargs) -> Dict[str, Any]:
     """
     Retrieves a list of clients in HaloPSA.
     Accepts arbitrary filter overrides via kwargs.
+    If 'sql_query' is provided, delegates to raw SQL extraction instead.
     """
+    sql_query = kwargs.pop("sql_query", None)
+    if sql_query and str(sql_query).strip():
+        return get_clients_from_sql(sql_query)
+        
     params = {
         "count": count,
-        "page_no": page_no
+        "page_no": page_no,
+        "paginate": False
     }
     
     # Merge any dynamically passed filters from UI
@@ -92,7 +118,8 @@ def get_users(count: int = 50, page_no: int = 1) -> Dict[str, Any]:
     """
     params = {
         "count": count,
-        "page_no": page_no
+        "page_no": page_no,
+        "paginate": True
     }
     return _make_api_request("Agent", params=params)
 
@@ -197,10 +224,10 @@ def execute_report_sql(sql_query: str) -> Dict[str, Any]:
     Executes a custom SQL query via the HaloPSA Report endpoint.
     Handles Halo's 200 OK wrapper around SQL syntax errors.
     """
-    payload = {
+    payload = [{
         "sql": sql_query,
         "_loadreportonly": True
-    }
+    }]
     
     try:
         response = _make_api_request("Report", method="POST", payload=payload)

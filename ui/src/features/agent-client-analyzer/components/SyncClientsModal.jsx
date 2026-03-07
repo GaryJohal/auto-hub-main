@@ -24,6 +24,10 @@ export default function SyncClientsModal({ onClose, onImportSuccess }) {
     page_no: 1
   });
   
+  // Custom SQL Setup
+  const [useSql, setUseSql] = useState(false);
+  const [sqlQuery, setSqlQuery] = useState("SELECT aarea as id, aareadesc as name FROM Area");
+  
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
 
@@ -50,12 +54,16 @@ export default function SyncClientsModal({ onClose, onImportSuccess }) {
         
         const currentFilters = { 
           ...filters, 
-          page_no: isLoadMore ? filters.page_no + 1 : 1 
         };
+        
+        let targetParams = { ...currentFilters };
+        if (useSql && (sourceConfig === 'halo-psa' || sourceConfig === 'halopsa')) {
+           targetParams = { sql_query: sqlQuery };
+        }
         
         // Pass dynamic keyword arguments directly to backend Tool payload
         const payload = {
-            params: currentFilters
+            params: targetParams
         };
         
         const res = await analyzerClient.post('/clients/sync', payload);
@@ -83,7 +91,7 @@ export default function SyncClientsModal({ onClose, onImportSuccess }) {
            }
            
            // If we get back exactly 50 or more, there might be another page
-           setHasMore(fetchedClients.length >= 50);
+           setHasMore(false);
         } else {
            throw new Error("Invalid response format from sync endpoint.");
         }
@@ -186,25 +194,62 @@ export default function SyncClientsModal({ onClose, onImportSuccess }) {
                              {/* Halo PSA Specific params */}
                              {(sourceConfig === 'halo-psa' || sourceConfig === 'halopsa') ? (
                                 <>
-                                  <div className="flex flex-col gap-1">
-                                      <label className="text-sm text-text-secondary">Search Keyword</label>
-                                      <input 
-                                          type="text" 
-                                          value={filters.search}
-                                          onChange={e => setFilters(f => ({ ...f, search: e.target.value }))}
-                                          placeholder="e.g. Acme Corp..."
-                                          className="bg-background-tertiary border border-glass-border text-text-primary rounded-lg px-3 py-2 text-sm outline-none focus:border-brand"
-                                      />
+                                  {/* Toggle SQL Mode */}
+                                  <div className="flex items-center gap-3 mb-2 p-3 bg-white/5 border border-glass-border rounded-lg">
+                                    <label className="text-sm font-medium text-text-secondary flex-1">Data Retrieval Method - HALO PSA</label>
+                                    
+                                    <div className="flex bg-background-tertiary rounded-lg p-1 border border-glass-border">
+                                       <button 
+                                         className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${!useSql ? 'bg-brand text-white shadow-sm' : 'text-text-muted hover:text-text-primary'}`}
+                                         onClick={() => setUseSql(false)}
+                                       >
+                                         Standard UI
+                                       </button>
+                                       <button 
+                                         className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${useSql ? 'bg-brand text-white shadow-sm' : 'text-text-muted hover:text-text-primary'}`}
+                                         onClick={() => setUseSql(true)}
+                                       >
+                                         Raw SQL
+                                       </button>
+                                    </div>
                                   </div>
-                                  <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer mt-2">
-                                      <input 
-                                          type="checkbox"
-                                          checked={filters.includeinactive}
-                                          onChange={e => setFilters(f => ({ ...f, includeinactive: e.target.checked }))}
-                                          className="rounded border-glass-border bg-background-tertiary text-brand focus:ring-brand focus:ring-offset-background"
-                                      />
-                                      Include Inactive Customers
-                                  </label>
+                                    <span className='text-xs'>Standard UI fetches top 1000 clients, for more control use Raw SQL</span>
+
+                                  {!useSql ? (
+                                    <div className="animate-in fade-in slide-in-from-top-1">
+                                      <div className="flex flex-col gap-1">
+                                          <label className="text-sm text-text-secondary">Search Keyword</label>
+                                          <input 
+                                              type="text" 
+                                              value={filters.search}
+                                              onChange={e => setFilters(f => ({ ...f, search: e.target.value }))}
+                                              placeholder="e.g. Acme Corp..."
+                                              className="bg-background-tertiary border border-glass-border text-text-primary rounded-lg px-3 py-2 text-sm outline-none focus:border-brand"
+                                          />
+                                      </div>
+                                      <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer mt-2">
+                                          <input 
+                                              type="checkbox"
+                                              checked={filters.includeinactive}
+                                              onChange={e => setFilters(f => ({ ...f, includeinactive: e.target.checked }))}
+                                              className="w-4 h-4 rounded border-glass-border bg-background-tertiary accent-brand"
+                                          />
+                                          Include Inactive Customers
+                                      </label>
+                                    </div>
+                                  ) : (
+                                    <div className="animate-in fade-in slide-in-from-bottom-1 flex flex-col gap-2">
+                                       <label className="text-sm text-text-secondary">Custom SQL Query</label>
+                                       <div className="text-xs text-brand/80 bg-brand/10 p-2 rounded border border-brand/20">The statement must alias a client ID column as <code>id</code> and a name column as <code>name</code>. Example:</div>
+                                       <textarea
+                                         rows="4"
+                                         value={sqlQuery}
+                                         onChange={e => setSqlQuery(e.target.value)}
+                                         className="bg-black/50 border border-glass-border font-mono text-emerald-400 text-xs rounded-lg px-3 py-2 outline-none focus:border-brand resize-none"
+                                         placeholder="SELECT client_id as id, aclientname as name FROM client"
+                                       />
+                                    </div>
+                                  )}
                                 </>
                              ) : (
                                 <p className="text-sm text-text-muted">No specific frontend filter parameters built yet for '{sourceConfig}'. Proceed to fetch.</p>

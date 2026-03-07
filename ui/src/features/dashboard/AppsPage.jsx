@@ -21,7 +21,7 @@ export default function AppsPage() {
   
   // Registration Modal State
   const [showModal, setShowModal] = useState(false);
-  const [newAgent, setNewAgent] = useState({ name: '', description: '', tags: '' });
+  const [newAgent, setNewAgent] = useState({ name: '', display_name: '', description: '', tags: '', status: 'In Development' });
   const [isRegistering, setIsRegistering] = useState(false);
 
   useEffect(() => {
@@ -49,9 +49,10 @@ export default function AppsPage() {
       
       const payload = {
         name: newAgent.name,
-        display_name: newAgent.name,
+        display_name: newAgent.display_name || newAgent.name,
         description: newAgent.description,
         icon: 'Bot', // default
+        status: newAgent.status,
         version: '1.0.0',
         tags: tagsArray
       };
@@ -59,7 +60,7 @@ export default function AppsPage() {
       const res = await hubClient.post('/api/hub/agents', payload);
       setAgents(prev => [res.data, ...prev]);
       setShowModal(false);
-      setNewAgent({ name: '', description: '', tags: '' });
+      setNewAgent({ name: '', display_name: '', description: '', tags: '', status: 'In Development' });
     } catch (err) {
       console.error('Error registering agent:', err);
       alert('Failed to register agent. Name might already exist.');
@@ -105,16 +106,16 @@ export default function AppsPage() {
                 </div>
                 
                 <div className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider
-                  ${agent.status === 'online' ? 'text-emerald-500' : 'text-text-muted'}`}>
+                  ${(agent.status === 'Active' || agent.status === 'online') ? 'text-emerald-500' : agent.status === 'In Development' ? 'text-amber-500' : 'text-text-muted'}`}>
                   <span className={`w-2 h-2 rounded-full 
-                    ${agent.status === 'online' ? 'bg-emerald-500 shadow-[0_0_8px_theme(colors.emerald.500)]' : 'bg-text-muted'}`}>
+                    ${(agent.status === 'Active' || agent.status === 'online') ? 'bg-emerald-500 shadow-[0_0_8px_theme(colors.emerald.500)]' : agent.status === 'In Development' ? 'bg-amber-500 shadow-[0_0_8px_theme(colors.amber.500)]' : 'bg-text-muted'}`}>
                   </span>
-                  {agent.status}
+                  {agent.status || 'Unknown'}
                 </div>
               </div>
               
               <div className="relative z-10 flex-1 mb-6">
-                <h3 className="text-xl font-semibold mb-2 text-text-primary">{agent.name}</h3>
+                <h3 className="text-xl font-semibold mb-2 text-text-primary">{agent.display_name || agent.name}</h3>
                 <p className="text-text-secondary text-sm leading-relaxed">{agent.description}</p>
               </div>
 
@@ -174,10 +175,22 @@ export default function AppsPage() {
 
             <form onSubmit={handleRegisterAgent} className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
-                <label className="text-sm font-medium text-text-secondary">Agent Configuration Key Name *</label>
+                <label className="text-sm font-medium text-text-secondary">Agent Display Name *</label>
                 <input 
                   type="text" 
                   autoFocus
+                  required
+                  placeholder="e.g. Sales Assistant"
+                  className="bg-background border border-glass-border text-text-primary rounded-md px-3 py-2 outline-none focus:border-brand transition-colors"
+                  value={newAgent.display_name}
+                  onChange={(e) => setNewAgent({...newAgent, display_name: e.target.value})}
+                />
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium text-text-secondary">Agent Configuration Key Name *</label>
+                <input 
+                  type="text" 
                   required
                   placeholder="e.g. agent-sales-bot"
                   className="bg-background border border-glass-border text-text-primary rounded-md px-3 py-2 outline-none focus:border-brand transition-colors"
@@ -206,6 +219,20 @@ export default function AppsPage() {
                   value={newAgent.tags}
                   onChange={(e) => setNewAgent({...newAgent, tags: e.target.value})}
                 />
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium text-text-secondary">Status</label>
+                <select
+                  className="bg-background border border-glass-border text-text-primary rounded-md px-3 py-2 outline-none focus:border-brand transition-colors"
+                  value={newAgent.status}
+                  onChange={(e) => setNewAgent({...newAgent, status: e.target.value})}
+                >
+                  <option value="Active">Active</option>
+                  <option value="In Development">In Development</option>
+                  <option value="Archived">Archived</option>
+                  <option value="Suspended">Suspended</option>
+                </select>
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-glass-border mt-2">

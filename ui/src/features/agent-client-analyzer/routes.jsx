@@ -5,6 +5,8 @@ import ClientAnalyzerPage from './ClientAnalyzerPage';
 import HaloPSAConfig from './pages/HaloPSAConfig';
 import ConnectWiseConfig from './pages/ConnectWiseConfig';
 import SharePointConfig from './pages/SharePointConfig';
+import ClientDetailPage from './pages/ClientDetailPage';
+import ClientReportPage from './pages/ClientReportPage';
 
 export default function ClientAnalyzerRoutes() {
   return (
@@ -13,6 +15,8 @@ export default function ClientAnalyzerRoutes() {
       <Route path="halo-psa" element={<HaloPSAConfig />} />
       <Route path="connectwise" element={<ConnectWiseConfig />} />
       <Route path="sharepoint" element={<SharePointConfig />} />
+      <Route path="clients/:clientId" element={<ClientDetailPage />} />
+      <Route path="clients/:clientId/report" element={<ClientReportPage />} />
     </Routes>
   );
 }

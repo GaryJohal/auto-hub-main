@@ -73,3 +73,19 @@ def trigger_client_import(request: ImportClientsRequest, x_user_name: str = Head
         raise HTTPException(status_code=400, detail=result.get("error", "Unknown error occurred during client import"))
         
     return result
+
+@router.delete("/{client_id}")
+def trigger_client_delete(client_id: int, x_user_name: str = Header(None)):
+    """
+    Deletes a specific managed client from this agent's database map.
+    """
+    if not x_user_name:
+        raise HTTPException(status_code=401, detail="Authentication required")
+        
+    from .controller import delete_client
+    result = delete_client(agent_name="agent-client-analyzer", client_id=client_id)
+    
+    if not result.get("success", False):
+        raise HTTPException(status_code=400, detail=result.get("error", "Failed to delete client"))
+        
+    return result

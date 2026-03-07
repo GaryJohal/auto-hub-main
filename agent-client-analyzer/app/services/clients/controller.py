@@ -223,19 +223,58 @@ def get_imported_clients(agent_name: str) -> Dict[str, Any]:
         conn = get_db_connection()
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             q = """
-            SELECT c.id, c.name, c.slug, c.source_client_id, s.integration_path, d.display_name as integration_name
+            SELECT c.id, c.name, c.slug, c.source_client_id, s.integration_path, d.display_name as integration_name, COUNT(cm.id)
             FROM agent_client_analyzer.clients c
+            LEFT JOIN agent_client_analyzer.client_metrics cm on cm.client_id = c.id
             JOIN agent_client_analyzer.agent_integrations ai ON c.source_agent_integration_id = ai.id
             JOIN agent_client_analyzer.integration_sources s ON c.integration_source_id = s.id
             JOIN agent_client_analyzer.integration_definitions d ON ai.definition_id = d.id
             JOIN public.agents a ON ai.agent_id = a.id
             WHERE a.name = %s
+            GROUP BY c.id, c.name, c.slug, c.source_client_id, s.integration_path, d.display_name
             ORDER BY c.name ASC;
             """
             cur.execute(q, (agent_name,))
             rows = cur.fetchall()
             return {"success": True, "data": [dict(r) for r in rows]}
     except Exception as e:
+        return {"success": False, "error": str(e)}
+    finally:
+        if 'conn' in locals() and conn:
+            conn.close()
+
+def delete_client(agent_name: str, client_id: int) -> Dict[str, Any]:
+    try:
+        conn = get_db_connection()
+        with conn.cursor() as cur:
+            # Look up agent id to ensure the client actually belongs to this agent
+            q_agent = "SELECT id FROM public.agents WHERE name = %s;"
+            cur.execute(q_agent, (agent_name,))
+            agent_row = cur.fetchone()
+            if not agent_row:
+                 return {"success": False, "error": "Agent not found."}
+            
+            # Use inner joins to delete strictly clients mapped to this agent via integrations
+            q_del = """
+            DELETE FROM agent_client_analyzer.clients c
+            USING agent_client_analyzer.agent_integrations ai
+            WHERE c.source_agent_integration_id = ai.id
+            AND ai.agent_id = %s
+            AND c.id = %s
+            RETURNING c.id;
+            """
+            cur.execute(q_del, (agent_row[0], client_id))
+            deleted = cur.fetchone()
+            
+            if deleted:
+                conn.commit()
+                return {"success": True, "message": "Client removed successfully."}
+            else:
+                conn.rollback()
+                return {"success": False, "error": "Client not found or unmanaged by this agent."}
+    except Exception as e:
+        if 'conn' in locals() and conn:
+            conn.rollback()
         return {"success": False, "error": str(e)}
     finally:
         if 'conn' in locals() and conn:
