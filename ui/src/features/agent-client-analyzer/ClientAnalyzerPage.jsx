@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-import { Database, TrendingUp, Users, AlertCircle, LayoutDashboard, Plug } from 'lucide-react';
+import { Database, TrendingUp, Users, AlertCircle, LayoutDashboard, Plug, Settings2 } from 'lucide-react';
 import { createAgentClient } from '@/lib/apiClient';
 
 import ClientListTab from './components/ClientListTab';
 import IntegrationsTab from './components/IntegrationsTab';
+import MetricsTab from './components/MetricsTab';
 
 const analyzerClient = createAgentClient('agent-client-analyzer');
 
@@ -58,6 +59,7 @@ export default function ClientAnalyzerPage() {
       <div className="flex gap-4 mb-8 border-b border-glass-border pb-[1px]">
         {[
           { id: 'clients', label: 'Client List', icon: Users },
+          { id: 'metrics', label: 'Metrics & Tools', icon: Settings2 },
           { id: 'data-sources', label: 'Integrations', icon: Plug }
         ].map(tab => (
           <button
@@ -76,8 +78,8 @@ export default function ClientAnalyzerPage() {
       </div>
 
       {activeTab === 'clients' && <ClientListTab />}
-
-
+      
+      {activeTab === 'metrics' && <MetricsTab />}
 
       {activeTab === 'data-sources' && (
         <IntegrationsTab 

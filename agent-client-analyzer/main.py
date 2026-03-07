@@ -2,6 +2,10 @@ from fastapi import FastAPI, Header, HTTPException
 from app.services.data_sources.router import router as datasource_router
 from app.services.configs.router import router as configs_router
 from app.services.clients.router import router as clients_router
+from app.services.integration_sources.router import router as integration_sources_router
+from app.services.integration_tools.router import router as integration_tools_router
+from app.services.metrics.router import router as metrics_router
+from app.services.client_metrics.router import router as client_metrics_router
 import psycopg2
 import os
 
@@ -11,6 +15,10 @@ app = FastAPI()
 app.include_router(datasource_router)
 app.include_router(configs_router)
 app.include_router(clients_router)
+app.include_router(integration_sources_router)
+app.include_router(integration_tools_router)
+app.include_router(metrics_router)
+app.include_router(client_metrics_router)
 
 def check_permission(username: str, required_permission: str) -> bool:
     if not username:

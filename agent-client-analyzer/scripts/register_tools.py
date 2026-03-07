@@ -82,6 +82,7 @@ def register_integration_tools():
     
     conn = _get_db_connection()
     try:
+        active_tool_ids = []
         with conn.cursor() as cur:
             for item in os.listdir(base_dir):
                 integration_path = os.path.join(base_dir, item)
@@ -151,13 +152,61 @@ def register_integration_tools():
                                 display_name = EXCLUDED.display_name,
                                 description = EXCLUDED.description,
                                 params_schema = EXCLUDED.params_schema,
-                                updated_at = NOW();
+                                is_active = TRUE,
+                                updated_at = NOW()
+                            RETURNING id;
                             """
                             cur.execute(upsert_query, (source_id, func_name, display_name, docstring, schema_json))
+                            synced_tool_id = cur.fetchone()[0]
+                            active_tool_ids.append(synced_tool_id)
+                            
                             found_count += 1
                             print(f"  - Synced [{func_name}]")
                             
                         print(f"  Finished {slug}. {found_count} tools registered.")
+                        
+            # Deactivate tools that were NOT found during this scan
+            if active_tool_ids:
+                # 1. Update tools to inactive
+                cur.execute("""
+                    UPDATE agent_client_analyzer.integration_tools
+                    SET is_active = FALSE, updated_at = NOW()
+                    WHERE id != ALL(%s::uuid[]) AND is_active = TRUE
+                    RETURNING id, function_name;
+                """, (active_tool_ids,))
+                
+                deactivated_tools = cur.fetchall()
+                if deactivated_tools:
+                    print(f"\nDeactivated {len(deactivated_tools)} orphaned tools:")
+                    for t in deactivated_tools:
+                        print(f"  - Removed [{t[1]}]")
+                        
+                    # 2. Extract IDs for cascade
+                    deact_ids = [t[0] for t in deactivated_tools]
+                    
+                    # 3. Wipe tool configs that were relying on those deactivated tools
+                    cur.execute("""
+                        DELETE FROM agent_client_analyzer.client_metric_tool_configs
+                        WHERE integration_tool_id = ANY(%s)
+                        RETURNING client_metric_id;
+                    """, (deact_ids,))
+                    wiped_configs = cur.fetchall()
+                    
+                    if wiped_configs:
+                        print(f"  - Deleted {len(wiped_configs)} client metric tool bindings.")
+                        
+                        # 4. Wipe the parent client_metrics if they no longer have ANY underlying tool configs 
+                        #    (because a metric without a tool config is broken in this v2 design)
+                        cur.execute("""
+                            DELETE FROM agent_client_analyzer.client_metrics cm
+                            WHERE NOT EXISTS (
+                                SELECT 1 FROM agent_client_analyzer.client_metric_tool_configs cmtc
+                                WHERE cmtc.client_metric_id = cm.id
+                            );
+                        """)
+                        orphaned_metrics_deleted = cur.rowcount
+                        if orphaned_metrics_deleted > 0:
+                            print(f"  - Deleted {orphaned_metrics_deleted} orphaned client_metrics that lost their tool configs.")
             
             conn.commit()
             print("\nRegistration complete!")

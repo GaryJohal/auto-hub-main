@@ -7,7 +7,16 @@ def add_new_datasource(agent_name: str, integration_name: str, auth_type: str, m
         encrypted_secrets = {}
         if secrets:
             for key, val in secrets.items():
-                encrypted_secrets[key] = encrypt_value(val)
+                if val is None:
+                    continue
+                if isinstance(val, str) and not val.strip():
+                    continue
+
+                encrypted_val = encrypt_value(val)
+                if encrypted_val is None:
+                    raise ValueError(f"Encryption returned None for secret '{key}'")
+
+                encrypted_secrets[key] = encrypted_val
         
         success = insert_integration_credential(
             agent_name=agent_name,

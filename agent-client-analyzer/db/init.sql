@@ -410,3 +410,110 @@ BEGIN
     END LOOP;
 END;
 $$;
+
+-- ============================================================
+-- METRIC DEFINITIONS UPDATE
+-- Adds processing config, derivation config, and metric mode
+-- to metric_definitions and client_metrics.
+-- Adds resolved_value + processing_log to report_run_results.
+-- ============================================================
+
+
+-- ============================================================
+-- METRIC OUTPUT TYPES, PROCESSING CONFIG & VISUALISATION
+-- ============================================================
+
+
+-- ------------------------------------------------------------
+-- 1. metric_definitions
+--    Replaces the previous scalar-only assumption with an
+--    explicit output_type. Adds visualisation_config so the
+--    report renderer knows how to plot this metric.
+-- ------------------------------------------------------------
+ALTER TABLE metric_definitions
+
+    -- What shape of data this metric produces.
+    -- scalar      → single number, populates resolved_value
+    -- categorical → key/value pairs, populates resolved_payload
+    -- timeseries  → ordered date+value pairs, populates resolved_payload
+    ADD COLUMN output_type                  VARCHAR(20)     NOT NULL DEFAULT 'scalar'
+                                            CHECK (output_type IN ('scalar', 'categorical', 'timeseries')),
+
+    -- Default mode: tool or derived (unchanged from previous migration)
+    ADD COLUMN default_metric_mode          VARCHAR(20)     NOT NULL DEFAULT 'tool'
+                                            CHECK (default_metric_mode IN ('tool', 'derived')),
+
+    -- How to transform raw tool output into the resolved shape.
+    -- Shape depends on output_type — documented below.
+    ADD COLUMN default_processing_config    JSONB           NOT NULL DEFAULT '{}',
+
+    -- How to compute this metric from other resolved metrics.
+    -- Only used when default_metric_mode = 'derived'.
+    ADD COLUMN default_derivation_config    JSONB           NOT NULL DEFAULT '{}',
+
+    -- How to render this metric in a report.
+    -- Stored on the definition as a sensible default.
+    -- Can be overridden at client_metrics level.
+    ADD COLUMN default_visualisation_config JSONB           NOT NULL DEFAULT '{}';
+
+
+-- ------------------------------------------------------------
+-- 2. client_metrics
+--    Per-client overrides. NULL = inherit from metric_definition.
+-- ------------------------------------------------------------
+ALTER TABLE client_metrics
+
+    ADD COLUMN metric_mode              VARCHAR(20)
+                                        CHECK (metric_mode IN ('tool', 'derived')),
+
+    ADD COLUMN processing_config        JSONB,
+
+    ADD COLUMN derivation_config        JSONB,
+
+    -- Per-client visualisation override (e.g. different chart type)
+    ADD COLUMN visualisation_config     JSONB;
+
+
+-- ------------------------------------------------------------
+-- 3. report_run_results
+--    Adds resolved_payload for non-scalar output types.
+--    resolved_value remains for scalar metrics.
+--    Adds processing_log for debug tracing.
+-- ------------------------------------------------------------
+ALTER TABLE report_run_results
+
+    -- Populated for scalar metrics after processing.
+    ADD COLUMN resolved_value       NUMERIC(18, 6),
+
+    -- Populated for categorical and timeseries metrics after processing.
+    -- null for scalar metrics.
+    ADD COLUMN resolved_payload     JSONB,
+
+    -- Step-by-step log of processing applied.
+    ADD COLUMN processing_log       JSONB           NOT NULL DEFAULT '[]';
+
+
+-- ------------------------------------------------------------
+-- 4. Effective config view
+--    Resolves client-level overrides over definition defaults.
+--    Used by the report snapshot query.
+-- ------------------------------------------------------------
+CREATE OR REPLACE VIEW v_client_metric_effective_config AS
+SELECT
+    cm.id                                                                       AS client_metric_id,
+    cm.client_id,
+    cm.metric_definition_id,
+    cm.is_enabled,
+    cm.target_value,
+    cm.warning_threshold,
+    cm.critical_threshold,
+    md.output_type,
+    COALESCE(cm.metric_mode,                md.default_metric_mode)             AS effective_mode,
+    COALESCE(cm.processing_config,          md.default_processing_config)       AS effective_processing_config,
+    COALESCE(cm.derivation_config,          md.default_derivation_config)       AS effective_derivation_config,
+    COALESCE(cm.visualisation_config,       md.default_visualisation_config)    AS effective_visualisation_config,
+    md.name                                                                     AS metric_name,
+    md.slug                                                                     AS metric_slug,
+    md.unit                                                                     AS metric_unit
+FROM client_metrics cm
+JOIN metric_definitions md ON md.id = cm.metric_definition_id;
