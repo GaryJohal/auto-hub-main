@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field, model_validator
 from typing import Optional
 
 class ToolConfigPayload(BaseModel):
-    agent_integration_id: int
+    agent_integration_id: Optional[int] = None
     integration_tool_id: str
     tool_params: dict = {}
     priority: int = 1

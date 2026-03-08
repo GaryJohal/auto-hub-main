@@ -276,6 +276,51 @@ def get_client_profitability_data(
         "error": tickets_res.get("error") or company_res.get("error"),
     }
 
+def get_custom_data(agent_name: str, endpoint: str, params: dict = None):
+    """
+    Generic GET tool for ConnectWise endpoints.
+
+    Args:
+        agent_name: Agent name used to fetch stored ConnectWise credentials
+        endpoint: Relative ConnectWise endpoint, for example:
+                  "/company/companies"
+                  "/service/tickets"
+                  "/system/members"
+        params: Optional query parameters, for example:
+                {
+                    "conditions": 'summary like "test"',
+                    "page": 1,
+                    "pageSize": 25
+                }
+
+    Returns:
+        dict: Standard success/error response
+    """
+    try:
+        from integrations.connectwise.connector import ConnectWiseConnector
+
+        connector = ConnectWiseConnector(agent_name=agent_name)
+
+        result = connector.get(
+            endpoint=endpoint,
+            params=params or {}
+        )
+
+        return {
+            "status": "success",
+            "integration": "connectwise",
+            "endpoint": endpoint,
+            "params": params or {},
+            "data": result
+        }
+
+    except Exception as e:
+        return {
+            "status": "error",
+            "integration": "connectwise",
+            "endpoint": endpoint,
+            "message": str(e)
+        }
 
 def get_ticket_drivers_data(
     company_id: int,
@@ -297,16 +342,3 @@ def get_ticket_drivers_data(
         conditions=conditions,
         fields="id,summary,company/id,company/name,board/name,status/name,priority/name,severity/name,impact/name,type/name,subType/name,item/name,owner/identifier,lastUpdated,closedFlag,actualHours,budgetHours"
     )
-
-
-def get_opportunities_pipeline_data(
-    company_id: int,
-    page: int = 1,
-    page_size: int = 100,
-) -> Dict[str, Any]:
-    params = {
-        "page": page,
-        "pageSize": page_size,
-        "conditions": f"company/id = {company_id} AND status/inactiveFlag = false",
-    }
-    return _make_api_request("sales/opportunities", params=params)

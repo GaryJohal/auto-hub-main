@@ -87,12 +87,27 @@ def insert_client_metric_with_tool(client_id: str, payload):
             # 2. Insert Tool Config if provided
             if payload.tool_config:
                 tc = payload.tool_config
+                
+                agent_integration_id = tc.agent_integration_id
+                if agent_integration_id is None:
+                    cur.execute("""
+                        SELECT ai.id 
+                        FROM agent_client_analyzer.agent_integrations ai
+                        JOIN agent_client_analyzer.integration_sources src ON src.integration_definition_id = ai.definition_id
+                        JOIN agent_client_analyzer.integration_tools t ON t.integration_source_id = src.id
+                        WHERE t.id = %s
+                        LIMIT 1
+                    """, (tc.integration_tool_id,))
+                    row = cur.fetchone()
+                    if not row:
+                        raise ValueError("Could not resolve agent_integration_id from the given tool. Please provide it explicitly.")
+                    agent_integration_id = row["id"]
                 cur.execute("""
                     INSERT INTO agent_client_analyzer.client_metric_tool_configs
                     (client_metric_id, agent_integration_id, integration_tool_id, tool_params, priority)
                     VALUES (%s, %s, %s, %s, %s)
                 """, (
-                    cm_id, tc.agent_integration_id, tc.integration_tool_id, 
+                    cm_id, agent_integration_id, tc.integration_tool_id, 
                     psycopg2.extras.Json(tc.tool_params), tc.priority
                 ))
                 
