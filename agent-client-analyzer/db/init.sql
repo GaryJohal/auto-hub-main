@@ -169,6 +169,41 @@ CREATE INDEX idx_integration_sources_definition ON integration_sources (integrat
 
 
 -- ============================================================
+-- SEED: integration_sources
+-- Run after init.sql and migration_add_date_format.sql
+--
+-- Inserts the three base integration sources, resolving
+-- integration_definition_id by name so this script is
+-- portable across environments regardless of SERIAL id values.
+-- ============================================================
+
+INSERT INTO agent_client_analyzer.integration_sources
+    ( integration_definition_id, integration_path, can_sync_clients, is_active, date_format)
+VALUES
+    (
+        (SELECT id FROM integration_definitions WHERE name = 'connectwise'),
+        'integrations/connectwise',
+        TRUE,
+        TRUE,
+        '%Y-%m-%d'
+    ),
+    (
+        (SELECT id FROM integration_definitions WHERE name = 'sharepoint'),
+        'integrations/sharepoint',
+        FALSE,
+        TRUE,
+        '%Y-%m-%d'
+    ),
+    (
+        (SELECT id FROM integration_definitions WHERE name = 'halo-psa'),
+        'integrations/halopsa',
+        TRUE,
+        TRUE,
+        '%Y-%m-%d'
+    )
+ON CONFLICT (integration_definition_id) DO NOTHING;
+
+-- ============================================================
 -- 2. INTEGRATION_TOOLS
 --    All callable tools registered per integration source.
 --    Each row maps 1:1 to a function inside that
@@ -305,8 +340,7 @@ CREATE TABLE client_metric_tool_configs (
     client_metric_id        UUID        NOT NULL
                                 REFERENCES client_metrics (id) ON DELETE CASCADE,
     -- Live integration instance to call (INTEGER FK)
-    agent_integration_id    INTEGER     NOT NULL
-                                REFERENCES agent_integrations (id) ON DELETE RESTRICT,
+    agent_integration_id    VARCHAR(255),
     -- The specific tool to invoke
     integration_tool_id     UUID        NOT NULL
                                 REFERENCES integration_tools (id) ON DELETE RESTRICT,
@@ -320,7 +354,6 @@ CREATE TABLE client_metric_tool_configs (
 );
 
 CREATE INDEX idx_cmtc_client_metric_id      ON client_metric_tool_configs (client_metric_id);
-CREATE INDEX idx_cmtc_agent_integration_id  ON client_metric_tool_configs (agent_integration_id);
 CREATE INDEX idx_cmtc_integration_tool_id   ON client_metric_tool_configs (integration_tool_id);
 
 
@@ -492,6 +525,25 @@ ALTER TABLE report_run_results
     -- Step-by-step log of processing applied.
     ADD COLUMN processing_log       JSONB           NOT NULL DEFAULT '[]';
 
+
+ALTER TABLE agent_client_analyzer.integration_sources
+    ADD COLUMN IF NOT EXISTS date_format VARCHAR(50) NOT NULL DEFAULT '%Y-%m-%d';
+
+-- Seed known connector formats
+-- HaloPSA: yyyy-mm-dd
+UPDATE agent_client_analyzer.integration_sources isrc
+SET    date_format = '%Y-%m-%d'
+FROM   agent_client_analyzer.integration_definitions idf
+WHERE  isrc.integration_definition_id = idf.id
+  AND  idf.name = 'halo-psa';
+
+-- ConnectWise: uses [yyyy-mm-ddTHH:MM:SS] brackets in conditions strings
+-- but the raw date param passed to tools is yyyy-mm-dd — tools handle bracketing
+UPDATE agent_client_analyzer.integration_sources isrc
+SET    date_format = '%Y-%m-%d'
+FROM   agent_client_analyzer.integration_definitions idf
+WHERE  isrc.integration_definition_id = idf.id
+  AND  idf.name = 'connectwise';
 
 -- ------------------------------------------------------------
 -- 4. Effective config view

@@ -8,7 +8,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import { createAgentClient } from '@/lib/apiClient';
-import ModalPortal from '@/components/ModalPortal';
 const analyzerClient = createAgentClient('agent-client-analyzer');
 
 function toNullableNumber(value) {
@@ -237,7 +236,7 @@ export default function MetricConfigCard({
       loadTools();
     }
   }, [expanded, form.selectedSourceId]);
-
+  console.log(form)
   useEffect(() => {
     if (!selectedTool?.params_schema?.properties) return;
 
@@ -319,7 +318,7 @@ export default function MetricConfigCard({
 
       if (form.selectedSourceId && form.selectedToolId) {
         payload.tool_config = {
-          agent_integration_id: Number(form.selectedSourceId),
+          agent_integration_id: form.selectedSourceId,
           integration_tool_id: form.selectedToolId,
           priority: Number(form.tool_priority || 1),
           tool_params: keyValueRowsToObject(form.toolParamsEntries),

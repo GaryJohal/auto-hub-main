@@ -368,7 +368,7 @@ export default function AddMetricModal({
 
       if (form.selectedSourceId && form.selectedToolId) {
         payload.tool_config = {
-          agent_integration_id: Number(form.selectedSourceId),
+          agent_integration_id: form.selectedSourceId,
           integration_tool_id: form.selectedToolId,
           priority: Number(form.tool_priority || 1),
           tool_params: buildToolParams(form),

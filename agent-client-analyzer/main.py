@@ -6,6 +6,7 @@ from app.services.integration_sources.router import router as integration_source
 from app.services.integration_tools.router import router as integration_tools_router
 from app.services.metrics.router import router as metrics_router
 from app.services.client_metrics.router import router as client_metrics_router
+from app.services.reports.router import router as report_runner_router
 import psycopg2
 import os
 
@@ -19,6 +20,9 @@ app.include_router(integration_sources_router)
 app.include_router(integration_tools_router)
 app.include_router(metrics_router)
 app.include_router(client_metrics_router)
+app.include_router(report_runner_router)
+
+
 
 def check_permission(username: str, required_permission: str) -> bool:
     if not username:

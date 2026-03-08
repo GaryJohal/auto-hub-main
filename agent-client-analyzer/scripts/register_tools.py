@@ -4,18 +4,11 @@ import inspect
 import importlib
 import psycopg2
 from typing import Dict, Any
+from app.utils.db import get_db_connection
+
 
 # Ensure app is in path so we can import modules
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-
-def _get_db_connection():
-    return psycopg2.connect(
-        host=os.getenv("DB_HOST", "localhost"),
-        port=os.getenv("DB_PORT", "5432"),
-        dbname=os.getenv("DB_NAME", "agent_rbac"),
-        user=os.getenv("DB_USER", "admin"),
-        password=os.getenv("DB_PASSWORD", "password")
-    )
 
 def _parse_type(t: Any) -> str:
     """Basic mapper from Python type annotations to JSON Schema types."""
@@ -80,7 +73,7 @@ def register_integration_tools():
     
     print("Starting integration tools registration...")
     
-    conn = _get_db_connection()
+    conn = get_db_connection()
     try:
         active_tool_ids = []
         with conn.cursor() as cur:

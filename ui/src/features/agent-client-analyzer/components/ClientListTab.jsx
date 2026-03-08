@@ -124,7 +124,7 @@ export default function ClientListTab() {
               
               <div className="mt-auto pt-4 border-t border-glass-border grid grid-cols-2 gap-2">
                 <button 
-                  onClick={() => navigate(`clients/${client.id}/report`)}
+                  onClick={() => navigate(`clients/${client.id}/report?name=${client.name}`)}
                   disabled={Number(client.count) === 0}
                   className={`col-span-2 py-2.5 flex justify-center items-center gap-2 rounded-lg font-medium transition-all ${
                     Number(client.count) > 0 

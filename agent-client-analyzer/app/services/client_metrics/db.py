@@ -16,13 +16,13 @@ def fetch_client_metrics(client_id: str):
                     (
                         SELECT json_agg(json_build_object(
                             'id', cmtc.id,
-                            'agent_integration_id', cmtc.agent_integration_id,
+                            'agent_integration_id', it.integration_source_id,
                             'integration_tool_id', cmtc.integration_tool_id,
                             'tool_params', cmtc.tool_params,
-                            'priority', cmtc.priority,
-                            'is_enabled', cmtc.is_enabled
+                            'priority', cmtc.priority
                         ))
                         FROM agent_client_analyzer.client_metric_tool_configs cmtc
+                        JOIN agent_client_analyzer.integration_tools it on it.id = cmtc.integration_tool_id
                         WHERE cmtc.client_metric_id = cm.id
                     ) as tool_configs
                 FROM agent_client_analyzer.client_metrics cm
@@ -47,12 +47,13 @@ def fetch_client_metric_by_id(client_id: str, metric_id: str):
                     (
                         SELECT json_agg(json_build_object(
                             'id', cmtc.id,
-                            'agent_integration_id', cmtc.agent_integration_id,
+                            'agent_integration_id', it.integration_source_id,
                             'integration_tool_id', cmtc.integration_tool_id,
                             'tool_params', cmtc.tool_params,
                             'priority', cmtc.priority
                         ))
                         FROM agent_client_analyzer.client_metric_tool_configs cmtc
+                        JOIN agent_client_analyzer.integration_tools it on it.id = cmtc.integration_tool_id
                         WHERE cmtc.client_metric_id = cm.id
                     ) as tool_configs
                 FROM agent_client_analyzer.client_metrics cm
