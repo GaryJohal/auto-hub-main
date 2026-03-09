@@ -57,6 +57,7 @@ def list_imported_clients(x_user_name: str = Header(None)):
 
 class ImportClientsRequest(BaseModel):
     clients_data: List[Dict[str, Any]]
+    sync_with_connectwise: bool = False
 
 @router.post("/import")
 def trigger_client_import(request: ImportClientsRequest, x_user_name: str = Header(None)):
@@ -67,15 +68,15 @@ def trigger_client_import(request: ImportClientsRequest, x_user_name: str = Head
     if not x_user_name:
         raise HTTPException(status_code=401, detail="Authentication required")
         
-    result = import_clients(agent_name="agent-client-analyzer", clients_data=request.clients_data)
+    result = import_clients(agent_name="agent-client-analyzer", clients_data=request.clients_data, sync_with_connectwise=request.sync_with_connectwise)
     
     if not result.get("success", True):
-        raise HTTPException(status_code=400, detail=result.get("error", "Unknown error occurred during client import"))
+        raise HTTPException(status_code=400, detail=result)
         
     return result
 
 @router.delete("/{client_id}")
-def trigger_client_delete(client_id: int, x_user_name: str = Header(None)):
+def trigger_client_delete(client_id: str, x_user_name: str = Header(None)):
     """
     Deletes a specific managed client from this agent's database map.
     """

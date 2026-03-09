@@ -388,7 +388,7 @@ export default function AddMetricModal({
           <div>
             <h2 className="text-xl font-semibold text-text-primary">Add Metric</h2>
             <p className="text-sm text-text-secondary mt-1">
-              Assign a metric to <span className="font-medium">{clientName}</span> without making users type raw JSON like cave monks.
+              Assign a metric to <span className="font-medium">{clientName}</span>
             </p>
           </div>
 

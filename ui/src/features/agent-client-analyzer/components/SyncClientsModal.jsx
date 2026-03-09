@@ -10,6 +10,7 @@ export default function SyncClientsModal({ onClose, onImportSuccess }) {
   const [loading, setLoading] = useState(false);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState(null);
+  const [syncWithConnectwise, setSyncWithConnectwise] = useState(false);
   
   // null indicates we haven't fetched yet
   const [clients, setClients] = useState(null); 
@@ -133,7 +134,8 @@ export default function SyncClientsModal({ onClose, onImportSuccess }) {
       setError(null);
       
       const payload = {
-        clients_data: selectedClients
+        clients_data: selectedClients,
+        sync_with_connectwise: syncWithConnectwise
       };
       
       const res = await analyzerClient.post('/clients/import', payload);
@@ -146,7 +148,7 @@ export default function SyncClientsModal({ onClose, onImportSuccess }) {
       
     } catch (err) {
       console.error('Import error:', err);
-      setError(err.response?.data?.detail || err.message || 'Failed to import selected clients.');
+      setError(err.response?.data?.detail?.error || err.message || 'Failed to import selected clients.');
       setImporting(false);
     }
   };
@@ -183,6 +185,7 @@ export default function SyncClientsModal({ onClose, onImportSuccess }) {
           {!clients && (
               <div className="flex flex-col gap-4">
                   <div className="p-4 rounded-xl bg-background-tertiary/50 border border-glass-border">
+                
                       <h4 className="flex items-center gap-2 font-medium text-brand mb-4">
                           <Filter size={18} /> API Fetch Parameters
                       </h4>
@@ -197,6 +200,8 @@ export default function SyncClientsModal({ onClose, onImportSuccess }) {
                                   {/* Toggle SQL Mode */}
                                   <div className="flex items-center gap-3 mb-2 p-3 bg-white/5 border border-glass-border rounded-lg">
                                     <label className="text-sm font-medium text-text-secondary flex-1">Data Retrieval Method - HALO PSA</label>
+
+                                    
                                     
                                     <div className="flex bg-background-tertiary rounded-lg p-1 border border-glass-border">
                                        <button 
@@ -213,6 +218,7 @@ export default function SyncClientsModal({ onClose, onImportSuccess }) {
                                        </button>
                                     </div>
                                   </div>
+                                  
                                     <span className='text-xs'>Standard UI fetches top 1000 clients, for more control use Raw SQL</span>
 
                                   {!useSql ? (
@@ -286,6 +292,23 @@ export default function SyncClientsModal({ onClose, onImportSuccess }) {
                    <Filter size={14} /> Change API Filters
                  </button>
                </div>
+
+               <div className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    id="sync_with_connectwise"
+                    checked={syncWithConnectwise}
+                    onChange={(e) => setSyncWithConnectwise(e.target.checked)}
+                    className="w-4 h-4 rounded border-glass-border bg-background-tertiary accent-brand cursor-pointer"
+                  />
+
+                  <label
+                    htmlFor="sync_with_connectwise"
+                    className="text-sm font-medium text-text-secondary cursor-pointer"
+                  >
+                    Sync with ConnectWise
+                  </label>
+                </div>
                
                <div className="flex items-center gap-4 border-b border-glass-border pb-4">
                  <div className="relative flex-1">

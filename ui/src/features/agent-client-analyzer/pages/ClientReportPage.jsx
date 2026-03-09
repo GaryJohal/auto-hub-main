@@ -27,14 +27,14 @@ import {
   PieChart,
   Pie,
   Cell,
-  LineChart,
-  Line,
   AreaChart,
   Area,
   XAxis,
   YAxis,
   Tooltip,
   CartesianGrid,
+  Label,
+  LabelList,
 } from 'recharts';
 import {
   DndContext,
@@ -54,10 +54,7 @@ import { CSS } from '@dnd-kit/utilities';
 const analyzerClient = createAgentClient('agent-client-analyzer');
 
 /**
- * Keeps your app theming intact.
- * No backend contract changes.
- * Frontend decides widget type from existing payload.
- * Because naturally the UI has to be psychic when backend won’t help.
+ * CONFIGURATIONS & THEMING
  */
 
 const STATUS_CONFIG = {
@@ -81,291 +78,212 @@ const OUTPUT_ICON = {
   pie:         PieChartIcon,
 };
 
-const CHART_COLORS = [
-  'var(--color-brand, #3b82f6)',
-  '#8b5cf6',
-  '#10b981',
-  '#f59e0b',
-  '#ef4444',
-  '#06b6d4',
-  '#ec4899',
-  '#84cc16',
+const DEFAULT_CHART_COLORS = [
+  '#3b82f6', // Brand Blue
+  '#8b5cf6', // Purple
+  '#10b981', // Emerald
+  '#f59e0b', // Amber
+  '#ef4444', // Red
+  '#06b6d4', // Cyan
+  '#ec4899', // Pink
+  '#84cc16', // Lime
 ];
 
 const DEFAULT_WIDGET_SIZES = {
-  scalar:      { cols: 1, minH: 220 },
-  bar:         { cols: 2, minH: 340 },
-  donut:       { cols: 2, minH: 340 },
-  line:        { cols: 2, minH: 340 },
-  table:       { cols: 3, minH: 360 },
-  error:       { cols: 2, minH: 220 },
-  no_data:     { cols: 1, minH: 220 },
+  scalar: { cols: 1, minH: 220 },
+  bar:    { cols: 2, minH: 360 },
+  pie:    { cols: 2, minH: 360 },
+  donut:  { cols: 2, minH: 360 },
+  line:   { cols: 2, minH: 360 },
+  table:  { cols: 3, minH: 380 },
+  error:  { cols: 1, minH: 220 },
 };
 
-function StatusBadge({ status }) {
-  const cfg = STATUS_CONFIG[status] ?? STATUS_CONFIG.no_data;
-  const Icon = cfg.icon;
-  return (
-    <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-1 rounded-full border ${cfg.color} ${cfg.bg} ${cfg.border}`}>
-      <Icon size={11} />
-      {status?.replace('_', ' ') ?? 'unknown'}
-    </span>
-  );
-}
+/**
+ * HELPERS
+ */
 
-function ModeBadge({ mode }) {
-  const cfg = MODE_CONFIG[mode] ?? MODE_CONFIG.tool;
-  return (
-    <span className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-full border ${cfg.color} ${cfg.bg} ${cfg.border}`}>
-      {cfg.label}
-    </span>
-  );
-}
-
-function ChartTooltip({ active, payload, label }) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="bg-background-secondary border border-glass-border rounded-lg px-3 py-2 text-xs text-text-primary shadow-lg">
-      {label && <div className="text-text-muted mb-1">{label}</div>}
-      {payload.map((item, i) => (
-        <div key={i} className="font-medium">
-          {item.name}: {Number(item.value ?? 0).toLocaleString()}
-        </div>
-      ))}
-    </div>
-  );
-}
+const getColors = (result) => {
+  // Priority: backend colorScheme > fallback palette
+  return result.visualisation_config?.colorScheme || DEFAULT_CHART_COLORS;
+};
 
 function inferWidgetType(result) {
   if (result.status === 'error') return 'error';
-  if (result.status === 'no_data') return 'no_data';
+  if (result.status === 'no_data' || !result.resolved_payload) return 'no_data';
 
+  // 1. Check explicit chart_type from backend
+  const suggested = result.visualisation_config?.chart_type?.toLowerCase();
+  const supported = ['bar', 'pie', 'donut', 'line', 'table', 'scalar'];
+  
+  if (supported.includes(suggested)) return suggested;
+
+  // 2. Fallback heuristic if chart_type is missing
   if (result.output_type === 'scalar') return 'scalar';
   if (result.output_type === 'timeseries') return 'line';
-
   if (result.output_type === 'categorical') {
-    const rows = Array.isArray(result.resolved_payload) ? result.resolved_payload : [];
-    if (rows.length > 0 && rows.length <= 6) return 'donut';
-    return 'bar';
+    return Array.isArray(result.resolved_payload) && result.resolved_payload.length <= 6 ? 'donut' : 'bar';
   }
 
-  if (Array.isArray(result.resolved_payload) && result.resolved_payload.length > 0 && typeof result.resolved_payload[0] === 'object') {
-    return 'table';
-  }
-
-  return 'scalar';
+  return 'table';
 }
 
 function normalizeWidget(result, index) {
   const widgetType = inferWidgetType(result);
-  const size = DEFAULT_WIDGET_SIZES[widgetType] ?? DEFAULT_WIDGET_SIZES.scalar;
+  const size = DEFAULT_WIDGET_SIZES[widgetType] || DEFAULT_WIDGET_SIZES.scalar;
 
   return {
-    id: result.result_id ?? result.metric_id ?? `${result.metric_slug}-${index}`,
-    metric_id: result.metric_id,
-    metric_name: result.metric_name,
-    metric_slug: result.metric_slug,
-    metric_unit: result.metric_unit,
-    output_type: result.output_type,
-    mode: result.mode,
-    status: result.status,
-    resolved_value: result.resolved_value,
-    resolved_payload: result.resolved_payload,
-    error: result.error,
-    fetched_at: result.fetched_at,
+    ...result,
+    id: result.result_id || result.metric_id || `${result.metric_slug}-${index}`,
     widgetType,
     cols: size.cols,
     minH: size.minH,
   };
 }
 
+/**
+ * VIVID CHART COMPONENTS
+ */
+
+function ChartTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="bg-background-secondary border border-glass-border rounded-lg px-3 py-2 text-xs shadow-xl backdrop-blur-md">
+      {label && <div className="text-text-muted mb-1 font-medium">{label}</div>}
+      {payload.map((item, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color || item.fill }} />
+          <span className="text-text-primary font-semibold">
+            {item.name}: {Number(item.value).toLocaleString()}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function ScalarWidget({ result }) {
   const val = result.resolved_value;
   return (
-    <div className="flex h-full flex-col justify-between">
-      <div className="flex items-end gap-2 mt-3">
-        <span className="text-4xl font-bold text-text-primary tabular-nums">
-          {val !== null && val !== undefined ? Number(val).toLocaleString(undefined, { maximumFractionDigits: 2 }) : '—'}
+    <div className="flex h-full flex-col justify-center">
+      <div className="flex items-baseline gap-2">
+        <span className="text-5xl font-bold text-text-primary tracking-tight tabular-nums">
+          {val != null ? Number(val).toLocaleString(undefined, { maximumFractionDigits: 2 }) : '—'}
         </span>
-        {result.metric_unit && (
-          <span className="text-sm text-text-muted mb-1">{result.metric_unit}</span>
-        )}
+        {result.metric_unit && <span className="text-lg text-text-muted font-medium">{result.metric_unit}</span>}
       </div>
-      <div className="mt-6 grid grid-cols-2 gap-2">
-        <div className="rounded-lg border border-glass-border bg-white/5 p-3">
-          <p className="text-[10px] uppercase tracking-wide text-text-muted">Mode</p>
-          <p className="text-sm text-text-primary mt-1">{result.mode}</p>
-        </div>
-        <div className="rounded-lg border border-glass-border bg-white/5 p-3">
-          <p className="text-[10px] uppercase tracking-wide text-text-muted">Type</p>
-          <p className="text-sm text-text-primary mt-1">{result.output_type}</p>
-        </div>
-      </div>
+      <p className="text-[10px] text-text-muted mt-4 uppercase tracking-[0.2em] font-bold">Primary Metric</p>
     </div>
   );
 }
 
 function BarWidget({ result }) {
-  const rows = Array.isArray(result.resolved_payload) ? result.resolved_payload : [];
-  const data = rows.map((row, i) => ({
-    name: String(row.key ?? `Item ${i + 1}`),
-    value: Number(row.value ?? 0),
-  }));
-  const showChart = result.settings?.showChart !== false;
-  const showLegend = result.settings?.showLegend !== false;
-  const hasSidePanel = showLegend;
+  const colors = getColors(result);
+  const data = Array.isArray(result.resolved_payload) 
+    ? result.resolved_payload.map(row => ({ name: row.key, value: Number(row.value) }))
+    : [];
+  const config = result.visualisation_config || {};
 
-  if (!data.length) return <p className="text-sm text-text-muted mt-3">No data returned.</p>;
+  if (!data.length) return <NoDataWidget />;
 
   return (
-    <div className={`mt-3 grid gap-4 items-start ${hasSidePanel ? 'grid-cols-1 xl:grid-cols-[minmax(0,1fr)_200px]' : 'grid-cols-1'}`}>
-      {showChart && (
-        <div className="min-w-0 h-[clamp(220px,42vh,360px)] w-full rounded-lg border border-glass-border bg-white/5 p-3">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
-              <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
-              <XAxis dataKey="name" tick={{ fill: 'var(--color-text-muted, #94a3b8)', fontSize: 11 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fill: 'var(--color-text-muted, #94a3b8)', fontSize: 11 }} axisLine={false} tickLine={false} width={36} />
-              <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
-              <Bar dataKey="value" radius={[8, 8, 0, 0]} fill="var(--color-brand, #3b82f6)">
-                {data.map((_, i) => (
-                  <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-
-      {showLegend && (
-        <div className="min-w-0 space-y-2 self-stretch">
-          {data.map((row, i) => (
-            <div key={row.name} className="flex items-center justify-between rounded-lg border border-glass-border bg-white/5 px-3 py-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }} />
-                <span className="text-sm text-text-secondary truncate">{row.name}</span>
-              </div>
-              <span className="text-sm font-medium text-text-primary tabular-nums">{row.value.toLocaleString()}</span>
-            </div>
-          ))}
-        </div>
-      )}
+    <div className="h-full w-full min-h-[260px] mt-4">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} margin={{ top: 12, right: 12, left: -4, bottom: 12 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
+          <XAxis dataKey="name" tick={{ fill: '#94a3b8', fontSize: 16 }} axisLine={false} tickLine={false}>
+            {config.x_label && <Label value={config.x_label} offset={-5} position="insideBottom" fill="#64748b" fontSize={16} fontStyle="italic" />}
+          </XAxis>
+          <YAxis tick={{ fill: '#94a3b8', fontSize: 16 }} axisLine={false} tickLine={false}>
+             {config.y_label && <Label value={config.y_label} angle={-90} position="insideLeft" style={{ textAnchor: 'middle', fill: '#64748b', fontSize: 16 }} offset={10} />}
+          </YAxis>
+          <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
+          <Bar dataKey="value" radius={[2, 2, 0, 0]} barSize={48}>
+            <LabelList dataKey="value" position="top" fill="#ffffff" fontSize={11} offset={10} />
+            {data.map((_, index) => (
+              <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />
+            ))}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
     </div>
   );
 }
 
-function DonutWidget({ result }) {
-  const rows = Array.isArray(result.resolved_payload) ? result.resolved_payload : [];
-  const data = rows.map((row, i) => ({
-    name: String(row.key ?? `Item ${i + 1}`),
-    value: Number(row.value ?? 0),
-  }));
-  const total = data.reduce((sum, row) => sum + row.value, 0);
-  const showChart = result.settings?.showChart !== false;
-  const showLegend = result.settings?.showLegend !== false;
-  const showTotal = result.settings?.showTotal !== false;
-  const sideBlocks = [showTotal, showLegend].filter(Boolean).length;
-  const compact = result.cols <= 1;
-  const chartBlockHeight = compact ? 'h-[260px]' : 'h-[clamp(240px,42vh,360px)]';
-  const chartOuterClass = compact
-    ? 'grid-cols-1'
-    : (sideBlocks > 0 ? 'grid-cols-1 lg:grid-cols-[minmax(280px,1fr)_180px]' : 'grid-cols-1');
+function PieDonutWidget({ result, isDonut = false }) {
+  const colors = getColors(result);
+  const data = Array.isArray(result.resolved_payload) 
+    ? result.resolved_payload.map(row => ({ name: row.key, value: Number(row.value) }))
+    : [];
 
-  if (!data.length) return <p className="text-sm text-text-muted mt-3">No data returned.</p>;
+  if (!data.length) return <NoDataWidget />;
 
   return (
-    <div className={`mt-3 grid gap-4 items-stretch ${chartOuterClass}`}>
-      {showChart && (
-        <div className={`min-w-0 w-full rounded-lg border border-glass-border bg-white/5 p-3 ${chartBlockHeight}`}>
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart margin={{ top: 12, right: 12, bottom: 12, left: 12 }}>
-              <Pie
-                data={data}
-                dataKey="value"
-                nameKey="name"
-                innerRadius={compact ? '52%' : '58%'}
-                outerRadius={compact ? '74%' : '84%'}
-                paddingAngle={3}
-                cx="50%"
-                cy="50%"
-              >
-                {data.map((_, i) => (
-                  <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
-                ))}
-              </Pie>
-              <Tooltip content={<ChartTooltip />} />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-
-      {sideBlocks > 0 && (
-        <div className={`min-w-0 space-y-2 ${compact ? '' : 'self-start'}`}>
-          {showTotal && (
-            <div className="rounded-lg border border-glass-border bg-white/5 p-3">
-              <p className="text-[10px] uppercase tracking-wide text-text-muted">Total</p>
-              <p className="text-lg font-semibold text-text-primary mt-1">{total.toLocaleString()}</p>
+    <div className="h-full w-full min-h-[260px] mt-4 flex items-center">
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie
+            data={data}
+            innerRadius={isDonut ? "62%" : "0%"}
+            outerRadius="88%"
+            paddingAngle={isDonut ? 4 : 0}
+            dataKey="value"
+            stroke="none"
+          >
+            {data.map((_, index) => (
+              <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />
+            ))}
+          </Pie>
+          <Tooltip content={<ChartTooltip />} />
+        </PieChart>
+      </ResponsiveContainer>
+      <div className="flex flex-col gap-2 max-w-[150px] pr-4">
+        {data.slice(0, 6).map((entry, i) => (
+          <div key={i} className="flex items-center justify-between gap-3 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: colors[i % colors.length] }} />
+              <span className="text-[11px] text-text-secondary truncate">{entry.name}</span>
             </div>
-          )}
-
-          {showLegend && data.map((row, i) => (
-            <div key={row.name} className="flex items-center justify-between rounded-lg border border-glass-border bg-white/5 px-3 py-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }} />
-                <span className="text-sm text-text-secondary truncate">{row.name}</span>
-              </div>
-              <span className="text-sm font-medium text-text-primary tabular-nums">{row.value.toLocaleString()}</span>
-            </div>
-          ))}
-        </div>
-      )}
+            <span className="text-[11px] font-mono text-text-muted">{entry.value}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
 function LineWidget({ result }) {
-  const rows = Array.isArray(result.resolved_payload) ? result.resolved_payload : [];
-  const data = rows.map((row, i) => ({
-    name: row.date ?? row.key ?? `Point ${i + 1}`,
-    value: Number(row.value ?? 0),
-  }));
-  const showChart = result.settings?.showChart !== false;
-  const showLegend = result.settings?.showLegend !== false;
+  const colors = getColors(result);
+  const data = Array.isArray(result.resolved_payload) 
+    ? result.resolved_payload.map(row => ({ name: row.date || row.key, value: Number(row.value) }))
+    : [];
 
-  if (!data.length) return <p className="text-sm text-text-muted mt-3">No data returned.</p>;
+  if (!data.length) return <NoDataWidget />;
 
   return (
-    <div className={`mt-3 grid gap-4 items-start ${showLegend ? 'grid-cols-1 xl:grid-cols-[minmax(0,1fr)_180px]' : 'grid-cols-1'}`}>
-      {showChart && (
-        <div className="min-w-0 h-[clamp(220px,42vh,360px)] w-full rounded-lg border border-glass-border bg-white/5 p-3">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
-              <defs>
-                <linearGradient id={`area-${result.metric_id}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="var(--color-brand, #3b82f6)" stopOpacity={0.30} />
-                  <stop offset="95%" stopColor="var(--color-brand, #3b82f6)" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
-              <XAxis dataKey="name" tick={{ fill: 'var(--color-text-muted, #94a3b8)', fontSize: 11 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fill: 'var(--color-text-muted, #94a3b8)', fontSize: 11 }} axisLine={false} tickLine={false} width={36} />
-              <Tooltip content={<ChartTooltip />} />
-              <Area type="monotone" dataKey="value" stroke="var(--color-brand, #3b82f6)" fill={`url(#area-${result.metric_id})`} strokeWidth={2.5} />
-              <Line type="monotone" dataKey="value" stroke="var(--color-brand, #3b82f6)" dot={{ r: 3 }} strokeWidth={2} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-
-      {showLegend && (
-        <div className="rounded-lg border border-glass-border bg-white/5 p-3 self-start">
-          <p className="text-[10px] uppercase tracking-wide text-text-muted">Series</p>
-          <div className="mt-3 flex items-center gap-2 min-w-0">
-            <span className="w-2.5 h-2.5 rounded-full bg-brand shrink-0" />
-            <span className="text-sm text-text-primary truncate">Value</span>
-          </div>
-        </div>
-      )}
+    <div className="h-full w-full min-h-[260px] mt-4">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+          <defs>
+            <linearGradient id={`color-${result.id}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor={colors[0]} stopOpacity={0.3} />
+              <stop offset="95%" stopColor={colors[0]} stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
+          <XAxis dataKey="name" tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} />
+          <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} />
+          <Tooltip content={<ChartTooltip />} />
+          <Area 
+            type="monotone" 
+            dataKey="value" 
+            stroke={colors[0]} 
+            strokeWidth={3} 
+            fillOpacity={1} 
+            fill={`url(#color-${result.id})`} 
+          />
+        </AreaChart>
+      </ResponsiveContainer>
     </div>
   );
 }
@@ -374,28 +292,24 @@ function TableWidget({ result }) {
   const rows = Array.isArray(result.resolved_payload) ? result.resolved_payload : [];
   const columns = rows.length ? Object.keys(rows[0]) : [];
 
-  if (!rows.length) return <p className="text-sm text-text-muted mt-3">No data returned.</p>;
+  if (!rows.length) return <NoDataWidget />;
 
   return (
-    <div className="mt-3 rounded-lg border border-glass-border bg-white/5 overflow-hidden">
-      <div className="max-h-[280px] overflow-auto">
-        <table className="w-full text-sm">
+    <div className="mt-4 rounded-xl border border-glass-border bg-white/5 overflow-hidden flex-1 flex flex-col">
+      <div className="overflow-auto flex-1 max-h-[400px]">
+        <table className="w-full text-xs text-left">
           <thead className="sticky top-0 bg-background-secondary/95 backdrop-blur-sm z-10">
-            <tr>
-              {columns.map((col) => (
-                <th key={col} className="px-3 py-2 text-left text-text-secondary border-b border-glass-border font-medium">
-                  {col}
-                </th>
+            <tr className="border-b border-glass-border">
+              {columns.map(col => (
+                <th key={col} className="px-4 py-3 font-bold text-text-muted uppercase tracking-wider">{col}</th>
               ))}
             </tr>
           </thead>
-          <tbody>
-            {rows.map((row, index) => (
-              <tr key={index} className="border-b border-glass-border/60 hover:bg-white/5">
-                {columns.map((col) => (
-                  <td key={col} className="px-3 py-2 text-text-primary align-top">
-                    {String(row[col] ?? '—')}
-                  </td>
+          <tbody className="divide-y divide-white/5">
+            {rows.map((row, i) => (
+              <tr key={i} className="hover:bg-white/5 transition-colors">
+                {columns.map(col => (
+                  <td key={col} className="px-4 py-3 text-text-primary align-top">{String(row[col] ?? '—')}</td>
                 ))}
               </tr>
             ))}
@@ -408,112 +322,91 @@ function TableWidget({ result }) {
 
 function ErrorWidget({ result }) {
   return (
-    <div className="mt-3 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300 flex items-start gap-2">
-      <AlertTriangle size={15} className="mt-0.5 shrink-0" />
-      <span className="font-mono text-xs leading-relaxed">{result.error ?? 'Unknown error'}</span>
+    <div className="mt-4 p-4 rounded-xl border border-red-500/20 bg-red-500/5 text-red-400 text-xs font-mono leading-relaxed">
+      <div className="flex items-center gap-2 mb-2 font-bold uppercase tracking-wider">
+        <AlertTriangle size={14} /> Error Executing Metric
+      </div>
+      {result.error || 'The backend failed to return data for this widget.'}
     </div>
   );
 }
 
 function NoDataWidget() {
-  return <p className="text-sm text-text-muted mt-3">No data available for this period.</p>;
+  return (
+    <div className="flex flex-col items-center justify-center h-full py-10 text-text-muted opacity-50">
+      <ClipboardList size={32} strokeWidth={1} />
+      <p className="text-xs mt-2">No data available for selected period</p>
+    </div>
+  );
 }
 
+/**
+ * UI CONTROLS & WRAPPERS
+ */
+
 function WidgetBody({ result }) {
+  const showChart = result.settings?.showChart !== false;
+  if (!showChart) return <TableWidget result={result} />;
+
   switch (result.widgetType) {
     case 'scalar': return <ScalarWidget result={result} />;
-    case 'bar': return <BarWidget result={result} />;
-    case 'donut': return <DonutWidget result={result} />;
-    case 'line': return <LineWidget result={result} />;
-    case 'table': return <TableWidget result={result} />;
-    case 'error': return <ErrorWidget result={result} />;
-    case 'no_data': return <NoDataWidget />;
-    default: return <NoDataWidget />;
+    case 'bar':    return <BarWidget result={result} />;
+    case 'pie':    return <PieDonutWidget result={result} isDonut={false} />;
+    case 'donut':  return <PieDonutWidget result={result} isDonut={true} />;
+    case 'line':   return <LineWidget result={result} />;
+    case 'table':  return <TableWidget result={result} />;
+    case 'error':  return <ErrorWidget result={result} />;
+    default:       return <NoDataWidget />;
   }
 }
 
 function WidgetMenu({ result, onToggleSetting }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
-  const canToggleChart = ['bar', 'donut', 'line'].includes(result.widgetType);
-  const canToggleLegend = ['bar', 'donut', 'line'].includes(result.widgetType);
-  const canToggleTotal = result.widgetType === 'donut';
 
   useEffect(() => {
-    function handleClickOutside(event) {
-      if (menuRef.current && !menuRef.current.contains(event.target)) {
-        setOpen(false);
-      }
-    }
-
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    const click = (e) => menuRef.current && !menuRef.current.contains(e.target) && setOpen(false);
+    document.addEventListener('mousedown', click);
+    return () => document.removeEventListener('mousedown', click);
   }, []);
-
-  const ToggleRow = ({ label, settingKey, enabled }) => (
-    <button
-      type="button"
-      className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-sm text-text-secondary hover:bg-white/5 hover:text-text-primary"
-      onClick={() => onToggleSetting(result.id, settingKey)}
-    >
-      <span>{label}</span>
-      <span className="inline-flex items-center gap-1 text-xs">
-        {enabled ? <Eye size={13} /> : <EyeOff size={13} />}
-        {enabled ? 'Shown' : 'Hidden'}
-      </span>
-    </button>
-  );
 
   return (
     <div className="relative" ref={menuRef}>
-      <button
-        type="button"
-        className="p-1.5 rounded-lg border border-glass-border text-text-muted hover:text-text-primary hover:bg-white/5"
-        onClick={() => setOpen((v) => !v)}
-      >
+      <button onClick={() => setOpen(!open)} className="p-1.5 rounded-lg border border-glass-border text-text-muted hover:text-text-primary hover:bg-white/5">
         <MoreHorizontal size={13} />
       </button>
-
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-52 rounded-xl border border-glass-border bg-background-secondary shadow-xl z-30 p-2">
-          <div className="px-3 py-2 text-[10px] uppercase tracking-wide text-text-muted">Widget options</div>
-          {canToggleChart && (
-            <ToggleRow
-              label="Chart"
-              settingKey="showChart"
-              enabled={result.settings?.showChart !== false}
-            />
-          )}
-          {canToggleLegend && (
-            <ToggleRow
-              label="Legend"
-              settingKey="showLegend"
-              enabled={result.settings?.showLegend !== false}
-            />
-          )}
-          {canToggleTotal && (
-            <ToggleRow
-              label="Total"
-              settingKey="showTotal"
-              enabled={result.settings?.showTotal !== false}
-            />
-          )}
+        <div className="absolute right-0 top-full mt-2 w-48 rounded-xl border border-glass-border bg-background-secondary shadow-2xl z-50 p-2 backdrop-blur-xl">
+           <button
+            className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs text-text-secondary hover:bg-white/5 hover:text-text-primary"
+            onClick={() => onToggleSetting(result.id, 'showChart')}
+          >
+            <span>{result.settings?.showChart === false ? 'Show Chart' : 'Show Table'}</span>
+            {result.settings?.showChart === false ? <BarChart2 size={13} /> : <Table2 size={13} />}
+          </button>
         </div>
       )}
     </div>
   );
 }
 
-function ResizeHandle({ onResizeDragStart }) {
+function StatusBadge({ status }) {
+  const cfg = STATUS_CONFIG[status] ?? STATUS_CONFIG.no_data;
+  const Icon = cfg.icon;
   return (
-    <div
-      onPointerDown={onResizeDragStart}
-      className="absolute bottom-2 right-2 w-4 h-4 cursor-se-resize opacity-0 group-hover:opacity-100 transition-opacity z-20"
-      title="Drag to resize"
-    >
-      <div className="absolute inset-0 rounded-sm bg-white/5 border border-glass-border" />
-      <div className="absolute bottom-[2px] right-[2px] w-2 h-2 border-r-2 border-b-2 border-text-muted" />
-    </div>
+    <span className={`inline-flex items-center gap-1.5 text-[10px] font-bold uppercase px-2 py-1 rounded-md border ${cfg.color} ${cfg.bg} ${cfg.border}`}>
+      <Icon size={10} />
+      {status?.replace('_', ' ') ?? 'unknown'}
+    </span>
+  );
+}
+
+function ModeBadge({ mode }) {
+  const cfg = MODE_CONFIG[mode] ?? MODE_CONFIG.tool;
+  return (
+    <span className={`inline-flex items-center text-[10px] font-bold uppercase px-2 py-1 rounded-md border ${cfg.color} ${cfg.bg} ${cfg.border}`}>
+      {cfg.label}
+    </span>
   );
 }
 
@@ -522,26 +415,25 @@ function SortableMetricCard({ result, onResizeDragStart, onToggleSetting }) {
   const OutputIcon = OUTPUT_ICON[result.output_type] ?? Hash;
   const statusCfg = STATUS_CONFIG[result.status] ?? STATUS_CONFIG.no_data;
 
-  const showChart = result.settings?.showChart !== false;
-  const effectiveMinHeight = showChart ? result.minH : Math.max(220, Math.min(result.minH, 320));
-
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
     gridColumn: `span ${result.cols}`,
-    minHeight: effectiveMinHeight,
+    minHeight: result.minH,
   };
 
   return (
     <div ref={setNodeRef} style={style} className="min-w-0">
-      <div className={`glass-panel p-5 border ${statusCfg.border} flex flex-col group h-full relative min-w-0 overflow-hidden`}>
+      <div className={`glass-panel p-5 border ${statusCfg.border} flex flex-col group h-full relative min-w-0 overflow-hidden hover:border-white/20 transition-colors`}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <button {...attributes} {...listeners} className="text-text-muted hover:text-text-primary cursor-grab active:cursor-grabbing shrink-0">
               <GripVertical size={14} />
             </button>
-            <OutputIcon size={14} className="text-text-muted shrink-0 mt-0.5" />
-            <h3 className="text-sm font-semibold text-text-primary truncate">{result.metric_name}</h3>
+            <div className="p-1.5 rounded-lg bg-white/5 border border-glass-border">
+              <OutputIcon size={14} className="text-text-muted" />
+            </div>
+            <h3 className="text-sm font-bold text-text-primary truncate">{result.metric_name}</h3>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <ModeBadge mode={result.mode} />
@@ -550,86 +442,25 @@ function SortableMetricCard({ result, onResizeDragStart, onToggleSetting }) {
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 mt-1">
-          <p className="text-[11px] text-text-muted font-mono truncate">{result.metric_slug}</p>
+        <div className="flex items-center justify-between gap-3 mt-1.5 ml-8">
+          <p className="text-[10px] text-text-muted font-mono truncate tracking-tight uppercase opacity-60">{result.metric_slug}</p>
         </div>
 
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 flex flex-col">
           <WidgetBody result={result} />
         </div>
 
-        <ResizeHandle onResizeDragStart={(e) => onResizeDragStart(e, result.id)} />
+        <div onPointerDown={(e) => onResizeDragStart(e, result.id)} className="absolute bottom-1 right-1 w-4 h-4 cursor-se-resize opacity-0 group-hover:opacity-40 transition-opacity">
+           <div className="absolute bottom-1 right-1 w-2 h-2 border-r-2 border-b-2 border-white" />
+        </div>
       </div>
     </div>
   );
 }
 
-function FirstRunPrompt({ dateRange, setDateRange, onRun, running }) {
-  const ready = dateRange.from && dateRange.to;
-  return (
-    <div className="flex flex-col items-center justify-center py-24 gap-6">
-      <div className="w-16 h-16 rounded-2xl bg-brand/10 border border-brand/20 flex items-center justify-center">
-        <ClipboardList size={28} className="text-brand" />
-      </div>
-      <div className="text-center">
-        <h3 className="text-xl font-semibold text-text-primary">No reports yet</h3>
-        <p className="text-text-secondary mt-2 max-w-sm">
-          Select a date range and run the first report for this client. Results will be saved and shown here.
-        </p>
-      </div>
-      <div className="flex flex-col items-center gap-3">
-        <DateRangePicker from={dateRange.from} to={dateRange.to} onChange={setDateRange} />
-        <button
-          className="btn btn-primary px-8 py-3 text-base shadow-lg disabled:opacity-50"
-          onClick={onRun}
-          disabled={!ready || running}
-        >
-          {running
-            ? <><Loader2 size={18} className="animate-spin" /> Running…</>
-            : <><Play size={18} /> Run First Report</>
-          }
-        </button>
-      </div>
-    </div>
-  );
-}
-
-const toDate = (value) => {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-};
-
-function RunMetaBar({ run }) {
-  if (!run) return null;
-  const okCount   = run.results?.filter(r => r.status === 'ok').length ?? 0;
-  const errCount  = run.results?.filter(r => r.status === 'error').length ?? 0;
-  const warnCount = run.results?.filter(r => r.status === 'warning' || r.status === 'critical').length ?? 0;
-
-  return (
-    <div className="flex flex-wrap items-center gap-4 text-sm text-text-secondary mb-6 pb-4 border-b border-glass-border">
-      <span>
-        Run ID: <code className="text-text-primary font-mono text-xs">{run.run_id}</code>
-      </span>
-      <span>
-        Period:{' '}
-        <span className="text-text-primary">
-          {toDate(run.period?.start_date)} → {toDate(run.period?.end_date)}
-        </span>
-      </span>
-      <div className="flex items-center gap-3 ml-auto">
-        {okCount   > 0 && <span className="text-emerald-400 flex items-center gap-1"><CheckCircle size={13} /> {okCount} ok</span>}
-        {warnCount > 0 && <span className="text-amber-400  flex items-center gap-1"><AlertTriangle size={13} /> {warnCount} warn</span>}
-        {errCount  > 0 && <span className="text-red-400    flex items-center gap-1"><XCircle size={13} /> {errCount} error</span>}
-      </div>
-    </div>
-  );
-}
+/**
+ * MAIN PAGE COMPONENT
+ */
 
 export default function ClientReportPage() {
   const { clientId }    = useParams();
@@ -659,7 +490,6 @@ export default function ClientReportPage() {
     } catch (err) {
       if (err?.response?.status !== 404) {
         setError('Failed to load latest report run.');
-        console.error(err);
       }
     } finally {
       setFetched(true);
@@ -680,8 +510,7 @@ export default function ClientReportPage() {
       });
       setLatestRun(res.data);
     } catch (err) {
-      const detail = err?.response?.data?.detail ?? err?.message ?? 'Report run failed.';
-      setError(detail);
+      setError(err?.response?.data?.detail ?? err?.message ?? 'Report run failed.');
     } finally {
       setRunning(false);
     }
@@ -694,8 +523,6 @@ export default function ClientReportPage() {
       ...(layout[item.id] ?? {}),
       settings: {
         showChart: layout[item.id]?.settings?.showChart ?? true,
-        showLegend: layout[item.id]?.settings?.showLegend ?? true,
-        showTotal: layout[item.id]?.settings?.showTotal ?? true,
       },
     }));
   }, [latestRun, layout]);
@@ -706,9 +533,7 @@ export default function ClientReportPage() {
       [id]: {
         ...(prev[id] ?? {}),
         settings: {
-          showChart: prev[id]?.settings?.showChart ?? true,
-          showLegend: prev[id]?.settings?.showLegend ?? true,
-          showTotal: prev[id]?.settings?.showTotal ?? true,
+          ...(prev[id]?.settings ?? { showChart: true }),
           [settingKey]: !(prev[id]?.settings?.[settingKey] ?? true),
         },
       },
@@ -717,155 +542,101 @@ export default function ClientReportPage() {
 
   const handleResizeDragStart = useCallback((event, id) => {
     event.preventDefault();
-    event.stopPropagation();
-
     const widget = widgets.find((w) => w.id === id);
     if (!widget) return;
-
-    resizeRef.current = {
-      id,
-      startX: event.clientX,
-      startY: event.clientY,
-      startCols: widget.cols,
-      startMinH: widget.minH,
-    };
+    resizeRef.current = { id, startX: event.clientX, startY: event.clientY, startCols: widget.cols, startMinH: widget.minH };
   }, [widgets]);
 
   useEffect(() => {
-    function handlePointerMove(event) {
+    const move = (e) => {
       const active = resizeRef.current;
       if (!active) return;
-
-      const deltaX = event.clientX - active.startX;
-      const deltaY = event.clientY - active.startY;
-      const nextCols = Math.max(1, Math.min(3, active.startCols + Math.round(deltaX / 180)));
-      const nextMinH = Math.max(180, Math.min(700, active.startMinH + Math.round(deltaY / 20) * 20));
-
-      setLayout((prev) => ({
-        ...prev,
-        [active.id]: {
-          ...(prev[active.id] ?? {}),
-          cols: nextCols,
-          minH: nextMinH,
-        },
-      }));
-    }
-
-    function handlePointerUp() {
-      resizeRef.current = null;
-    }
-
-    window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', handlePointerUp);
-    return () => {
-      window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', handlePointerUp);
+      const deltaX = e.clientX - active.startX;
+      const deltaY = e.clientY - active.startY;
+      const nextCols = Math.max(1, Math.min(3, active.startCols + Math.round(deltaX / 250)));
+      const nextMinH = Math.max(200, Math.min(800, active.startMinH + Math.round(deltaY / 20) * 20));
+      setLayout(p => ({ ...p, [active.id]: { ...p[active.id], cols: nextCols, minH: nextMinH } }));
     };
+    const up = () => resizeRef.current = null;
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
   }, []);
 
   const handleDragEnd = useCallback((event) => {
     const { active, over } = event;
-    if (!over || active.id === over.id || !latestRun?.results?.length) return;
-
-    const current = latestRun.results.map(normalizeWidget);
-    const oldIndex = current.findIndex(item => item.id === active.id);
-    const newIndex = current.findIndex(item => item.id === over.id);
-    if (oldIndex < 0 || newIndex < 0) return;
-
-    const reordered = arrayMove(latestRun.results, oldIndex, newIndex);
-    setLatestRun((prev) => ({ ...prev, results: reordered }));
+    if (!over || active.id === over.id) return;
+    const oldIndex = latestRun.results.findIndex(item => (item.result_id || item.metric_id) === active.id);
+    const newIndex = latestRun.results.findIndex(item => (item.result_id || item.metric_id) === over.id);
+    setLatestRun(prev => ({ ...prev, results: arrayMove(prev.results, oldIndex, newIndex) }));
   }, [latestRun]);
 
-  const hasResults = latestRun?.results?.length > 0;
-  const runReady   = dateRange.from && dateRange.to;
-
   return (
-    <div className="p-8 max-w-8xl mx-auto">
+    <div className="p-8 max-w-[1600px] mx-auto min-h-screen">
       <div className="glass-panel p-8">
-
-        <div className="flex justify-between items-start mb-6 pb-6 border-b border-glass-border gap-6">
+        <div className="flex justify-between items-start mb-8 pb-8 border-b border-glass-border gap-6">
           <div>
-            <h2 className="text-2xl font-bold text-text-primary flex items-center gap-3">
-              Client Report Analysis
-              {clientName && (
-                <span className="text-lg font-normal text-text-secondary">— {clientName}</span>
-              )}
+            <h2 className="text-3xl font-black text-text-primary tracking-tight flex items-center gap-3">
+              Reporting Intelligence
+              {clientName && <span className="text-xl font-medium text-text-muted">/ {clientName}</span>}
             </h2>
-            <p className="text-text-secondary mt-1">
-              Run complex analytics and generate comprehensive reports
-            </p>
+            <p className="text-text-secondary mt-2 text-sm font-medium">Deep analysis of client performance and operational metrics.</p>
           </div>
-
-          <div className="flex flex-col items-end gap-2 shrink-0">
-            <button
-              className="btn btn-primary px-6 py-2.5 shadow-md disabled:opacity-50"
-              onClick={handleRun}
-              disabled={running || !runReady}
-              title={!runReady ? 'Select a date range first' : 'Create a new report run'}
-            >
-              {running
-                ? <><Loader2 size={18} className="animate-spin" /> Running…</>
-                : <><RefreshCw size={18} /> Refresh Report Run</>
-              }
-            </button>
-            <DateRangePicker from={dateRange.from} to={dateRange.to} onChange={setDateRange} />
+          <div className="flex flex-col items-end gap-3 shrink-0">
+            <div className="flex items-center gap-3">
+              <DateRangePicker from={dateRange.from} to={dateRange.to} onChange={setDateRange} />
+              <button className="btn btn-primary px-6 py-2.5 shadow-xl disabled:opacity-50" onClick={handleRun} disabled={running || !dateRange.from}>
+                {running ? <Loader2 size={18} className="animate-spin" /> : <RefreshCw size={18} />}
+                <span>{running ? 'Processing...' : 'Run Analysis'}</span>
+              </button>
+            </div>
           </div>
         </div>
 
         {error && (
-          <div className="mb-6 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300 flex items-start gap-2">
-            <AlertTriangle size={15} className="mt-0.5 shrink-0" />
-            <span>{error}</span>
+          <div className="mb-6 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300 flex items-start gap-3">
+            <AlertTriangle size={18} className="shrink-0" />
+            <p className="font-medium">{error}</p>
           </div>
         )}
 
         {loading ? (
-          <div className="py-24 flex flex-col items-center gap-4 text-text-muted">
-            <Loader2 size={32} className="animate-spin text-brand" />
-            <p className="text-sm">Loading report data…</p>
+          <div className="py-40 flex flex-col items-center gap-4">
+            <Loader2 size={40} className="animate-spin text-brand" />
+            <span className="text-text-muted font-bold tracking-widest uppercase text-xs">Fetching latest data</span>
           </div>
-
-        ) : !fetched || (!hasResults && !running) ? (
-          <FirstRunPrompt
-            dateRange={dateRange}
-            setDateRange={setDateRange}
-            onRun={handleRun}
-            running={running}
-          />
-
-        ) : running && !hasResults ? (
-          <div className="py-24 flex flex-col items-center gap-4 text-text-muted">
-            <Loader2 size={32} className="animate-spin text-brand" />
-            <p className="text-sm">Executing metrics…</p>
-          </div>
-
+        ) : !fetched || (!latestRun?.results?.length && !running) ? (
+          <FirstRunPrompt dateRange={dateRange} setDateRange={setDateRange} onRun={handleRun} running={running} />
         ) : (
-          <>
-            <RunMetaBar run={latestRun} />
-
-            {running && (
-              <div className="mb-4 flex items-center gap-2 text-sm text-brand">
-                <Loader2 size={14} className="animate-spin" />
-                Re-running report — results will refresh when complete…
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={widgets.map(w => w.id)} strategy={rectSortingStrategy}>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 auto-rows-min">
+                {widgets.map((w) => (
+                  <SortableMetricCard key={w.id} result={w} onResizeDragStart={handleResizeDragStart} onToggleSetting={handleToggleSetting} />
+                ))}
               </div>
-            )}
-
-            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-              <SortableContext items={widgets.map(w => w.id)} strategy={rectSortingStrategy}>
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 auto-rows-auto">
-                  {widgets.map((result) => (
-                    <SortableMetricCard
-                      key={result.id}
-                      result={result}
-                      onResizeDragStart={handleResizeDragStart}
-                      onToggleSetting={handleToggleSetting}
-                    />
-                  ))}
-                </div>
-              </SortableContext>
-            </DndContext>
-          </>
+            </SortableContext>
+          </DndContext>
         )}
+      </div>
+    </div>
+  );
+}
+
+function FirstRunPrompt({ dateRange, setDateRange, onRun, running }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-32 text-center">
+      <div className="w-20 h-20 rounded-3xl bg-brand/10 border border-brand/20 flex items-center justify-center mb-6 shadow-2xl">
+        <TrendingUp size={36} className="text-brand" />
+      </div>
+      <h3 className="text-2xl font-bold text-text-primary">Generate Your First Report</h3>
+      <p className="text-text-secondary mt-3 max-w-md mx-auto">Select a timeframe to begin analyzing client metrics and generating visualizations.</p>
+      <div className="mt-8 flex flex-col items-center gap-4">
+        <DateRangePicker from={dateRange.from} to={dateRange.to} onChange={setDateRange} />
+        <button className="btn btn-primary px-10 py-3 rounded-xl text-base shadow-2xl" onClick={onRun} disabled={!dateRange.from || running}>
+          {running ? <Loader2 size={20} className="animate-spin" /> : <Play size={20} />}
+          Start Analysis
+        </button>
       </div>
     </div>
   );

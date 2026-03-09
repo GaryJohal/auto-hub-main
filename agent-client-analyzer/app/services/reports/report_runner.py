@@ -50,10 +50,23 @@ def _load_client(conn, client_id: str) -> Dict[str, Any]:
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
         cur.execute(
             """
-            SELECT c.id, c.name, c.slug, c.source_client_id,
-                   c.integration_source_id, c.source_agent_integration_id
-            FROM   agent_client_analyzer.clients c
-            WHERE  c.id = %s AND c.is_active = TRUE
+           SELECT 
+                c.id, 
+                c.name, 
+                c.slug, 
+                c.source_client_id,
+                c.integration_source_id, 
+                c.source_agent_integration_id,
+                -- Primary source identity (the client's own source)
+                csi_primary.source_id       AS primary_source_id,
+                csi_primary.source_name     AS primary_source_name
+            FROM agent_client_analyzer.clients c
+            LEFT JOIN agent_client_analyzer.client_source_identities csi_primary
+                ON csi_primary.client_id     = c.id
+                AND csi_primary.integration_id = c.integration_source_id
+                AND csi_primary.is_primary     = TRUE
+            WHERE c.id = %s 
+            AND c.is_active = TRUE
             """,
             (client_id,),
         )
@@ -187,6 +200,21 @@ def _topological_sort(metrics: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
     return ordered
 
+def _load_source_identities(conn, client_id: str) -> Dict[str, str]:
+    """
+    Returns a map of integration_source_id (UUID) → source_id (external client ID).
+    Used to resolve the correct $client_id per tool config based on its integration.
+    """
+    with conn.cursor(cursor_factory=RealDictCursor) as cur:
+        cur.execute(
+            """
+            SELECT integration_id, source_id
+            FROM agent_client_analyzer.client_source_identities
+            WHERE client_id = %s
+            """,
+            (client_id,),
+        )
+        return {str(row["integration_id"]): str(row["source_id"]) for row in cur.fetchall()}
 
 # ---------------------------------------------------------------------------
 # Param substitution
@@ -679,6 +707,8 @@ async def run_report(
         client = _load_client(conn, client_id)
         source_client_id = client["source_client_id"]
 
+        source_identities = _load_source_identities(conn, client_id)
+
         # 2. Load all enabled metrics
         metrics = _load_metrics(conn, client_id)
         if not metrics:
@@ -743,11 +773,15 @@ async def run_report(
                 tool_error     = None
 
                 for tc in tool_configs:
+
+                    integration_source_id = str(tc["integration_source_id"])
+                    resolved_source_client_id = source_identities.get(integration_source_id)
+
                     resolved_params = _substitute_params(
                         tc["tool_params"] or {},
                         start_date,
                         end_date,
-                        source_client_id,
+                        resolved_source_client_id,
                     )
 
                     tool_response = _call_tool(

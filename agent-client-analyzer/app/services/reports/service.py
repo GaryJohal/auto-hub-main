@@ -29,7 +29,8 @@ async def get_latest_run(client_id: str) -> Optional[Dict[str, Any]]:
       2. Fetch ALL report_run_results WHERE report_run_id = that run's id.
          (Never TOP 1 on results — one run has N results, one per metric.)
       3. Join results → client_metrics → metric_definitions to recover
-         metric_name, metric_slug, output_type, and metric_unit for display.
+         metric_name, metric_slug, output_type, metric_unit, and
+         visualisation_config for display.
     """
     conn = get_db_connection()
     try:
@@ -81,7 +82,9 @@ async def get_latest_run(client_id: str) -> Optional[Dict[str, Any]]:
                     md.unit                         AS metric_unit,
                     md.output_type,
                     -- effective mode (client override → definition default)
-                    COALESCE(cm.metric_mode, md.default_metric_mode) AS mode
+                    COALESCE(cm.metric_mode, md.default_metric_mode) AS mode,
+                    -- client-level visualisation config
+                    cm.visualisation_config
                 FROM agent_client_analyzer.report_run_results rrr
                 JOIN agent_client_analyzer.client_metrics cm
                       ON cm.id = rrr.client_metric_id
@@ -104,6 +107,7 @@ async def get_latest_run(client_id: str) -> Optional[Dict[str, Any]]:
                 "metric_unit":                r["metric_unit"],
                 "output_type":                r["output_type"],
                 "mode":                       r["mode"],
+                "visualisation_config":       r["visualisation_config"],
                 "status":                     r["status"],
                 "resolved_value":             float(r["resolved_value"]) if r["resolved_value"] is not None else None,
                 "resolved_payload":           r["resolved_payload"],

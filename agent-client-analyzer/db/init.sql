@@ -248,11 +248,11 @@ CREATE TABLE clients (
     slug                            VARCHAR(100) NOT NULL UNIQUE,
     -- Which integration source type this client came from
     integration_source_id           UUID        NOT NULL
-                                        REFERENCES integration_sources (id) ON DELETE RESTRICT,
+                                        REFERENCES integration_sources (id) ON DELETE CASCADE,
     -- The live integration instance used to sync this client
     -- FK to existing agent_integrations (id INTEGER)
     source_agent_integration_id     INTEGER     NOT NULL
-                                        REFERENCES agent_integrations (id) ON DELETE RESTRICT,
+                                        REFERENCES agent_integrations (id) ON DELETE CASCADE,
     -- The client's ID in the external system (e.g. HaloPSA client ID)
     source_client_id                VARCHAR(255) NOT NULL,
     last_synced_at                  TIMESTAMPTZ,
@@ -302,7 +302,7 @@ CREATE INDEX idx_metric_definitions_slug ON metric_definitions (slug);
 CREATE TABLE client_metrics (
     id                      UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
     client_id               UUID        NOT NULL REFERENCES clients (id) ON DELETE CASCADE,
-    metric_definition_id    UUID        NOT NULL REFERENCES metric_definitions (id) ON DELETE RESTRICT,
+    metric_definition_id    UUID        NOT NULL REFERENCES metric_definitions (id) ON DELETE CASCADE,
     is_enabled              BOOLEAN     NOT NULL DEFAULT TRUE,
     target_value            NUMERIC(12,4),
     warning_threshold       NUMERIC(12,4),
@@ -544,6 +544,21 @@ SET    date_format = '%Y-%m-%d'
 FROM   agent_client_analyzer.integration_definitions idf
 WHERE  isrc.integration_definition_id = idf.id
   AND  idf.name = 'connectwise';
+
+
+CREATE TABLE agent_client_analyzer.client_source_identities (
+    id             SERIAL PRIMARY KEY,
+    client_id      uuid NOT NULL REFERENCES agent_client_analyzer.clients(id) ON DELETE CASCADE,
+    integration_id uuid NOT NULL REFERENCES agent_client_analyzer.integration_sources(id) ON DELETE CASCADE,
+    source_id      VARCHAR(255) NOT NULL,   -- the external tool's native ID
+    source_name    VARCHAR(255),            -- name as it appears in that tool
+    extra_data     JSONB,                   -- any extra metadata from that source
+    confidence     NUMERIC(4,3) DEFAULT 1.0, -- 1.0 = manual/certain, <1 = auto-matched
+    matched_by     VARCHAR(50),             -- 'manual' | 'auto:name' | 'auto:domain' etc
+    matched_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    is_primary     BOOLEAN NOT NULL DEFAULT FALSE, -- which source is the "master" record
+    UNIQUE (integration_id, source_id)     -- a source ID can only map to one client
+);
 
 -- ------------------------------------------------------------
 -- 4. Effective config view
