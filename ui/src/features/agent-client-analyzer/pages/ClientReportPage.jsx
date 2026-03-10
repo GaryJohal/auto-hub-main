@@ -18,7 +18,7 @@ import {
   EyeOff,
 } from 'lucide-react';
 import DateRangePicker from '../components/ui/DateRangePicker';
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, useReducer } from 'react';
 import { createAgentClient } from '@/lib/apiClient';
 import {
   ResponsiveContainer,
@@ -52,6 +52,65 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 
 const analyzerClient = createAgentClient('agent-client-analyzer');
+
+/**
+ * TOAST SYSTEM
+ */
+
+const TOAST_VARIANTS = {
+  info:    { bg: 'bg-sky-500/15',     border: 'border-sky-500/30',     icon: Loader2,       iconClass: 'text-sky-400 animate-spin' },
+  success: { bg: 'bg-emerald-500/15', border: 'border-emerald-500/30', icon: CheckCircle,   iconClass: 'text-emerald-400' },
+  error:   { bg: 'bg-red-500/15',     border: 'border-red-500/30',     icon: AlertTriangle, iconClass: 'text-red-400' },
+};
+
+function toastReducer(state, action) {
+  switch (action.type) {
+    case 'ADD':    return [...state, action.toast];
+    case 'REMOVE': return state.filter(t => t.id !== action.id);
+    default:       return state;
+  }
+}
+
+function useToasts() {
+  const [toasts, dispatch] = useReducer(toastReducer, []);
+
+  const addToast = useCallback(({ message, variant = 'info', duration = 4000, persistent = false }) => {
+    const id = crypto.randomUUID();
+    dispatch({ type: 'ADD', toast: { id, message, variant, persistent } });
+    if (!persistent) {
+      setTimeout(() => dispatch({ type: 'REMOVE', id }), duration);
+    }
+    return id;
+  }, []);
+
+  const removeToast = useCallback((id) => dispatch({ type: 'REMOVE', id }), []);
+
+  return { toasts, addToast, removeToast };
+}
+
+function ToastContainer({ toasts, onRemove }) {
+  if (!toasts.length) return null;
+  return (
+    <div className="fixed bottom-6 right-6 z-[9999] flex flex-col gap-2 pointer-events-none">
+      {toasts.map(toast => {
+        const cfg = TOAST_VARIANTS[toast.variant] ?? TOAST_VARIANTS.info;
+        const Icon = cfg.icon;
+        return (
+          <div
+            key={toast.id}
+            className={`flex items-center gap-3 px-4 py-3 rounded-xl border ${cfg.bg} ${cfg.border} shadow-2xl backdrop-blur-xl pointer-events-auto min-w-[280px] max-w-[380px] animate-in slide-in-from-bottom-2`}
+          >
+            <Icon size={15} className={`shrink-0 ${cfg.iconClass}`} />
+            <span className="text-sm text-text-primary font-medium flex-1">{toast.message}</span>
+            <button onClick={() => onRemove(toast.id)} className="text-text-muted hover:text-text-primary ml-1 shrink-0">
+              <XCircle size={14} />
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 /**
  * CONFIGURATIONS & THEMING
@@ -108,6 +167,49 @@ const getColors = (result) => {
   return result.visualisation_config?.colorScheme || DEFAULT_CHART_COLORS;
 };
 
+/**
+ * Returns the number of data points in a result's payload.
+ * Works for array payloads (bar/pie/line/table) and scalar values.
+ */
+function getDataSize(result) {
+  if (Array.isArray(result.resolved_payload)) return result.resolved_payload.length;
+  if (result.resolved_value != null) return 1;
+  return 0;
+}
+
+/**
+ * Determines the default widget size (cols + minH) based on both the
+ * widget type and the number of data points in the payload.
+ *
+ * Rules:
+ *  - Small  (≤ 4 items):  shrink toward minimum footprint
+ *  - Medium (5–12 items): use the standard DEFAULT_WIDGET_SIZES
+ *  - Large  (> 12 items): expand cols and height to avoid cramping
+ */
+function getDataDrivenSize(widgetType, dataSize) {
+  const base = DEFAULT_WIDGET_SIZES[widgetType] ?? DEFAULT_WIDGET_SIZES.scalar;
+
+  if (widgetType === 'scalar' || widgetType === 'error' || widgetType === 'no_data') {
+    return base; // scalar / error cards are always 1-col regardless of data
+  }
+
+  if (dataSize <= 4) {
+    // Small dataset — compact card
+    return { cols: Math.max(1, base.cols - 1), minH: Math.max(220, base.minH - 80) };
+  }
+
+  if (dataSize > 12) {
+    // Large dataset — needs more room
+    if (widgetType === 'table') {
+      return { cols: 3, minH: Math.min(600, base.minH + Math.floor((dataSize - 12) / 5) * 40) };
+    }
+    return { cols: Math.min(3, base.cols + 1), minH: Math.min(560, base.minH + 60) };
+  }
+
+  // Medium dataset — use defaults
+  return base;
+}
+
 function inferWidgetType(result) {
   if (result.status === 'error') return 'error';
   if (result.status === 'no_data' || !result.resolved_payload) return 'no_data';
@@ -130,7 +232,8 @@ function inferWidgetType(result) {
 
 function normalizeWidget(result, index) {
   const widgetType = inferWidgetType(result);
-  const size = DEFAULT_WIDGET_SIZES[widgetType] || DEFAULT_WIDGET_SIZES.scalar;
+  const dataSize   = getDataSize(result);
+  const size       = getDataDrivenSize(widgetType, dataSize);
 
   return {
     ...result,
@@ -163,12 +266,13 @@ function ChartTooltip({ active, payload, label }) {
 }
 
 function ScalarWidget({ result }) {
+  console.log(result)
   const val = result.resolved_value;
   return (
     <div className="flex h-full flex-col justify-center">
       <div className="flex items-baseline gap-2">
         <span className="text-5xl font-bold text-text-primary tracking-tight tabular-nums">
-          {val != null ? Number(val).toLocaleString(undefined, { maximumFractionDigits: 2 }) : '—'}
+          {val != null ? val : '—'}
         </span>
         {result.metric_unit && <span className="text-lg text-text-muted font-medium">{result.metric_unit}</span>}
       </div>
@@ -191,15 +295,15 @@ function BarWidget({ result }) {
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 12, right: 12, left: -4, bottom: 12 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
-          <XAxis dataKey="name" tick={{ fill: '#94a3b8', fontSize: 16 }} axisLine={false} tickLine={false}>
-            {config.x_label && <Label value={config.x_label} offset={-5} position="insideBottom" fill="#64748b" fontSize={16} fontStyle="italic" />}
+          <XAxis dataKey="name" tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={false} tickLine={false}>
+            {config.x_label && <Label value={config.x_label} offset={-5} position="insideBottom" fill="#64748b" fontSize={12} fontStyle="italic" />}
           </XAxis>
-          <YAxis tick={{ fill: '#94a3b8', fontSize: 16 }} axisLine={false} tickLine={false}>
-             {config.y_label && <Label value={config.y_label} angle={-90} position="insideLeft" style={{ textAnchor: 'middle', fill: '#64748b', fontSize: 16 }} offset={10} />}
+          <YAxis tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={false} tickLine={false}>
+             {config.y_label && <Label value={config.y_label} angle={-90} position="insideLeft" style={{ textAnchor: 'middle', fill: '#64748b', fontSize: 12 }} offset={10} />}
           </YAxis>
           <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
           <Bar dataKey="value" radius={[2, 2, 0, 0]} barSize={48}>
-            <LabelList dataKey="value" position="top" fill="#ffffff" fontSize={11} offset={10} />
+            <LabelList dataKey="value" position="top" fill="rgba(170,170,170,0.8)" fontSize={11} offset={10} />
             {data.map((_, index) => (
               <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />
             ))}
@@ -212,8 +316,9 @@ function BarWidget({ result }) {
 
 function PieDonutWidget({ result, isDonut = false }) {
   const colors = getColors(result);
+  const sortedData = result.resolved_payload.sort((a, b) => a.key - b.key);
   const data = Array.isArray(result.resolved_payload) 
-    ? result.resolved_payload.map(row => ({ name: row.key, value: Number(row.value) }))
+    ? sortedData.map(row => ({ name: `${result.metric_name} ${row.key}`, value: Number(row.value) }))
     : [];
 
   if (!data.length) return <NoDataWidget />;
@@ -230,6 +335,14 @@ function PieDonutWidget({ result, isDonut = false }) {
             dataKey="value"
             stroke="none"
           >
+            <LabelList
+              dataKey="value"
+              position="inside"
+              fill="#ffffff"
+              fontSize={11}
+              fontWeight={600}
+              formatter={(v) => Number(v).toLocaleString()}
+            />
             {data.map((_, index) => (
               <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />
             ))}
@@ -281,7 +394,9 @@ function LineWidget({ result }) {
             strokeWidth={3} 
             fillOpacity={1} 
             fill={`url(#color-${result.id})`} 
-          />
+          >
+            <LabelList dataKey="value" position="top" fill="#94a3b8" fontSize={10} offset={6} formatter={(v) => Number(v).toLocaleString()} />
+          </Area>
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -345,11 +460,12 @@ function NoDataWidget() {
  */
 
 function WidgetBody({ result }) {
+  console.log(result)
   const showChart = result.settings?.showChart !== false;
   if (!showChart) return <TableWidget result={result} />;
 
   switch (result.widgetType) {
-    case 'scalar': return <ScalarWidget result={result} />;
+    case 'no_data': return <ScalarWidget result={result} />;
     case 'bar':    return <BarWidget result={result} />;
     case 'pie':    return <PieDonutWidget result={result} isDonut={false} />;
     case 'donut':  return <PieDonutWidget result={result} isDonut={true} />;
@@ -463,9 +579,9 @@ function SortableMetricCard({ result, onResizeDragStart, onToggleSetting }) {
  */
 
 export default function ClientReportPage() {
-  const { clientId }    = useParams();
-  const [searchParams]  = useSearchParams();
-  const clientName      = searchParams.get('name');
+  const { clientId }   = useParams();
+  const [searchParams] = useSearchParams();
+  const clientName     = searchParams.get('name');
 
   const [dateRange, setDateRange] = useState({ from: '', to: '' });
   const [latestRun, setLatestRun] = useState(null);
@@ -474,17 +590,69 @@ export default function ClientReportPage() {
   const [running, setRunning]     = useState(false);
   const [error, setError]         = useState('');
   const [layout, setLayout]       = useState({});
-  const resizeRef = useRef(null);
+  const resizeRef   = useRef(null);
+  const pollRef     = useRef(null);   // holds the polling interval id
 
+  const { toasts, addToast, removeToast } = useToasts();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
+  // ── Stop any in-flight poll ──────────────────────────────────────────────
+  const stopPolling = useCallback(() => {
+    if (pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  }, []);
+
+  // ── Poll GET /reports/status/{run_id} until no longer 'running' ─────────
+  const startPolling = useCallback((runId) => {
+    stopPolling();
+
+    pollRef.current = setInterval(async () => {
+      try {
+        const res = await analyzerClient.get(`/reports/status/${runId}`);
+        const data = res.data;
+
+        if (data.status === 'completed') {
+          stopPolling();
+          setRunning(false);
+          setLatestRun(data);
+          addToast({ message: 'Report completed successfully.', variant: 'success', duration: 4000 });
+        } else if (data.status === 'failed') {
+          stopPolling();
+          setRunning(false);
+          const msg = data.error_message || 'Report run failed on the server.';
+          setError(msg);
+          addToast({ message: msg, variant: 'error', duration: 6000 });
+        }
+        // status === 'running' → keep polling
+      } catch (err) {
+        stopPolling();
+        setRunning(false);
+        const msg = err?.response?.data?.detail ?? err?.message ?? 'Failed to fetch report status.';
+        setError(msg);
+        addToast({ message: msg, variant: 'error', duration: 6000 });
+      }
+    }, 3000); // poll every 3 s
+  }, [stopPolling, addToast]);
+
+  // Clean up interval on unmount
+  useEffect(() => () => stopPolling(), [stopPolling]);
+
+  // ── Load latest run on mount ─────────────────────────────────────────────
   const fetchLatestRun = useCallback(async () => {
     try {
       const res = await analyzerClient.get(`/reports/${clientId}/latest`);
-      if (res.data && res.data.run_id) {
+      if (res.data?.run_id) {
         setLatestRun(res.data);
         if (res.data.period?.start_date && !dateRange.from) {
           setDateRange({ from: res.data.period.start_date, to: res.data.period.end_date });
+        }
+        // If the server already has a run in progress (e.g. page refresh mid-run), resume polling
+        if (res.data.status === 'running') {
+          setRunning(true);
+          addToast({ message: 'A report run is already in progress…', variant: 'info', persistent: true });
+          startPolling(res.data.run_id);
         }
       }
     } catch (err) {
@@ -495,26 +663,53 @@ export default function ClientReportPage() {
       setFetched(true);
       setLoading(false);
     }
-  }, [clientId, dateRange.from]);
+  }, [clientId, dateRange.from, addToast, startPolling]);
 
   useEffect(() => { fetchLatestRun(); }, [fetchLatestRun]);
 
+  // ── Trigger a new run ────────────────────────────────────────────────────
   const handleRun = useCallback(async () => {
     if (!dateRange.from || !dateRange.to) return;
     setError('');
     setRunning(true);
+
+    // Dismiss any lingering persistent toasts before showing the new one
+    toasts.filter(t => t.persistent).forEach(t => removeToast(t.id));
+
+    const toastId = addToast({
+      message: 'Report queued — analysing metrics…',
+      variant: 'info',
+      persistent: true,    // stays until we replace it with success/error
+    });
+
     try {
+      // POST now returns 202 immediately with status='running'
       const res = await analyzerClient.post(`/reports/${clientId}/run`, {
         start_date: dateRange.from,
         end_date:   dateRange.to,
       });
-      setLatestRun(res.data);
+
+      const { run_id, status } = res.data;
+
+      if (status === 'completed') {
+        // Unlikely but handle: backend finished synchronously
+        removeToast(toastId);
+        setLatestRun(res.data);
+        setRunning(false);
+        addToast({ message: 'Report completed.', variant: 'success', duration: 4000 });
+      } else {
+        // Expected path: status === 'running' → start polling
+        startPolling(run_id);
+      }
     } catch (err) {
-      setError(err?.response?.data?.detail ?? err?.message ?? 'Report run failed.');
-    } finally {
+      stopPolling();
       setRunning(false);
+      removeToast(toastId);
+      const msg = err?.response?.data?.detail ?? err?.message ?? 'Report run failed.';
+      setError(msg);
+      addToast({ message: msg, variant: 'error', duration: 6000 });
     }
-  }, [clientId, dateRange]);
+  }, [clientId, dateRange, addToast, removeToast, toasts, startPolling, stopPolling]);
 
   const widgets = useMemo(() => {
     const base = latestRun?.results?.map(normalizeWidget) ?? [];
@@ -573,6 +768,7 @@ export default function ClientReportPage() {
 
   return (
     <div className="p-8 max-w-[1600px] mx-auto min-h-screen">
+      <ToastContainer toasts={toasts} onRemove={removeToast} />
       <div className="glass-panel p-8">
         <div className="flex justify-between items-start mb-8 pb-8 border-b border-glass-border gap-6">
           <div>
@@ -587,7 +783,7 @@ export default function ClientReportPage() {
               <DateRangePicker from={dateRange.from} to={dateRange.to} onChange={setDateRange} />
               <button className="btn btn-primary px-6 py-2.5 shadow-xl disabled:opacity-50" onClick={handleRun} disabled={running || !dateRange.from}>
                 {running ? <Loader2 size={18} className="animate-spin" /> : <RefreshCw size={18} />}
-                <span>{running ? 'Processing...' : 'Run Analysis'}</span>
+                <span>{running ? 'Analysing…' : 'Run Analysis'}</span>
               </button>
             </div>
           </div>

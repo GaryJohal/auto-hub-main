@@ -689,47 +689,39 @@ def _determine_result_status(
 # Main orchestrator
 # ---------------------------------------------------------------------------
 
-async def run_report(
+def _run_report_sync(
     client_id: str,
     start_date: str,
     end_date: str,
-) -> Dict[str, Any]:
+    run_id: str,
+) -> None:
     """
-    Entry point called by the FastAPI router.
+    Synchronous core — all DB I/O and blocking tool calls live here.
 
-    Returns a dict describing the full run result, suitable for JSON response.
+    The run_id row has already been created with status='running' by
+    run_report() before this function is dispatched to a thread.  This
+    function updates the row to 'completed' or 'failed' when it finishes.
     """
     conn = get_db_connection()
-    run_id: Optional[str] = None
 
     try:
         # 1. Validate client + get source_client_id
         client = _load_client(conn, client_id)
-        source_client_id = client["source_client_id"]
 
         source_identities = _load_source_identities(conn, client_id)
 
         # 2. Load all enabled metrics
         metrics = _load_metrics(conn, client_id)
         if not metrics:
-            return {
-                "run_id": None,
-                "client_id": client_id,
-                "status": "completed",
-                "message": "No enabled metrics found for this client.",
-                "results": [],
-            }
+            _update_report_run_status(conn, run_id, "completed")
+            return
 
         # 3. Topological sort (tool metrics first, derived after their deps)
         ordered_metrics = _topological_sort(metrics)
 
-        # 4. Create the report_run row (status=running)
-        run_id = _create_report_run(conn, client_id, start_date, end_date)
-
-        # 5. Execute metrics in order
+        # 4. Execute metrics in order
         # resolved_context: slug → scalar float (used by derived metrics)
         resolved_context: Dict[str, Optional[float]] = {}
-        results_output: List[Dict[str, Any]] = []
 
         for metric in ordered_metrics:
             metric_slug  = metric["metric_slug"]
@@ -739,29 +731,15 @@ async def run_report(
             derivation   = metric["effective_derivation_config"] or {}
             tool_configs = metric.get("tool_configs", [])
 
-            metric_result: Dict[str, Any] = {
-                "metric_id":   str(metric["id"]),
-                "metric_slug": metric_slug,
-                "metric_name": metric["metric_name"],
-                "output_type": output_type,
-                "mode":        mode,
-                "status":      "error",
-                "error":       None,
-                "resolved_value":   None,
-                "resolved_payload": None,
-            }
-
             # ----------------------------------------------------------------
             # TOOL METRIC
             # ----------------------------------------------------------------
             if mode == "tool":
                 if not tool_configs:
-                    metric_result["error"] = "No tool configs found for this tool metric."
                     _upsert_run_result(
                         conn, run_id, str(metric["id"]), None,
                         None, None, None, "error", []
                     )
-                    results_output.append(metric_result)
                     resolved_context[metric_slug] = None
                     continue
 
@@ -773,7 +751,6 @@ async def run_report(
                 tool_error     = None
 
                 for tc in tool_configs:
-
                     integration_source_id = str(tc["integration_source_id"])
                     resolved_source_client_id = source_identities.get(integration_source_id)
 
@@ -802,7 +779,7 @@ async def run_report(
                     }
 
                     if tool_response.get("success"):
-                        raw_data    = tool_response.get("data")
+                        raw_data     = tool_response.get("data")
                         tool_success = True
                         break
                     else:
@@ -810,18 +787,15 @@ async def run_report(
                         # Try next tool_config (fallback)
 
                 if not tool_success:
-                    metric_result["error"] = tool_error or "All tool configs failed."
-                    metric_result["status"] = "error"
                     _upsert_run_result(
                         conn, run_id, str(metric["id"]), used_config_id,
                         raw_payload, None, None, "error", []
                     )
-                    results_output.append(metric_result)
                     resolved_context[metric_slug] = None
                     continue
 
                 # Process the raw result
-                processed = _process_result(raw_data, output_type, processing)
+                processed        = _process_result(raw_data, output_type, processing)
                 resolved_value   = processed["resolved_value"]
                 resolved_payload = processed["resolved_payload"]
                 processing_log   = processed["processing_log"]
@@ -842,26 +816,18 @@ async def run_report(
                     resolved_value, resolved_payload, value_field
                 )
 
-                metric_result.update({
-                    "status":           result_status,
-                    "resolved_value":   resolved_value,
-                    "resolved_payload": resolved_payload,
-                })
-
             # ----------------------------------------------------------------
             # DERIVED METRIC
             # ----------------------------------------------------------------
             elif mode == "derived":
-                expression   = derivation.get("expression", "").strip()
-                dep_slugs    = [s.strip() for s in derivation.get("metrics", []) if s.strip()]
+                expression = derivation.get("expression", "").strip()
+                dep_slugs  = [s.strip() for s in derivation.get("metrics", []) if s.strip()]
 
                 if not expression:
-                    metric_result["error"] = "No derivation expression configured."
                     _upsert_run_result(
                         conn, run_id, str(metric["id"]), None,
                         None, None, None, "error", []
                     )
-                    results_output.append(metric_result)
                     resolved_context[metric_slug] = None
                     continue
 
@@ -876,16 +842,11 @@ async def run_report(
                         eval_context[dep] = resolved_context[dep]
 
                 if missing_deps:
-                    metric_result["error"] = (
-                        f"Derived metric depends on unresolved metrics: {missing_deps}. "
-                        "Ensure they are enabled and ran successfully."
-                    )
                     _upsert_run_result(
                         conn, run_id, str(metric["id"]), None,
                         None, None, None, "error",
                         [{"missing_dependencies": missing_deps}],
                     )
-                    results_output.append(metric_result)
                     resolved_context[metric_slug] = None
                     continue
 
@@ -907,13 +868,8 @@ async def run_report(
                     )
 
                     resolved_context[metric_slug] = derived_value
-                    metric_result.update({
-                        "status":         result_status,
-                        "resolved_value": derived_value,
-                    })
 
                 except ValueError as exc:
-                    metric_result["error"] = str(exc)
                     _upsert_run_result(
                         conn, run_id, str(metric["id"]), None,
                         {"expression": expression, "context": eval_context},
@@ -923,33 +879,145 @@ async def run_report(
                     resolved_context[metric_slug] = None
 
             else:
-                metric_result["error"] = f"Unknown metric mode '{mode}'."
                 resolved_context[metric_slug] = None
 
-            results_output.append(metric_result)
-
-        # 6. Mark run as completed
-        all_ok = all(r["status"] not in ("error",) for r in results_output)
-        final_status = "completed" if all_ok else "completed"  # always completed; errors are per-metric
-        _update_report_run_status(conn, run_id, final_status)
-
-        return {
-            "run_id":    run_id,
-            "client_id": client_id,
-            "status":    final_status,
-            "period":    {"start_date": start_date, "end_date": end_date},
-            "results":   results_output,
-            "formatted_params": {
-                "start_date": _format_date(start_date, _DEFAULT_DATE_FORMAT),
-                "end_date":   _format_date(end_date, _DEFAULT_DATE_FORMAT),
-                "client_id":  client_id,
-            },
-        }
+        # 5. Mark run as completed
+        _update_report_run_status(conn, run_id, "completed")
 
     except Exception as exc:
-        if run_id:
-            _update_report_run_status(conn, run_id, "failed", error_message=str(exc))
+        _update_report_run_status(conn, run_id, "failed", error_message=str(exc))
         raise
+
+    finally:
+        conn.close()
+
+
+async def run_report(
+    client_id: str,
+    start_date: str,
+    end_date: str,
+) -> Dict[str, Any]:
+    """
+    Entry point called by the FastAPI router.
+
+    Creates a report_run row immediately (status='running') and dispatches
+    all blocking work to a thread pool so the HTTP response is returned
+    straight away — no gateway timeouts, no frontend confusion.
+
+    The frontend should poll GET /reports/{client_id}/latest (or
+    GET /reports/status/{run_id}) until status != 'running'.
+    """
+    import asyncio
+    from concurrent.futures import ThreadPoolExecutor
+
+    # ── 1. Validate the client exists before we accept the request ──────────
+    conn = get_db_connection()
+    try:
+        client = _load_client(conn, client_id)   # raises ValueError if not found
+        metrics = _load_metrics(conn, client_id)
+
+        if not metrics:
+            return {
+                "run_id":    None,
+                "client_id": client_id,
+                "status":    "completed",
+                "message":   "No enabled metrics found for this client.",
+                "results":   [],
+            }
+
+        # ── 2. Create the DB row — this is the "receipt" we return ──────────
+        run_id = _create_report_run(conn, client_id, start_date, end_date)
+    finally:
+        conn.close()
+
+    # ── 3. Fire-and-forget: run the heavy work in a background thread ────────
+    loop = asyncio.get_event_loop()
+    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"report-{run_id[:8]}")
+    loop.run_in_executor(
+        executor,
+        _run_report_sync,
+        client_id,
+        start_date,
+        end_date,
+        run_id,
+    )
+
+    # ── 4. Return immediately — frontend polls /latest or /status/{run_id} ──
+    return {
+        "run_id":    run_id,
+        "client_id": client_id,
+        "status":    "running",
+        "period":    {"start_date": start_date, "end_date": end_date},
+        "message":   "Report is being processed. Poll /latest or /status/{run_id} for results.",
+    }
+
+
+async def get_run_status(run_id: str) -> Dict[str, Any]:
+    """
+    Return the current status + results of a specific run_id.
+    Used by the /status/{run_id} polling endpoint.
+    """
+    conn = get_db_connection()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                """
+                SELECT
+                    rr.id          AS run_id,
+                    rr.client_id,
+                    rr.status,
+                    rr.start_period,
+                    rr.end_period,
+                    rr.started_at,
+                    rr.completed_at,
+                    rr.error_message
+                FROM agent_client_analyzer.report_runs rr
+                WHERE rr.id = %s
+                """,
+                (run_id,),
+            )
+            run = cur.fetchone()
+
+        if not run:
+            raise ValueError(f"Run '{run_id}' not found.")
+
+        run = dict(run)
+
+        # Only fetch results once the run has finished
+        if run["status"] == "completed":
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(
+                    """
+                    SELECT
+                        rrr.resolved_value,
+                        rrr.resolved_payload,
+                        rrr.result_status  AS status,
+                        rrr.processing_log,
+                        cm.id              AS metric_id,
+                        md.slug            AS metric_slug,
+                        md.name            AS metric_name,
+                        md.output_type,
+                        COALESCE(cm.metric_mode, md.default_metric_mode) AS mode,
+                        COALESCE(cm.visualisation_config, md.default_visualisation_config) AS visualisation_config,
+                        md.unit            AS metric_unit
+                    FROM agent_client_analyzer.report_run_results rrr
+                    JOIN agent_client_analyzer.client_metrics cm
+                          ON cm.id = rrr.client_metric_id
+                    JOIN agent_client_analyzer.metric_definitions md
+                          ON md.id = cm.metric_definition_id
+                    WHERE rrr.report_run_id = %s
+                    ORDER BY rrr.fetched_at
+                    """,
+                    (run_id,),
+                )
+                results = [dict(r) for r in cur.fetchall()]
+
+            run["results"] = results
+            run["period"]  = {"start_date": str(run.pop("start_period")), "end_date": str(run.pop("end_period"))}
+        else:
+            run["results"] = []
+
+        return run
 
     finally:
         conn.close()

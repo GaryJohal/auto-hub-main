@@ -180,7 +180,7 @@ def register_integration_tools():
                     # 3. Wipe tool configs that were relying on those deactivated tools
                     cur.execute("""
                         DELETE FROM agent_client_analyzer.client_metric_tool_configs
-                        WHERE integration_tool_id = ANY(%s)
+                        WHERE integration_tool_id = ANY(%s::uuid[])
                         RETURNING client_metric_id;
                     """, (deact_ids,))
                     wiped_configs = cur.fetchall()

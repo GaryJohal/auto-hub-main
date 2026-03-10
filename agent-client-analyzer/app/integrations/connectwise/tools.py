@@ -1,7 +1,7 @@
 import requests
 from typing import Dict, Any, Optional, List
 from .connector import ConnectWiseConnector
-
+from .util import flatten
 
 DEFAULT_AGENT_NAME = "agent-client-analyzer"
 DEFAULT_INTEGRATION_NAME = "connectwise"
@@ -16,6 +16,43 @@ def _clean_dict(values: Optional[Dict[str, Any]]) -> Dict[str, Any]:
             continue
         cleaned[key] = value
     return cleaned
+
+
+def _build_invoice_conditions(
+    company_id: Optional[int] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    agreement_only: bool = False,
+) -> str:
+    """
+    Builds the conditions string for /finance/invoices queries.
+
+    Date strings should be provided in YYYY-MM-DD format; this helper
+    will append the required ConnectWise timestamp suffixes automatically.
+
+    Examples produced:
+        company/id=4
+        date>=[2025-01-01T00:00:00Z] and date<=[2025-03-31T23:59:59Z]
+        company/id=4 and applyToType="Agreement" and date>=[...] and date<=[...]
+    """
+    parts: List[str] = []
+
+    if company_id is not None:
+        parts.append(f"company/id={company_id}")
+
+    if agreement_only:
+        parts.append('applyToType="Agreement"')
+
+    if start_date:
+        # Accept bare dates (YYYY-MM-DD) and full timestamps alike
+        ts_start = start_date if "T" in start_date else f"{start_date}T00:00:00Z"
+        parts.append(f"date>=[{ts_start}]")
+
+    if end_date:
+        ts_end = end_date if "T" in end_date else f"{end_date}T23:59:59Z"
+        parts.append(f"date<=[{ts_end}]")
+
+    return " and ".join(parts)
 
 
 def _make_api_request(
@@ -97,6 +134,10 @@ def _make_api_request(
 # These should map to integration_tools.function_name in your DB.
 # ==============================================================================
 
+# ------------------------------------------------------------------------------
+# Company / Client tools
+# ------------------------------------------------------------------------------
+
 def get_companies(
     page: int = 1,
     page_size: int = 100,
@@ -104,6 +145,7 @@ def get_companies(
     order_by: Optional[str] = None,
     fields: Optional[str] = None,
 ) -> Dict[str, Any]:
+    """Return a paginated list of companies."""
     params = {
         "page": page,
         "pageSize": page_size,
@@ -115,6 +157,7 @@ def get_companies(
 
 
 def get_company_by_id(company_id: int) -> Dict[str, Any]:
+    """Return a single company record by its numeric ID."""
     return _make_api_request(f"company/companies/{company_id}")
 
 
@@ -125,6 +168,7 @@ def search_companies(
     order_by: Optional[str] = None,
     fields: Optional[str] = None,
 ) -> Dict[str, Any]:
+    """Search companies using a ConnectWise conditions string."""
     return get_companies(
         page=page,
         page_size=page_size,
@@ -134,13 +178,23 @@ def search_companies(
     )
 
 
-def get_tickets(
+# ------------------------------------------------------------------------------
+# Invoice tools
+# ------------------------------------------------------------------------------
+
+def get_invoices(
     page: int = 1,
     page_size: int = 100,
     conditions: Optional[str] = None,
     order_by: Optional[str] = None,
     fields: Optional[str] = None,
 ) -> Dict[str, Any]:
+    """
+    Return a paginated list of invoices.
+
+    Pass a raw ``conditions`` string if you need full control, or use one of
+    the higher-level helpers below that build the conditions for you.
+    """
     params = {
         "page": page,
         "pageSize": page_size,
@@ -148,21 +202,28 @@ def get_tickets(
         "orderBy": order_by,
         "fields": fields,
     }
-    return _make_api_request("service/tickets", params=params)
+    return _make_api_request("finance/invoices", params=params)
 
 
-def get_ticket_by_id(ticket_id: int) -> Dict[str, Any]:
-    return _make_api_request(f"service/tickets/{ticket_id}")
+def get_invoice_by_id(invoice_id: int) -> Dict[str, Any]:
+    """Return a single invoice by its numeric ID."""
+    return _make_api_request(f"finance/invoices/{invoice_id}")
 
 
-def search_tickets(
-    conditions: str,
+def get_invoices_by_company(
+    company_id: int,
     page: int = 1,
     page_size: int = 100,
     order_by: Optional[str] = None,
     fields: Optional[str] = None,
 ) -> Dict[str, Any]:
-    return get_tickets(
+    """
+    Return all invoices for a specific client/company.
+
+    Equivalent to: /finance/invoices?conditions=company/id=<companyId>
+    """
+    conditions = _build_invoice_conditions(company_id=company_id)
+    return get_invoices(
         page=page,
         page_size=page_size,
         conditions=conditions,
@@ -171,147 +232,181 @@ def search_tickets(
     )
 
 
-def search_tickets_post(
-    conditions: str,
+def get_invoices_by_date_range(
+    start_date: str,
+    end_date: str,
     page: int = 1,
     page_size: int = 100,
     order_by: Optional[str] = None,
     fields: Optional[str] = None,
-    child_conditions: Optional[str] = None,
-    custom_field_conditions: Optional[str] = None,
 ) -> Dict[str, Any]:
-    payload = _clean_dict({
-        "conditions": conditions,
-        "orderBy": order_by,
-        "fields": fields,
-        "childConditions": child_conditions,
-        "customFieldConditions": custom_field_conditions,
-    })
-    params = {
-        "page": page,
-        "pageSize": page_size,
-    }
-    return _make_api_request("service/tickets/search", method="POST", params=params, payload=payload)
+    """
+    Return all invoices within a date range.
+
+    ``start_date`` / ``end_date`` accept YYYY-MM-DD or full ISO timestamps.
+
+    Equivalent to:
+        /finance/invoices?conditions=date>=[<start>] and date<=[<end>]
+    """
+    conditions = _build_invoice_conditions(start_date=start_date, end_date=end_date)
+    return get_invoices(
+        page=page,
+        page_size=page_size,
+        conditions=conditions,
+        order_by=order_by,
+        fields=fields,
+    )
 
 
-def get_members(
-    page: int = 1,
-    page_size: int = 100,
-    conditions: Optional[str] = None,
-    order_by: Optional[str] = None,
-    fields: Optional[str] = None,
-) -> Dict[str, Any]:
-    params = {
-        "page": page,
-        "pageSize": page_size,
-        "conditions": conditions,
-        "orderBy": order_by,
-        "fields": fields,
-    }
-    return _make_api_request("system/members", params=params)
-
-
-def get_service_boards(
-    page: int = 1,
-    page_size: int = 100,
-    conditions: Optional[str] = None,
-    order_by: Optional[str] = None,
-    fields: Optional[str] = None,
-) -> Dict[str, Any]:
-    params = {
-        "page": page,
-        "pageSize": page_size,
-        "conditions": conditions,
-        "orderBy": order_by,
-        "fields": fields,
-    }
-    return _make_api_request("service/boards", params=params)
-
-
-def get_ticket_notes(ticket_id: int, page: int = 1, page_size: int = 100) -> Dict[str, Any]:
-    params = {
-        "page": page,
-        "pageSize": page_size,
-    }
-    return _make_api_request(f"service/tickets/{ticket_id}/notes", params=params)
-
-
-def get_ticket_time_entries(ticket_id: int, page: int = 1, page_size: int = 100) -> Dict[str, Any]:
-    params = {
-        "page": page,
-        "pageSize": page_size,
-    }
-    return _make_api_request(f"service/tickets/{ticket_id}/timeentries", params=params)
-
-
-def get_client_profitability_data(
+def get_invoices_by_company_and_date_range(
     company_id: int,
-    page_size: int = 1000,
+    start_date: str,
+    end_date: str,
+    page: int = 1,
+    page_size: int = 100,
+    order_by: Optional[str] = None,
+    fields: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Return invoices for a specific client within a date range.
+
+    Equivalent to:
+        /finance/invoices?conditions=company/id=<id> and date>=[...] and date<=[...]
+    """
+    conditions = _build_invoice_conditions(
+        company_id=company_id,
+        start_date=start_date,
+        end_date=end_date,
+    )
+    return get_invoices(
+        page=page,
+        page_size=page_size,
+        conditions=conditions,
+        order_by=order_by,
+        fields=fields,
+    )
+
+
+def get_agreement_invoices(
+    company_id: Optional[int] = None,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
+    page: int = 1,
+    page_size: int = 100,
+    order_by: Optional[str] = None,
+    fields: Optional[str] = None,
 ) -> Dict[str, Any]:
-    conditions_parts: List[str] = [f'company/id = {company_id}']
-    if start_date:
-        conditions_parts.append(f'lastUpdated >= [{start_date}]')
-    if end_date:
-        conditions_parts.append(f'lastUpdated <= [{end_date}]')
-    conditions = " AND ".join(conditions_parts)
+    """
+    Return agreement-linked invoices, optionally filtered by client and/or date range.
 
-    tickets_res = get_tickets(
+    All parameters are optional — omit any you don't need:
+      - company_id only  → all agreement invoices for that client
+      - date range only  → all agreement invoices in that period
+      - both             → agreement invoices for client within period
+
+    Equivalent to:
+        /finance/invoices?conditions=applyToType="Agreement" [and company/id=... and date>=[...] ...]
+    """
+    conditions = _build_invoice_conditions(
+        company_id=company_id,
+        start_date=start_date,
+        end_date=end_date,
+        agreement_only=True,
+    )
+    return get_invoices(
+        page=page,
+        page_size=page_size,
+        conditions=conditions,
+        order_by=order_by,
+        fields=fields,
+    )
+
+
+def get_client_invoice_data(
+    company_id: int,
+    start_date: str,
+    end_date: str,
+    agreement_only: bool = False,
+    page_size: int = 1000,
+) -> Dict[str, Any]:
+    """
+    Composite helper — fetches both the company record and its invoices in
+    one call, mirroring the old ``get_client_profitability_data`` pattern.
+
+    Args:
+        company_id:      ConnectWise company/id.
+        start_date:      Period start (YYYY-MM-DD or full ISO timestamp).
+        end_date:        Period end   (YYYY-MM-DD or full ISO timestamp).
+        agreement_only:  When True, restrict to applyToType="Agreement" invoices.
+        page_size:       Max invoices to return in a single page (default 1000).
+
+    Returns a unified dict with ``company`` and ``invoices`` keys.
+    """
+    conditions = _build_invoice_conditions(
+        company_id=company_id,
+        start_date=start_date,
+        end_date=end_date,
+        agreement_only=agreement_only,
+    )
+
+    invoices_res = get_invoices(
         page=1,
         page_size=page_size,
         conditions=conditions,
-        fields="id,summary,company/id,company/name,budgetHours,actualHours,closedFlag,lastUpdated,status/name,board/name,type/name,subType/name,item/name"
+        fields=(
+            "id,invoiceNumber,company/id,company/name,date,dueDate,"
+            "invoiceTotal,balance,status,applyToType,agreement/name"
+        ),
     )
 
     company_res = get_company_by_id(company_id)
 
     return {
-        "success": tickets_res.get("success", False) and company_res.get("success", False),
-        "status_code": tickets_res.get("status_code", 200),
+        "success": invoices_res.get("success", False) and company_res.get("success", False),
+        "status_code": invoices_res.get("status_code", 200),
         "data": {
             "company": company_res.get("data"),
-            "tickets": tickets_res.get("data", []),
+            "invoices": invoices_res.get("data", []),
         },
-        "error": tickets_res.get("error") or company_res.get("error"),
+        "error": invoices_res.get("error") or company_res.get("error"),
     }
 
-def get_custom_data(agent_name: str, endpoint: str, params: dict = None):
+
+# ------------------------------------------------------------------------------
+# Generic / escape-hatch tool
+# ------------------------------------------------------------------------------
+
+def get_custom_data(agent_name: str, endpoint: str, params: dict = None) -> Dict[str, Any]:
     """
-    Generic GET tool for ConnectWise endpoints.
+    Generic GET tool for any ConnectWise endpoint.
 
     Args:
-        agent_name: Agent name used to fetch stored ConnectWise credentials
-        endpoint: Relative ConnectWise endpoint, for example:
-                  "/company/companies"
-                  "/service/tickets"
-                  "/system/members"
-        params: Optional query parameters, for example:
-                {
-                    "conditions": 'summary like "test"',
-                    "page": 1,
-                    "pageSize": 25
-                }
+        agent_name: Agent name used to resolve stored ConnectWise credentials.
+        endpoint:   Relative endpoint path, e.g. ``/finance/invoices``.
+        params:     Optional query parameters, e.g.::
+
+                        {
+                            "conditions": 'company/id=4 and applyToType="Agreement"',
+                            "page": 1,
+                            "pageSize": 25,
+                        }
 
     Returns:
-        dict: Standard success/error response
+        Standard success/error response with a flattened ``data`` payload.
     """
     try:
         from integrations.connectwise.connector import ConnectWiseConnector
 
         connector = ConnectWiseConnector(agent_name=agent_name)
-
-        result = connector.get(
-            endpoint=endpoint,
-            params=params or {}
-        )
+        result = connector.get(endpoint=endpoint, params=params or {})
+        flattened = flatten(result)
 
         return {
             "status": "success",
             "integration": "connectwise",
             "endpoint": endpoint,
             "params": params or {},
-            "data": result
+            "data": flattened,
         }
 
     except Exception as e:
@@ -319,26 +414,5 @@ def get_custom_data(agent_name: str, endpoint: str, params: dict = None):
             "status": "error",
             "integration": "connectwise",
             "endpoint": endpoint,
-            "message": str(e)
+            "message": str(e),
         }
-
-def get_ticket_drivers_data(
-    company_id: int,
-    page_size: int = 1000,
-    start_date: Optional[str] = None,
-    end_date: Optional[str] = None,
-) -> Dict[str, Any]:
-    conditions_parts: List[str] = [f'company/id = {company_id}']
-    if start_date:
-        conditions_parts.append(f'lastUpdated >= [{start_date}]')
-    if end_date:
-        conditions_parts.append(f'lastUpdated <= [{end_date}]')
-
-    conditions = " AND ".join(conditions_parts)
-
-    return get_tickets(
-        page=1,
-        page_size=page_size,
-        conditions=conditions,
-        fields="id,summary,company/id,company/name,board/name,status/name,priority/name,severity/name,impact/name,type/name,subType/name,item/name,owner/identifier,lastUpdated,closedFlag,actualHours,budgetHours"
-    )
