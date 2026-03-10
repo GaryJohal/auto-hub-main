@@ -174,7 +174,7 @@ export default function MetricConfigCard({
   const [expanded, setExpanded] = useState(false);
   const [error, setError] = useState('');
   const [successFlash, setSuccessFlash] = useState('');
-
+  const [sortOrder, setSortOrder] = useState(metric.sort_order || 0);
   const [sources, setSources] = useState([]);
   const [tools, setTools] = useState([]);
   const [loadingSources, setLoadingSources] = useState(false);
@@ -311,6 +311,7 @@ export default function MetricConfigCard({
         warning_threshold: toNullableNumber(form.warning_threshold),
         critical_threshold: toNullableNumber(form.critical_threshold),
         metric_mode: form.metric_mode || null,
+        sort_order: Number(form.sort_order || 1),
         processing_config: buildProcessingConfig(form),
         derivation_config: buildDerivationConfig(form),
         visualisation_config: buildVisualisationConfig(form),
@@ -445,7 +446,7 @@ export default function MetricConfigCard({
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-6">
+            <div className="grid grid-cols-4 gap-6">
               <div className="flex flex-col gap-1">
                 <label className="text-xs text-text-secondary">Mode</label>
                 <select className="input-glass" value={form.metric_mode} onChange={(e) => handleChange('metric_mode', e.target.value)}>
@@ -466,6 +467,11 @@ export default function MetricConfigCard({
               <div className="flex flex-col gap-1">
                 <label className="text-xs text-text-secondary">Unit</label>
                 <input className="input-glass bg-white/5" value={metric.metric_unit || metricDefinition?.unit || ''} disabled />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-text-secondary">Sort Order</label>
+                <input className="input-glass" type="number" value={form.sort_order} onChange={(e) => handleChange('sort_order', e.target.value)} />
               </div>
             </div>
           </div>

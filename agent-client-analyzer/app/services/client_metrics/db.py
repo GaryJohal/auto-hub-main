@@ -42,7 +42,7 @@ def fetch_client_metric_by_id(client_id: str, metric_id: str):
                 SELECT 
                     cm.id, cm.client_id, cm.is_enabled, cm.target_value, 
                     cm.warning_threshold, cm.critical_threshold,
-                    cm.metric_mode, cm.processing_config, cm.derivation_config, cm.visualisation_config,
+                    cm.metric_mode, cm.processing_config, cm.derivation_config, cm.visualisation_config, cm.sort_order,
                     md.id as metric_definition_id, md.name as metric_name,
                     (
                         SELECT json_agg(json_build_object(
@@ -72,8 +72,8 @@ def insert_client_metric_with_tool(client_id: str, payload):
             # 1. Insert Client Metric
             cur.execute("""
                 INSERT INTO agent_client_analyzer.client_metrics
-                (client_id, metric_definition_id, is_enabled, target_value, warning_threshold, critical_threshold, metric_mode, processing_config, derivation_config, visualisation_config)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                (client_id, metric_definition_id, is_enabled, target_value, warning_threshold, critical_threshold, metric_mode, processing_config, derivation_config, visualisation_config, sort_order)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
             """, (
                 client_id, payload.metric_definition_id, payload.is_enabled,
@@ -81,7 +81,8 @@ def insert_client_metric_with_tool(client_id: str, payload):
                 payload.metric_mode, 
                 psycopg2.extras.Json(payload.processing_config) if payload.processing_config else None,
                 psycopg2.extras.Json(payload.derivation_config) if payload.derivation_config else None,
-                psycopg2.extras.Json(payload.visualisation_config) if payload.visualisation_config else None
+                psycopg2.extras.Json(payload.visualisation_config) if payload.visualisation_config else None,
+                payload.sort_order
             ))
             cm_id = cur.fetchone()["id"]
             
@@ -152,6 +153,9 @@ def update_client_metric_with_tool(client_id: str, metric_id: str, payload):
             if payload.visualisation_config is not None:
                 updates.append("visualisation_config = %s")
                 values.append(psycopg2.extras.Json(payload.visualisation_config))
+            if payload.sort_order is not None:
+                updates.append("sort_order = %s")
+                values.append(payload.sort_order)
                 
             if updates:
                 values.append(metric_id)

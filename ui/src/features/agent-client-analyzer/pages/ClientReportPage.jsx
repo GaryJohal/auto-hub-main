@@ -14,7 +14,7 @@ import {
   MoreHorizontal,
   PieChart as PieChartIcon,
   Table2,
-  Eye,
+  Sparkles,
   EyeOff,
 } from 'lucide-react';
 import DateRangePicker from '../components/ui/DateRangePicker';
@@ -272,7 +272,7 @@ function ScalarWidget({ result }) {
     <div className="flex h-full flex-col justify-center">
       <div className="flex items-baseline gap-2">
         <span className="text-5xl font-bold text-text-primary tracking-tight tabular-nums">
-          {val != null ? val : '—'}
+          {val != null ? (Number.isInteger(val) ? val : parseFloat(val).toFixed(2)) : '—'}
         </span>
         {result.metric_unit && <span className="text-lg text-text-muted font-medium">{result.metric_unit}</span>}
       </div>
@@ -582,7 +582,9 @@ export default function ClientReportPage() {
   const { clientId }   = useParams();
   const [searchParams] = useSearchParams();
   const clientName     = searchParams.get('name');
-
+  const [aiAnalysis, setAiAnalysis]     = useState('');
+  const [aiLoading, setAiLoading]       = useState(false);
+  const [showAiPanel, setShowAiPanel]   = useState(false);
   const [dateRange, setDateRange] = useState({ from: '', to: '' });
   const [latestRun, setLatestRun] = useState(null);
   const [fetched, setFetched]     = useState(false);
@@ -711,6 +713,21 @@ export default function ClientReportPage() {
     }
   }, [clientId, dateRange, addToast, removeToast, toasts, startPolling, stopPolling]);
 
+  const handleAnalyze = useCallback(async () => {
+    if (!latestRun) return;
+    setAiLoading(true);
+    setShowAiPanel(true);
+    setAiAnalysis('');
+    try {
+      const res = await analyzerClient.post(`/reports/analyze`, { run: latestRun?.results });
+      setAiAnalysis(res.data?.insights ?? 'No insights returned.');
+    } catch (err) {
+      setAiAnalysis('Failed to generate analysis. Please try again.');
+    } finally {
+      setAiLoading(false);
+    }
+  }, [latestRun]);  
+
   const widgets = useMemo(() => {
     const base = latestRun?.results?.map(normalizeWidget) ?? [];
     return base.map((item) => ({
@@ -719,7 +736,7 @@ export default function ClientReportPage() {
       settings: {
         showChart: layout[item.id]?.settings?.showChart ?? true,
       },
-    }));
+    })).sort((a, b) => a.sort_order - b.sort_order);
   }, [latestRun, layout]);
 
   const handleToggleSetting = useCallback((id, settingKey) => {
@@ -757,7 +774,7 @@ export default function ClientReportPage() {
     window.addEventListener('pointerup', up);
     return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
   }, []);
-
+  const fmt = (d) => d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''; 
   const handleDragEnd = useCallback((event) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
@@ -777,6 +794,9 @@ export default function ClientReportPage() {
               {clientName && <span className="text-xl font-medium text-text-muted">/ {clientName}</span>}
             </h2>
             <p className="text-text-secondary mt-2 text-sm font-medium">Deep analysis of client performance and operational metrics.</p>
+            <div>
+            <p className="text-text-secondary mt-2 text-sm font-medium">Reporting for Period: <span className="font-medium bg-glass-border px-2 py-1 rounded border border-glass-border text-glass-text">{fmt(latestRun?.period?.start_date)} - {fmt(latestRun?.period?.end_date)}</span></p>
+          </div>
           </div>
           <div className="flex flex-col items-end gap-3 shrink-0">
             <div className="flex items-center gap-3">
@@ -785,7 +805,18 @@ export default function ClientReportPage() {
                 {running ? <Loader2 size={18} className="animate-spin" /> : <RefreshCw size={18} />}
                 <span>{running ? 'Analysing…' : 'Run Analysis'}</span>
               </button>
+              <div className="flex items-center gap-3">
+                <button
+                  className="btn btn-secondary px-6 py-2.5 shadow-xl disabled:opacity-50 flex items-center gap-2"
+                  onClick={handleAnalyze}
+                  disabled={aiLoading || running}
+                >
+                  {aiLoading ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
+                  <span>{aiLoading ? 'Analysing…' : 'Analyze with AI'}</span>
+                </button>
             </div>
+            </div>
+            
           </div>
         </div>
 
@@ -804,6 +835,7 @@ export default function ClientReportPage() {
         ) : !fetched || (!latestRun?.results?.length && !running) ? (
           <FirstRunPrompt dateRange={dateRange} setDateRange={setDateRange} onRun={handleRun} running={running} />
         ) : (
+          <>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={widgets.map(w => w.id)} strategy={rectSortingStrategy}>
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 auto-rows-min">
@@ -813,6 +845,28 @@ export default function ClientReportPage() {
               </div>
             </SortableContext>
           </DndContext>
+          {showAiPanel && (
+            <div className="mb-6 rounded-xl border border-purple-500/20 bg-purple-500/5 p-6">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <Sparkles size={16} className="text-purple-400" />
+                  <span className="text-sm font-bold text-purple-300 uppercase tracking-widest">AI Insights</span>
+                </div>
+                <button onClick={() => setShowAiPanel(false)} className="text-text-muted hover:text-text-primary">
+                  <XCircle size={16} />
+                </button>
+              </div>
+              {aiLoading ? (
+                <div className="flex items-center gap-3 text-text-muted">
+                  <Loader2 size={16} className="animate-spin text-purple-400" />
+                  <span className="text-sm">Generating insights from your report data…</span>
+                </div>
+              ) : (
+                <p className="text-sm text-text-secondary leading-relaxed whitespace-pre-wrap">{aiAnalysis}</p>
+              )}
+            </div>
+          )}
+          </>
         )}
       </div>
     </div>

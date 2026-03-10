@@ -34,7 +34,7 @@ from fastapi import APIRouter, HTTPException, Path
 from pydantic import BaseModel, Field
 from .service import get_latest_run
 from .report_runner import run_report, get_run_status
-
+from .ai_analysis import analyze_client_report
 router = APIRouter(prefix="/reports", tags=["Reports"])
 
 
@@ -121,3 +121,11 @@ async def get_latest_report_run(
 
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Failed to fetch latest report: {exc}") from exc
+
+@router.post("/analyze")
+async def analyze_report(
+    payload: dict
+):
+    run = payload.get("run", {})
+    insights = await analyze_client_report(run=run)
+    return {"insights": insights}

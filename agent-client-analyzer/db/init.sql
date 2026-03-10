@@ -307,6 +307,7 @@ CREATE TABLE client_metrics (
     target_value            NUMERIC(12,4),
     warning_threshold       NUMERIC(12,4),
     critical_threshold      NUMERIC(12,4),
+    sort_order              INTEGER     NOT NULL DEFAULT 0,
     created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
 

@@ -999,6 +999,7 @@ async def get_run_status(run_id: str) -> Dict[str, Any]:
                         md.output_type,
                         COALESCE(cm.metric_mode, md.default_metric_mode) AS mode,
                         COALESCE(cm.visualisation_config, md.default_visualisation_config) AS visualisation_config,
+                        cm.sort_order,
                         md.unit            AS metric_unit
                     FROM agent_client_analyzer.report_run_results rrr
                     JOIN agent_client_analyzer.client_metrics cm
@@ -1006,7 +1007,7 @@ async def get_run_status(run_id: str) -> Dict[str, Any]:
                     JOIN agent_client_analyzer.metric_definitions md
                           ON md.id = cm.metric_definition_id
                     WHERE rrr.report_run_id = %s
-                    ORDER BY rrr.fetched_at
+                    ORDER BY cm.sort_order
                     """,
                     (run_id,),
                 )

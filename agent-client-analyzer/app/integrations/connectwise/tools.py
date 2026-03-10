@@ -3,6 +3,8 @@ from typing import Dict, Any, Optional, List
 from .connector import ConnectWiseConnector
 from .util import flatten
 
+from datetime import datetime
+
 DEFAULT_AGENT_NAME = "agent-client-analyzer"
 DEFAULT_INTEGRATION_NAME = "connectwise"
 
@@ -415,4 +417,143 @@ def get_custom_data(agent_name: str, endpoint: str, params: dict = None) -> Dict
             "integration": "connectwise",
             "endpoint": endpoint,
             "message": str(e),
+        }
+
+def get_agreement_revenue_for_period(
+    company_id: int,
+    start_date: str,
+    end_date: str,
+) -> Dict[str, Any]:
+    """
+    Calculate prorated revenue for a company across all ACTIVE agreements
+    using the latest invoice for each agreement.
+
+    Revenue logic:
+        latest_invoice_total / 30 = per-day revenue
+        per-day revenue * requested_days = revenue for period
+
+    Args:
+        company_id: ConnectWise company ID
+        start_date: YYYY-MM-DD
+        end_date:   YYYY-MM-DD
+
+    Returns:
+        Total revenue plus per-agreement breakdown.
+    """
+
+    try:
+        # -----------------------------------------------------
+        # Step 1: Calculate requested day range
+        # -----------------------------------------------------
+        start = datetime.fromisoformat(start_date)
+        end = datetime.fromisoformat(end_date)
+        requested_days = (end - start).days + 1
+
+        # -----------------------------------------------------
+        # Step 2: Fetch agreements for company
+        # -----------------------------------------------------
+        agreements_res = _make_api_request(
+            f"finance/agreements",
+            params={
+                "conditions": f"company/id={company_id}"
+            }
+        )
+
+        if not agreements_res["success"]:
+            return agreements_res
+
+        agreements = agreements_res.get("data") or []
+
+        # -----------------------------------------------------
+        # Step 3: Filter active agreements
+        # -----------------------------------------------------
+        active_agreements = []
+
+        for a in agreements:
+            cancelled = a.get("cancelledFlag", False)
+            end_date_val = a.get("endDate")
+
+            if cancelled:
+                continue
+
+            if end_date_val:
+                try:
+                    agreement_end = datetime.fromisoformat(end_date_val.replace("Z", ""))
+                    if agreement_end < datetime.utcnow():
+                        continue
+                except Exception:
+                    pass
+
+            active_agreements.append(a)
+
+        # -----------------------------------------------------
+        # Step 4: Fetch latest invoice per agreement
+        # -----------------------------------------------------
+        agreement_breakdown = []
+        total_revenue = 0.0
+
+        for agreement in active_agreements:
+            ag_id = agreement.get("id")
+            if not ag_id == 2808:
+                continue
+            
+            agreement_id = agreement.get("id")
+
+            conditions = (
+                f'applyToType="Agreement" and applyToId={agreement_id}'
+            )
+
+            invoice_res = get_invoices(
+                page=1,
+                page_size=1,
+                conditions=conditions,
+                order_by="date desc",
+                fields="id,total,date,agreement/name",
+            )
+
+            if not invoice_res.get("success"):
+                continue
+
+            invoices = invoice_res.get("data") or []
+
+            if not invoices:
+                continue
+
+            invoice = invoices[0]
+
+            invoice_total = invoice.get("total", 0)
+
+            # assume 30-day billing cycle
+            per_day_revenue = invoice_total / 30
+
+            revenue_for_period = per_day_revenue * requested_days
+
+            total_revenue += revenue_for_period
+
+            agreement_breakdown.append(
+                {
+                    "agreement_id": agreement_id,
+                    "agreement_name": agreement.get("name"),
+                    "invoice_id": invoice.get("id"),
+                    "invoice_total": invoice_total,
+                    "per_day_revenue": per_day_revenue,
+                    "revenue_for_period": revenue_for_period,
+                }
+            )
+
+        return {
+                "company_id": company_id,
+                "start_date": start_date,
+                "end_date": end_date,
+                "requested_days": requested_days,
+                "total_revenue": total_revenue,
+                "agreements": agreement_breakdown,
+        }
+
+    except Exception as exc:
+        return {
+            "success": False,
+            "status_code": 500,
+            "data": None,
+            "error": f"Revenue calculation error: {exc}",
         }

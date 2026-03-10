@@ -83,6 +83,7 @@ async def get_latest_run(client_id: str) -> Optional[Dict[str, Any]]:
                     md.output_type,
                     -- effective mode (client override → definition default)
                     COALESCE(cm.metric_mode, md.default_metric_mode) AS mode,
+                    cm.sort_order,
                     -- client-level visualisation config
                     cm.visualisation_config
                 FROM agent_client_analyzer.report_run_results rrr
@@ -91,7 +92,7 @@ async def get_latest_run(client_id: str) -> Optional[Dict[str, Any]]:
                 JOIN agent_client_analyzer.metric_definitions md
                       ON md.id = cm.metric_definition_id
                 WHERE rrr.report_run_id = %s
-                ORDER BY rrr.fetched_at ASC NULLS LAST
+                ORDER BY cm.sort_order ASC, rrr.fetched_at ASC NULLS LAST
                 """,
                 (run_id,),
             )
@@ -109,6 +110,7 @@ async def get_latest_run(client_id: str) -> Optional[Dict[str, Any]]:
                 "mode":                       r["mode"],
                 "visualisation_config":       r["visualisation_config"],
                 "status":                     r["status"],
+                "sort_order":                 r["sort_order"],
                 "resolved_value":             float(r["resolved_value"]) if r["resolved_value"] is not None else None,
                 "resolved_payload":           r["resolved_payload"],
                 "raw_payload":                r["raw_payload"],

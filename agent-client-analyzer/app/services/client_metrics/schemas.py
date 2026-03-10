@@ -32,6 +32,6 @@ class ClientMetricUpdate(BaseModel):
     processing_config: Optional[dict] = None
     derivation_config: Optional[dict] = None
     visualisation_config: Optional[dict] = None
-    
+    sort_order: Optional[int] = None
     # Optional nested tool configuration (upsert logic if provided)
     tool_config: Optional[ToolConfigPayload] = None
