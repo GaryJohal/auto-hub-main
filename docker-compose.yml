@@ -108,6 +108,10 @@ services:
       dockerfile: Dockerfile
     container_name: agent_digital_qbr_service
     environment:
+      - API_URL=${QBR_API_URL:-https://itbd-stage-backend.team-gps.net/open-api/v1/trend-scorecard/}
+      - CSAT_API_URL=${QBR_CSAT_API_URL:-https://itbd-stage-backend.team-gps.net/open-api/v1/csat/}
+      - API_KEY=${QBR_API_KEY:-Smkd6TgHQKNXCI6di4b0JbizdPz51hptTMbb.R8FrBoM7lQrwxmVsbxqGXDmbhX67Jim25RDWY1iOIQ1PylF64btoErRLXtcXZBOJ02sXTWC09NY9vewNmmQ}
+      - TEAM_GPS_CACHE_TTL_SECONDS=${QBR_CACHE_TTL_SECONDS:-300}
       - DB_HOST=db
       - DB_PORT=5432
       - DB_USER=admin

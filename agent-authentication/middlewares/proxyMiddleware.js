@@ -3,7 +3,7 @@ const { createProxyMiddleware } = require('http-proxy-middleware');
 // Define known healthy agents and their internal docker resolution
 const REGISTERED_AGENTS = {
     'agent-client-analyzer': 'http://agent-client-analyzer:8000',
-    'agent-digital-qbr': 'http://agent-digital-qbr:3000',
+    'agent-digital-qbr': 'http://agent-digital-qbr:8001',
     'automation-hub-service': 'http://automation-hub-service:4001'
 };
 

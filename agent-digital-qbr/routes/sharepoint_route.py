@@ -1,0 +1,752 @@
+import asyncio
+import os
+import re
+import time
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
+import httpx
+from pydantic import BaseModel, Field
+
+from routes.haloPSA_route import DateWindow, inventory_count, priority_sla_tickets, team_wise_tickets
+from services.qbr_deck.builder import OUTPUT_ROOT, build_qbr_ppt
+
+router = APIRouter()
+
+GRAPH_BASE_URL = "https://graph.microsoft.com/v1.0"
+SITE_SEARCH_URL = f"{GRAPH_BASE_URL}/sites"
+SITE_SEARCH_TERM = "BHD"
+LIST_DISPLAY_NAME = "Service Leaders"
+QBR_UPLOAD_PARENT_PATH = "Service Calls/IMS"
+QBR_UPLOAD_DECKS_FOLDER = "Decks"
+DOWNLOADS_ROOT = Path(__file__).resolve().parents[1] / "downloads" / "sharepoint"
+QUARTER_END_MONTHS = {
+    "Q1": "Mar",
+    "Q2": "Jun",
+    "Q3": "Sep",
+    "Q4": "Dec",
+}
+
+_SHAREPOINT_TOKEN_LOCK = asyncio.Lock()
+_SHAREPOINT_TOKEN_CACHE: dict[str, Any] = {
+    "access_token": None,
+    "expires_at": 0.0,
+}
+
+
+class SharePointGenerateRequest(BaseModel):
+    client_name: str = Field(..., min_length=1)
+    year: int = Field(..., ge=2000, le=2100)
+    quarter: str = Field(..., pattern=r"^Q[1-4]$")
+    force_refresh_auth: bool = False
+
+
+def _get_required_env(name: str) -> str:
+    value = os.getenv(name)
+    if not value:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Missing required environment variable: {name}",
+        )
+    return value
+
+
+def _sanitize_path_component(value: str) -> str:
+    sanitized = re.sub(r"[^A-Za-z0-9._-]+", "-", value.strip())
+    return sanitized.strip("-") or "default"
+
+
+def _build_reports_folder_path(client_name: str, *, year: int, quarter: str) -> str:
+    normalized_client_name = str(client_name or "").strip().strip("/")
+    month_label = QUARTER_END_MONTHS.get(str(quarter).upper())
+    if not month_label:
+        raise HTTPException(status_code=400, detail=f"Unsupported quarter '{quarter}'")
+    return f"Service Calls/IMS/{normalized_client_name}/Reports/{month_label}{year}"
+
+
+def _encode_graph_path(path: str) -> str:
+    normalized = "/".join(segment for segment in path.split("/") if segment)
+    return quote(normalized, safe="/-_.()")
+
+
+def _normalize_rows(payload: Any) -> list[dict[str, Any]]:
+    if isinstance(payload, list):
+        return [row for row in payload if isinstance(row, dict)]
+    if isinstance(payload, dict):
+        if isinstance(payload.get("report"), dict) and isinstance(payload["report"].get("rows"), list):
+            return [row for row in payload["report"]["rows"] if isinstance(row, dict)]
+        for key in ("data", "rows", "result", "results", "Results"):
+            value = payload.get(key)
+            if isinstance(value, list):
+                return [row for row in value if isinstance(row, dict)]
+    return []
+
+
+def _resolve_quarter_ranges(year: int, quarter: str) -> tuple[date, date, date, date]:
+    quarter_number = int(quarter.replace("Q", ""))
+    current_start_month = (quarter_number - 1) * 3 + 1
+    current_start = date(year, current_start_month, 1)
+    if quarter_number == 4:
+        current_end = date(year + 1, 1, 1) - timedelta(days=1)
+        previous_start = date(year, 7, 1)
+        previous_end = date(year, 9, 30)
+    else:
+        current_end = date(year, current_start_month + 3, 1) - timedelta(days=1)
+        if quarter_number == 1:
+            previous_start = date(year - 1, 10, 1)
+            previous_end = date(year - 1, 12, 31)
+        else:
+            previous_start_month = current_start_month - 3
+            previous_start = date(year, previous_start_month, 1)
+            previous_end = current_start - timedelta(days=1)
+    return current_start, current_end, previous_start, previous_end
+
+
+def _build_qbr_window(year: int, quarter: str) -> DateWindow:
+    current_start, current_end, previous_start, previous_end = _resolve_quarter_ranges(year, quarter)
+    return DateWindow(
+        current_start=current_start,
+        current_end_inclusive=current_end,
+        current_end_exclusive=current_end + timedelta(days=1),
+        previous_start=previous_start,
+        previous_end_inclusive=previous_end,
+        previous_end_exclusive=previous_end + timedelta(days=1),
+        days=(current_end - current_start).days + 1,
+    )
+
+
+async def sharepoint_auth(force_refresh: bool = False) -> str:
+    tenant_id = _get_required_env("SHAREPOINT_TENANT_ID")
+    client_id = _get_required_env("SHAREPOINT_CLIENT_ID")
+    client_secret = _get_required_env("SHAREPOINT_CLIENT_SECRET")
+    scope = os.getenv("SHAREPOINT_SCOPE", "https://graph.microsoft.com/.default")
+    token_url = f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token"
+
+    if not force_refresh:
+        now = time.monotonic()
+        async with _SHAREPOINT_TOKEN_LOCK:
+            cached_token = _SHAREPOINT_TOKEN_CACHE.get("access_token")
+            expires_at = float(_SHAREPOINT_TOKEN_CACHE.get("expires_at") or 0.0)
+            if cached_token and expires_at > now:
+                return str(cached_token)
+
+    payload = {
+        "grant_type": "client_credentials",
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "scope": scope,
+    }
+    headers = {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Accept": "application/json",
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            response = await client.post(token_url, data=payload, headers=headers)
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        upstream_detail: Any = exc.response.text
+        try:
+            upstream_detail = exc.response.json()
+        except ValueError:
+            pass
+        raise HTTPException(
+            status_code=exc.response.status_code,
+            detail={
+                "message": "SharePoint auth failed",
+                "upstream": upstream_detail,
+            },
+        ) from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Unable to reach Microsoft Graph auth endpoint: {str(exc)}",
+        ) from exc
+
+    try:
+        auth_response = response.json()
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="SharePoint auth returned a non-JSON response",
+        ) from exc
+
+    access_token = auth_response.get("access_token")
+    if not access_token:
+        raise HTTPException(
+            status_code=502,
+            detail="SharePoint auth response is missing access_token",
+        )
+
+    expires_in = int(auth_response.get("expires_in") or 3600)
+    safe_ttl = max(expires_in - 60, 60)
+    async with _SHAREPOINT_TOKEN_LOCK:
+        _SHAREPOINT_TOKEN_CACHE["access_token"] = access_token
+        _SHAREPOINT_TOKEN_CACHE["expires_at"] = time.monotonic() + safe_ttl
+
+    return str(access_token)
+
+
+async def _graph_get(
+    url: str,
+    *,
+    access_token: str,
+    params: dict[str, Any] | None = None,
+) -> Any:
+    headers = {
+        "Authorization": f"Bearer {access_token}",
+        "Accept": "application/json",
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.get(url, headers=headers, params=params)
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        upstream_detail: Any = exc.response.text
+        try:
+            upstream_detail = exc.response.json()
+        except ValueError:
+            pass
+        raise HTTPException(
+            status_code=exc.response.status_code,
+            detail={
+                "message": "Microsoft Graph request returned an error",
+                "url": str(exc.request.url),
+                "upstream": upstream_detail,
+            },
+        ) from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Unable to reach Microsoft Graph: {str(exc)}",
+        ) from exc
+
+    try:
+        return response.json()
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Microsoft Graph returned a non-JSON response",
+        ) from exc
+
+
+async def _graph_post(
+    url: str,
+    *,
+    access_token: str,
+    json_body: dict[str, Any],
+) -> Any:
+    headers = {
+        "Authorization": f"Bearer {access_token}",
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.post(url, headers=headers, json=json_body)
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        upstream_detail: Any = exc.response.text
+        try:
+            upstream_detail = exc.response.json()
+        except ValueError:
+            pass
+        raise HTTPException(
+            status_code=exc.response.status_code,
+            detail={
+                "message": "Microsoft Graph POST request returned an error",
+                "url": str(exc.request.url),
+                "upstream": upstream_detail,
+            },
+        ) from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Unable to reach Microsoft Graph: {str(exc)}",
+        ) from exc
+
+    try:
+        return response.json()
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Microsoft Graph returned a non-JSON response",
+        ) from exc
+
+
+async def _graph_put_bytes(
+    url: str,
+    *,
+    access_token: str,
+    content: bytes,
+    content_type: str,
+) -> Any:
+    headers = {
+        "Authorization": f"Bearer {access_token}",
+        "Accept": "application/json",
+        "Content-Type": content_type,
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            response = await client.put(url, headers=headers, content=content)
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        upstream_detail: Any = exc.response.text
+        try:
+            upstream_detail = exc.response.json()
+        except ValueError:
+            pass
+        raise HTTPException(
+            status_code=exc.response.status_code,
+            detail={
+                "message": "Microsoft Graph PUT request returned an error",
+                "url": str(exc.request.url),
+                "upstream": upstream_detail,
+            },
+        ) from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Unable to reach Microsoft Graph: {str(exc)}",
+        ) from exc
+
+    try:
+        return response.json()
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Microsoft Graph returned a non-JSON response",
+        ) from exc
+
+
+async def filter_sp_site(access_token: str) -> dict[str, Any]:
+    payload = await _graph_get(
+        SITE_SEARCH_URL,
+        access_token=access_token,
+        params={"search": SITE_SEARCH_TERM},
+    )
+    sites = payload.get("value") or []
+    if not sites:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No SharePoint site found for search term '{SITE_SEARCH_TERM}'",
+        )
+    return sites[0]
+
+
+async def filter_list(access_token: str, site_id: str) -> dict[str, Any]:
+    url = f"{GRAPH_BASE_URL}/sites/{site_id}/lists"
+    payload = await _graph_get(
+        url,
+        access_token=access_token,
+        params={"$filter": f"displayName eq '{LIST_DISPLAY_NAME}'"},
+    )
+    lists = payload.get("value") or []
+    if not lists:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No SharePoint list found with displayName '{LIST_DISPLAY_NAME}'",
+        )
+    return lists[0]
+
+
+async def det_drive(access_token: str, site_id: str, list_id: str) -> dict[str, Any]:
+    url = f"{GRAPH_BASE_URL}/sites/{site_id}/lists/{list_id}/drive"
+    payload = await _graph_get(url, access_token=access_token)
+    drive_id = payload.get("id")
+    if not drive_id:
+        raise HTTPException(
+            status_code=502,
+            detail="Drive response is missing id",
+        )
+    return payload
+
+
+def _match_patch_report_name(file_name: str) -> bool:
+    normalized = str(file_name or "").strip().lower()
+    return normalized.endswith(".pdf") and "patch management summary" in normalized
+
+
+def _match_backup_report_name(file_name: str) -> bool:
+    normalized = str(file_name or "").strip().lower()
+    return normalized.endswith(".xlsx") and "backup report" in normalized
+
+
+async def list_report_folder(access_token: str, drive_id: str, *, folder_path: str) -> list[dict[str, Any]]:
+    encoded_folder_path = _encode_graph_path(folder_path)
+    url = f"{GRAPH_BASE_URL}/drives/{drive_id}/root:/{encoded_folder_path}:/children"
+    try:
+        payload = await _graph_get(url, access_token=access_token)
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            return []
+        raise
+    return list(payload.get("value") or [])
+
+
+def _filter_downloadable_files(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    patch_item: dict[str, Any] | None = None
+    backup_item: dict[str, Any] | None = None
+    for item in items:
+        if not item.get("file"):
+            continue
+        name = str(item.get("name") or "")
+        if patch_item is None and _match_patch_report_name(name):
+            patch_item = item
+            continue
+        if backup_item is None and _match_backup_report_name(name):
+            backup_item = item
+
+    selected: list[dict[str, Any]] = []
+    if patch_item:
+        selected.append(patch_item)
+    if backup_item:
+        selected.append(backup_item)
+    return selected
+
+
+def _find_downloaded_file(target_dir: Path, matcher) -> Path | None:
+    for file_path in target_dir.iterdir() if target_dir.exists() else []:
+        if file_path.is_file() and matcher(file_path.name):
+            return file_path
+    return None
+
+
+async def _download_file_to_path(
+    access_token: str,
+    drive_id: str,
+    item: dict[str, Any],
+    destination_path: Path,
+) -> None:
+    download_url = item.get("@microsoft.graph.downloadUrl")
+    item_id = item.get("id")
+
+    headers = {}
+    if download_url:
+        request_url = str(download_url)
+    else:
+        if not item_id:
+            raise HTTPException(
+                status_code=502,
+                detail=f"SharePoint item '{item.get('name', 'unknown')}' is missing id",
+            )
+        request_url = f"{GRAPH_BASE_URL}/drives/{drive_id}/items/{item_id}/content"
+        headers["Authorization"] = f"Bearer {access_token}"
+
+    try:
+        async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
+            response = await client.get(request_url, headers=headers)
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(
+            status_code=exc.response.status_code,
+            detail={
+                "message": "SharePoint file download returned an error",
+                "file_name": item.get("name"),
+                "url": request_url,
+                "upstream": exc.response.text,
+            },
+        ) from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Unable to download SharePoint file '{item.get('name')}': {str(exc)}",
+        ) from exc
+
+    destination_path.parent.mkdir(parents=True, exist_ok=True)
+    destination_path.write_bytes(response.content)
+
+
+async def download_selected_reports(
+    access_token: str,
+    drive_id: str,
+    items: list[dict[str, Any]],
+    *,
+    client_name: str,
+    year: int,
+    quarter: str,
+) -> list[dict[str, Any]]:
+    selected_items = _filter_downloadable_files(items)
+    if not selected_items:
+        return []
+
+    target_dir = DOWNLOADS_ROOT / _sanitize_path_component(client_name) / f"{year}-{quarter.lower()}"
+    downloaded_files: list[dict[str, Any]] = []
+    for item in selected_items:
+        file_name = str(item.get("name") or "unknown")
+        destination_path = target_dir / file_name
+        await _download_file_to_path(access_token, drive_id, item, destination_path)
+        downloaded_files.append(
+            {
+                "name": file_name,
+                "saved_to": str(destination_path),
+                "mime_type": item.get("file", {}).get("mimeType"),
+                "size": item.get("size"),
+                "id": item.get("id"),
+            }
+        )
+
+    return downloaded_files
+
+
+async def ensure_drive_folder(
+    access_token: str,
+    drive_id: str,
+    *,
+    parent_path: str,
+    folder_name: str,
+) -> dict[str, Any]:
+    encoded_parent_path = _encode_graph_path(parent_path)
+    children_url = f"{GRAPH_BASE_URL}/drives/{drive_id}/root:/{encoded_parent_path}:/children"
+    existing_children = await _graph_get(children_url, access_token=access_token)
+    for child in existing_children.get("value") or []:
+        if child.get("folder") and str(child.get("name") or "") == folder_name:
+            return child
+
+    payload = await _graph_post(
+        children_url,
+        access_token=access_token,
+        json_body={
+            "name": folder_name,
+            "folder": {},
+            "@microsoft.graph.conflictBehavior": "rename",
+        },
+    )
+    return payload
+
+
+async def upload_qbr_deck_to_sharepoint(
+    access_token: str,
+    drive_id: str,
+    *,
+    client_name: str,
+    deck_path: Path,
+) -> dict[str, Any]:
+    if not deck_path.exists() or not deck_path.is_file():
+        raise HTTPException(status_code=500, detail="Generated QBR deck file was not found for upload")
+
+    target_folder = await ensure_drive_folder(
+        access_token,
+        drive_id,
+        parent_path=QBR_UPLOAD_PARENT_PATH,
+        folder_name=client_name,
+    )
+    target_folder_name = str(target_folder.get("name") or client_name)
+    decks_folder = await ensure_drive_folder(
+        access_token,
+        drive_id,
+        parent_path=f"{QBR_UPLOAD_PARENT_PATH}/{target_folder_name}",
+        folder_name=QBR_UPLOAD_DECKS_FOLDER,
+    )
+    decks_folder_name = str(decks_folder.get("name") or QBR_UPLOAD_DECKS_FOLDER)
+    target_path = f"{QBR_UPLOAD_PARENT_PATH}/{target_folder_name}/{decks_folder_name}/{deck_path.name}"
+    encoded_target_path = _encode_graph_path(target_path)
+    upload_url = f"{GRAPH_BASE_URL}/drives/{drive_id}/root:/{encoded_target_path}:/content"
+    uploaded_item = await _graph_put_bytes(
+        upload_url,
+        access_token=access_token,
+        content=deck_path.read_bytes(),
+        content_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    )
+
+    return {
+        "folder_name": target_folder_name,
+        "folder_id": target_folder.get("id"),
+        "decks_folder_name": decks_folder_name,
+        "decks_folder_id": decks_folder.get("id"),
+        "path": target_path,
+        "item_id": uploaded_item.get("id"),
+        "name": uploaded_item.get("name"),
+        "size": uploaded_item.get("size"),
+        "web_url": uploaded_item.get("webUrl"),
+    }
+
+
+@router.post("/sharepoint/generate-qbr-assets")
+async def generate_qbr_assets(body: SharePointGenerateRequest):
+    access_token = await sharepoint_auth(force_refresh=body.force_refresh_auth)
+    site = await filter_sp_site(access_token)
+    site_id = site.get("id")
+    if not site_id:
+        raise HTTPException(status_code=502, detail="Site response is missing id")
+
+    sharepoint_list = await filter_list(access_token, site_id)
+    list_id = sharepoint_list.get("id")
+    if not list_id:
+        raise HTTPException(status_code=502, detail="List response is missing id")
+
+    drive = await det_drive(access_token, site_id, list_id)
+    drive_id = drive.get("id")
+    if not drive_id:
+        raise HTTPException(status_code=502, detail="Drive response is missing id")
+
+    report_folder_path = _build_reports_folder_path(
+        body.client_name,
+        year=body.year,
+        quarter=body.quarter,
+    )
+    sharepoint_report_warnings: list[str] = []
+    folder_items = await list_report_folder(access_token, drive_id, folder_path=report_folder_path)
+    if not folder_items:
+        sharepoint_report_warnings.append(
+            f"No SharePoint report folder contents were found at '{report_folder_path}'. Continuing with Halo data only."
+        )
+    downloaded_files = await download_selected_reports(
+        access_token,
+        drive_id,
+        folder_items,
+        client_name=body.client_name,
+        year=body.year,
+        quarter=body.quarter,
+    )
+    if folder_items and not downloaded_files:
+        sharepoint_report_warnings.append(
+            f"No matching patch PDF or backup XLSX files were found in '{report_folder_path}'. Continuing with Halo data only."
+        )
+
+    target_dir = DOWNLOADS_ROOT / _sanitize_path_component(body.client_name) / f"{body.year}-{body.quarter.lower()}"
+    pdf_path = _find_downloaded_file(target_dir, _match_patch_report_name)
+    excel_path = _find_downloaded_file(target_dir, _match_backup_report_name)
+
+    from routes.data_extraction_route import do_extract_patch_management, do_extract_backup_report
+    
+    patch_data = None
+    backup_insights = None
+    
+    if pdf_path and pdf_path.exists():
+        try:
+            patch_data = await do_extract_patch_management(pdf_path)
+        except Exception as e:
+            patch_data = {"error": str(e)}
+
+    if excel_path and excel_path.exists():
+        try:
+            backup_insights = await do_extract_backup_report(excel_path)
+        except Exception as e:
+            backup_insights = {"error": str(e)}
+
+    qbr_window = _build_qbr_window(body.year, body.quarter)
+    priority_payload, team_payload = await asyncio.gather(
+        priority_sla_tickets(
+            body.client_name,
+            qbr_window,
+            force_refresh_auth=body.force_refresh_auth,
+            use_cache=True,
+        ),
+        team_wise_tickets(
+            body.client_name,
+            qbr_window,
+            force_refresh_auth=body.force_refresh_auth,
+            use_cache=True,
+        ),
+    )
+    halo_warnings: list[str] = []
+    inventory_payload: dict[str, Any] | None = None
+    try:
+        inventory_payload = await inventory_count(
+            body.client_name,
+            force_refresh_auth=body.force_refresh_auth,
+            use_cache=True,
+        )
+    except HTTPException as exc:
+        inventory_payload = {
+            "client_name": body.client_name,
+            "inventory_count": None,
+            "error": exc.detail,
+        }
+        halo_warnings.append(
+            f"Inventory count could not be resolved for '{body.client_name}'. Deck generation continued without a HaloPSA inventory total."
+        )
+
+    priority_rows = _normalize_rows(priority_payload)
+    team_rows = _normalize_rows(team_payload)
+    deck = build_qbr_ppt(
+        {
+            "client_name": body.client_name,
+            "year": body.year,
+            "quarter": body.quarter,
+            "current_range_label": f"{qbr_window.current_start.isoformat()} to {qbr_window.current_end_inclusive.isoformat()}",
+            "previous_range_label": f"{qbr_window.previous_start.isoformat()} to {qbr_window.previous_end_inclusive.isoformat()}",
+            "priority_rows": priority_rows,
+            "team_rows": team_rows,
+            "inventory_data": inventory_payload,
+            "patch_data": patch_data,
+            "backup_insights": backup_insights,
+        }
+    )
+    deck_path = Path(str(deck.get("saved_to") or "")).resolve()
+    uploaded_deck = await upload_qbr_deck_to_sharepoint(
+        access_token,
+        drive_id,
+        client_name=body.client_name,
+        deck_path=deck_path,
+    )
+
+    return {
+        "message": "SharePoint reports downloaded, analyzed, QBR deck generated, and uploaded successfully",
+        "site": {
+            "id": site_id,
+            "name": site.get("displayName") or site.get("name"),
+            "web_url": site.get("webUrl"),
+        },
+        "list": {
+            "id": list_id,
+            "name": sharepoint_list.get("displayName") or sharepoint_list.get("name"),
+            "web_url": sharepoint_list.get("webUrl"),
+        },
+        "drive": {
+            "id": drive_id,
+            "name": drive.get("name"),
+            "web_url": drive.get("webUrl"),
+        },
+        "folder": {
+            "path": report_folder_path,
+            "item_count": len(folder_items),
+        },
+        "files": downloaded_files,
+        "sharepoint_report_warnings": sharepoint_report_warnings,
+        "patch_data": patch_data,
+        "backup_insights": backup_insights,
+        "uploaded_deck": uploaded_deck,
+        "halo_data": {
+            "priority_rows": priority_rows,
+            "team_rows": team_rows,
+            "inventory_data": inventory_payload,
+            "warnings": halo_warnings,
+            "window": {
+                "current_start": qbr_window.current_start.isoformat(),
+                "current_end": qbr_window.current_end_inclusive.isoformat(),
+                "previous_start": qbr_window.previous_start.isoformat(),
+                "previous_end": qbr_window.previous_end_inclusive.isoformat(),
+            },
+        },
+        "deck": deck,
+    }
+
+
+@router.get("/sharepoint/qbr-decks/{client_slug}/{file_name}")
+async def download_qbr_deck(client_slug: str, file_name: str):
+    safe_client_slug = _sanitize_path_component(client_slug)
+    safe_file_name = Path(file_name).name
+    file_path = (OUTPUT_ROOT / safe_client_slug / safe_file_name).resolve()
+    output_root = OUTPUT_ROOT.resolve()
+
+    if output_root not in file_path.parents:
+        raise HTTPException(status_code=400, detail="Invalid deck path")
+
+    if not file_path.exists() or not file_path.is_file():
+        raise HTTPException(status_code=404, detail="QBR deck not found")
+
+    return FileResponse(
+        path=file_path,
+        media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        filename=safe_file_name,
+    )

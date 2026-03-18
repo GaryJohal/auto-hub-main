@@ -12,12 +12,23 @@ import axios from 'axios';
  */
 
 const baseClient = axios.create({
-  baseURL: '/api/proxy',
-  timeout: 10000,
+  baseURL: '',
+  timeout: 50000,
   headers: {
     'Content-Type': 'application/json',
   }
 });
+
+const AUTH_USERNAME_STORAGE_KEY = 'auth_username';
+
+function getStoredUsername() {
+  if (typeof window === 'undefined') return '';
+  return (
+    window.sessionStorage.getItem(AUTH_USERNAME_STORAGE_KEY) ||
+    window.localStorage.getItem(AUTH_USERNAME_STORAGE_KEY) ||
+    ''
+  );
+}
 
 // We can add global response interceptors here (e.g., for handling 401s globally)
 baseClient.interceptors.response.use(
@@ -41,16 +52,31 @@ export const createAgentClient = (agentName) => {
     throw new Error("createAgentClient requires a valid agentName argument");
   }
 
-  // We clone the base client and inject the X-Agent-Name header
+  // Clone base client defaults and ensure all agent requests flow through /api/proxy.
   const agentClient = axios.create({
     ...baseClient.defaults,
     headers: {
       ...baseClient.defaults.headers,
-      common: {
-        ...baseClient.defaults.headers?.common,
-        'X-Agent-Name': agentName
-      }
+    },
+  });
+
+  agentClient.interceptors.request.use((config) => {
+    const currentUrl = typeof config.url === 'string' ? config.url : '';
+    const isAbsoluteUrl = /^https?:\/\//i.test(currentUrl);
+    const isAlreadyProxyPath = currentUrl.startsWith('/api/proxy') || currentUrl.startsWith('api/proxy');
+
+    if (!isAbsoluteUrl && !isAlreadyProxyPath) {
+      const normalizedPath = currentUrl.startsWith('/') ? currentUrl : `/${currentUrl}`;
+      config.url = `/api/proxy${normalizedPath}`;
     }
+
+    config.headers = config.headers || {};
+    config.headers['X-Agent-Name'] = agentName;
+    const username = getStoredUsername();
+    if (username && !config.headers['X-User-Name']) {
+      config.headers['X-User-Name'] = username;
+    }
+    return config;
   });
 
   // Re-attach interceptors to the new instance

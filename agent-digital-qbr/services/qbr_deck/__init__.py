@@ -1,0 +1,1 @@
+"""QBR deck generation services."""
