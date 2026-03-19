@@ -1,0 +1,998 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
+import { createAgentClient } from '@/lib/apiClient';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  Legend,
+} from 'recharts';
+
+const qbrClient = createAgentClient('agent-digital-qbr');
+const WINDOW_OPTIONS = ['7', '15', '30', '60', '90', 'custom'];
+const CHART_COLORS = [
+  'var(--color-brand-main)',
+  '#10b981',
+  '#f59e0b',
+  '#3b82f6',
+  '#ef4444',
+];
+const QUARTER_OPTIONS = ['Q1', 'Q2', 'Q3', 'Q4'];
+
+function toIsoDate(input) {
+  return new Date(input).toISOString().slice(0, 10);
+}
+
+function getDefaultCustomRange(days = 30) {
+  const end = new Date();
+  const start = new Date(end);
+  start.setDate(end.getDate() - (days - 1));
+  return {
+    start: toIsoDate(start),
+    end: toIsoDate(end),
+  };
+}
+
+function extractErrorMessage(error, fallback) {
+  const detail = error?.response?.data?.detail;
+  if (typeof detail === 'string') return detail;
+  if (detail && typeof detail === 'object') {
+    try {
+      return JSON.stringify(detail);
+    } catch {
+      return fallback;
+    }
+  }
+  return error?.message || fallback;
+}
+
+function normalizeRows(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.report?.rows)) return payload.report.rows;
+  if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.rows)) return payload.rows;
+  if (Array.isArray(payload?.result)) return payload.result;
+  if (Array.isArray(payload?.results)) return payload.results;
+  if (Array.isArray(payload?.Results)) return payload.Results;
+  return [];
+}
+
+function getComparableNumber(value) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function formatMetricValue(value) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return 'N/A';
+  if (Number.isInteger(parsed)) return parsed.toLocaleString();
+  return parsed.toLocaleString(undefined, { maximumFractionDigits: 1 });
+}
+
+function computeFallbackWindow(windowKey, customStartDate, customEndDate) {
+  if (windowKey === 'custom' && customStartDate && customEndDate) {
+    return {
+      current_start: customStartDate,
+      current_end: customEndDate,
+      previous_start: '-',
+      previous_end: '-',
+    };
+  }
+
+  const days = Number(windowKey);
+  if (!Number.isFinite(days) || days <= 0) {
+    return {
+      current_start: '-',
+      current_end: '-',
+      previous_start: '-',
+      previous_end: '-',
+    };
+  }
+
+  const end = new Date();
+  const start = new Date(end);
+  start.setDate(end.getDate() - (days - 1));
+
+  const previousEnd = new Date(start);
+  previousEnd.setDate(start.getDate() - 1);
+  const previousStart = new Date(previousEnd);
+  previousStart.setDate(previousEnd.getDate() - (days - 1));
+
+  return {
+    current_start: toIsoDate(start),
+    current_end: toIsoDate(end),
+    previous_start: toIsoDate(previousStart),
+    previous_end: toIsoDate(previousEnd),
+  };
+}
+
+function summarizeBackupCategory(symptomText) {
+  const symptom = String(symptomText || '').toLowerCase();
+  if (!symptom) return 'Unspecified';
+  if (symptom.includes('test restore')) return 'Test Restore';
+  if (symptom.includes('fail') || symptom.includes('error')) return 'Failure/Error';
+  if (symptom.includes('verify') || symptom.includes('validation')) return 'Verification';
+  return 'Other';
+}
+
+function normalizeSlaType(value) {
+  const normalized = String(value || '').toLowerCase();
+  if (normalized.includes('response')) return 'response';
+  if (normalized.includes('resolution')) return 'resolution';
+  return 'other';
+}
+
+function getCurrentQuarter(input = new Date()) {
+  return Math.floor(input.getMonth() / 3) + 1;
+}
+
+function getQuarterDateRange(year, quarter) {
+  const quarterIndex = Number(String(quarter).replace('Q', '')) - 1;
+  const start = new Date(Date.UTC(year, quarterIndex * 3, 1));
+  const end = new Date(Date.UTC(year, quarterIndex * 3 + 3, 0));
+  return {
+    startDate: start.toISOString().slice(0, 10),
+    endDate: end.toISOString().slice(0, 10),
+  };
+}
+
+export default function QBRIMSClientDashboardPage() {
+  const [searchParams] = useSearchParams();
+  const client = searchParams.get('client') || '';
+
+  const initialCustomRange = useMemo(() => getDefaultCustomRange(30), []);
+  const currentYear = useMemo(() => new Date().getFullYear(), []);
+  const currentQuarter = useMemo(() => getCurrentQuarter(), []);
+  const [windowKey, setWindowKey] = useState('30');
+  const [customStartDate, setCustomStartDate] = useState(initialCustomRange.start);
+  const [customEndDate, setCustomEndDate] = useState(initialCustomRange.end);
+
+  const [showQbrForm, setShowQbrForm] = useState(false);
+  const [qbrYear, setQbrYear] = useState(currentYear);
+  const [qbrQuarter, setQbrQuarter] = useState(`Q${currentQuarter}`);
+  const [qbrLoading, setQbrLoading] = useState(false);
+  const [qbrDownloadLoading, setQbrDownloadLoading] = useState(false);
+  const [qbrError, setQbrError] = useState('');
+  const [qbrResult, setQbrResult] = useState(null);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [priorityRows, setPriorityRows] = useState([]);
+  const [teamRows, setTeamRows] = useState([]);
+  const [backupRows, setBackupRows] = useState([]);
+  const [inventoryData, setInventoryData] = useState(null);
+  const [inventoryError, setInventoryError] = useState('');
+  const [windowInfo, setWindowInfo] = useState(null);
+
+  const isCustomRangeValid = Boolean(customStartDate && customEndDate) && customStartDate <= customEndDate;
+  const qbrYearOptions = useMemo(
+    () => Array.from({ length: 5 }, (_, index) => currentYear - index),
+    [currentYear]
+  );
+  const availableQuarterOptions = useMemo(() => {
+    if (qbrYear < currentYear) {
+      return QUARTER_OPTIONS;
+    }
+    return QUARTER_OPTIONS.slice(0, currentQuarter);
+  }, [qbrYear, currentYear, currentQuarter]);
+  const selectedQbrRange = useMemo(
+    () => getQuarterDateRange(qbrYear, qbrQuarter),
+    [qbrYear, qbrQuarter]
+  );
+
+  useEffect(() => {
+    if (!availableQuarterOptions.includes(qbrQuarter)) {
+      setQbrQuarter(availableQuarterOptions[availableQuarterOptions.length - 1]);
+    }
+  }, [availableQuarterOptions, qbrQuarter]);
+
+  const loadHaloDashboard = useCallback(async ({ forceRefresh = false } = {}) => {
+    if (!client) return;
+    if (windowKey === 'custom' && !isCustomRangeValid) return;
+
+    setLoading(true);
+    setError('');
+
+    const payload = {
+      client_name: client,
+      window: windowKey,
+      force_refresh_auth: forceRefresh,
+    };
+    if (windowKey === 'custom') {
+      payload.custom_start_date = customStartDate;
+      payload.custom_end_date = customEndDate;
+    }
+
+    try {
+      const [priorityRes, teamRes, backupRes, inventoryRes] = await Promise.allSettled([
+        qbrClient.post('/halopsa/priority-sla-tickets', payload),
+        qbrClient.post('/halopsa/team-wise-tickets', payload),
+        qbrClient.post('/halopsa/backup-ticket', payload),
+        qbrClient.post('/halopsa/inventory-count', {
+          client_name: client,
+          force_refresh_auth: forceRefresh,
+        }),
+      ]);
+
+      const criticalFailure = [priorityRes, teamRes, backupRes].find((result) => result.status === 'rejected');
+      if (criticalFailure?.status === 'rejected') {
+        throw criticalFailure.reason;
+      }
+
+      setPriorityRows(normalizeRows(priorityRes.value?.data?.data));
+      setTeamRows(normalizeRows(teamRes.value?.data?.data));
+      setBackupRows(normalizeRows(backupRes.value?.data?.data));
+      setWindowInfo(
+        priorityRes.value?.data?.window ||
+        teamRes.value?.data?.window ||
+        backupRes.value?.data?.window ||
+        null
+      );
+
+      if (inventoryRes.status === 'fulfilled') {
+        setInventoryData(inventoryRes.value?.data?.data || null);
+        setInventoryError('');
+      } else {
+        setInventoryData(null);
+        setInventoryError(extractErrorMessage(inventoryRes.reason, 'Unable to fetch HaloPSA inventory count.'));
+      }
+    } catch (apiError) {
+      setError(extractErrorMessage(apiError, 'Unable to fetch HaloPSA dashboard data.'));
+      setPriorityRows([]);
+      setTeamRows([]);
+      setBackupRows([]);
+      setInventoryData(null);
+      setInventoryError('');
+      setWindowInfo(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [client, windowKey, customStartDate, customEndDate, isCustomRangeValid]);
+
+  useEffect(() => {
+    void loadHaloDashboard({ forceRefresh: false });
+  }, [loadHaloDashboard]);
+
+  const handleGenerateQbr = useCallback(async () => {
+    if (!client) return;
+
+    setQbrLoading(true);
+    setQbrError('');
+    setQbrResult(null);
+
+    try {
+      const response = await qbrClient.post('/sharepoint/generate-qbr-assets', {
+        client_name: client,
+        year: qbrYear,
+        quarter: qbrQuarter,
+      });
+      setQbrResult(response?.data || null);
+    } catch (apiError) {
+      setQbrError(extractErrorMessage(apiError, 'Unable to generate the QBR deck.'));
+    } finally {
+      setQbrLoading(false);
+    }
+  }, [client, qbrYear, qbrQuarter]);
+
+  const handleDownloadDeck = useCallback(async () => {
+    const downloadPath = qbrResult?.deck?.download_path;
+    const fileName = qbrResult?.deck?.file_name || 'qbr-deck.pptx';
+    if (!downloadPath) return;
+
+    setQbrDownloadLoading(true);
+    setQbrError('');
+
+    try {
+      const response = await qbrClient.get(downloadPath, {
+        responseType: 'blob',
+      });
+      const blobUrl = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (apiError) {
+      setQbrError(extractErrorMessage(apiError, 'Unable to download the generated QBR deck.'));
+    } finally {
+      setQbrDownloadLoading(false);
+    }
+  }, [qbrResult]);
+
+  const prioritySummary = useMemo(() => {
+    const previousTotal = priorityRows.reduce(
+      (sum, row) => sum + getComparableNumber(row?.previousQuarterTotalTickets),
+      0
+    );
+    const currentTotal = priorityRows.reduce(
+      (sum, row) => sum + getComparableNumber(row?.currentQuarterTotalTickets),
+      0
+    );
+    return { previousTotal, currentTotal };
+  }, [priorityRows]);
+  const inventoryCountLabel = useMemo(
+    () => formatMetricValue(inventoryData?.inventory_count),
+    [inventoryData]
+  );
+
+  const responsePriorityRows = useMemo(
+    () =>
+      priorityRows
+        .filter((row) => normalizeSlaType(row?.SLAType) === 'response')
+        .sort((a, b) => getComparableNumber(a?.Priority) - getComparableNumber(b?.Priority)),
+    [priorityRows]
+  );
+
+  const resolutionPriorityRows = useMemo(
+    () =>
+      priorityRows
+        .filter((row) => normalizeSlaType(row?.SLAType) === 'resolution')
+        .sort((a, b) => getComparableNumber(a?.Priority) - getComparableNumber(b?.Priority)),
+    [priorityRows]
+  );
+
+  const effectiveWindow = useMemo(
+    () => windowInfo || computeFallbackWindow(windowKey, customStartDate, customEndDate),
+    [windowInfo, windowKey, customStartDate, customEndDate]
+  );
+  const currentWindowLabel = `${effectiveWindow.current_start} to ${effectiveWindow.current_end}`;
+  const previousWindowLabel = `${effectiveWindow.previous_start} to ${effectiveWindow.previous_end}`;
+
+  const priorityComparisonData = useMemo(
+    () =>
+      priorityRows.map((row) => ({
+        label: `P${row?.Priority || '-'} ${row?.SLAType || ''}`.trim(),
+        previous: getComparableNumber(row?.PreviousQtrCount),
+        current: getComparableNumber(row?.CurrentQuarterCount),
+      })),
+    [priorityRows]
+  );
+
+  const teamComparisonData = useMemo(
+    () =>
+      teamRows.map((row) => ({
+        team: row?.team || 'Unknown',
+        previous: getComparableNumber(row?.ticket_count_previous),
+        current: getComparableNumber(row?.ticket_count_current),
+      })),
+    [teamRows]
+  );
+
+  const slaDistributionData = useMemo(() => {
+    const totals = new Map();
+    for (const row of priorityRows) {
+      const key = row?.SLAType || 'Unknown';
+      totals.set(key, (totals.get(key) || 0) + getComparableNumber(row?.CurrentQuarterCount));
+    }
+    return Array.from(totals.entries()).map(([name, value]) => ({ name, value }));
+  }, [priorityRows]);
+
+  const backupCategoryData = useMemo(() => {
+    const totals = new Map();
+    for (const row of backupRows) {
+      const key = summarizeBackupCategory(row?.symptom);
+      totals.set(key, (totals.get(key) || 0) + 1);
+    }
+    return Array.from(totals.entries()).map(([name, value]) => ({ name, value }));
+  }, [backupRows]);
+
+  if (!client) {
+    return (
+      <div className="p-8 pb-20 max-w-7xl mx-auto">
+        <div className="glass-panel p-8 text-center">
+          <h1 className="text-2xl font-semibold text-text-primary">Client Not Selected</h1>
+          <p className="text-text-secondary mt-2">Please select a client from the IMS tab first.</p>
+          <Link to="/agents/agent-digital-qbr" className="btn btn-glass mt-6">
+            Back to Dashboard
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-8 pb-20 max-w-7xl mx-auto">
+      <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-xs uppercase tracking-[0.16em] text-text-muted">IMS Dashboard</p>
+          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight text-text-primary">{client}</h1>
+          <p className="mt-1 text-sm text-text-secondary">HaloPSA ticket insights with selectable date windows.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            className="btn btn-primary px-4 py-2"
+            onClick={() => setShowQbrForm((prev) => !prev)}
+          >
+            Open QBR Generator
+          </button>
+          <Link to="/agents/agent-digital-qbr" className="btn btn-glass px-4 py-2">
+            Back to Main Dashboard
+          </Link>
+        </div>
+      </header>
+
+      <section className="glass-panel p-5 mb-6">
+        <div className="flex flex-wrap items-center gap-2">
+          {WINDOW_OPTIONS.map((option) => {
+            const active = windowKey === option;
+            const label = option === 'custom' ? 'Custom' : `Last ${option} Days`;
+            return (
+              <button
+                key={option}
+                type="button"
+                className={`btn px-4 py-2 ${active ? 'btn-primary' : 'btn-glass'}`}
+                onClick={() => {
+                  setLoading(true);
+                  setWindowKey(option);
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        {windowKey === 'custom' && (
+          <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="halo-custom-start" className="text-xs uppercase tracking-wide text-text-muted">
+                Custom Start Date
+              </label>
+              <input
+                id="halo-custom-start"
+                type="date"
+                value={customStartDate}
+                onChange={(event) => setCustomStartDate(event.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="halo-custom-end" className="text-xs uppercase tracking-wide text-text-muted">
+                Custom End Date
+              </label>
+              <input
+                id="halo-custom-end"
+                type="date"
+                value={customEndDate}
+                onChange={(event) => setCustomEndDate(event.target.value)}
+              />
+            </div>
+          </div>
+        )}
+
+        {windowKey === 'custom' && !isCustomRangeValid && (
+          <p className="mt-3 text-sm text-red-400">Custom end date must be on or after custom start date.</p>
+        )}
+
+        <div className="mt-4">
+          <button
+            type="button"
+            className="btn btn-primary px-5 py-2"
+            disabled={loading || (windowKey === 'custom' && !isCustomRangeValid)}
+            onClick={() => {
+              void loadHaloDashboard({ forceRefresh: true });
+            }}
+          >
+            {loading ? (
+              <>
+                <Loader2 size={14} className="animate-spin" />
+                Loading...
+              </>
+            ) : (
+              'Refresh Dashboard'
+            )}
+          </button>
+        </div>
+
+        {error && (
+          <p className="mt-3 text-sm text-red-400">{error}</p>
+        )}
+
+      </section>
+
+      {showQbrForm && (
+        <section className="glass-panel p-5 mb-6">
+          <h2 className="text-lg font-semibold text-text-primary">Generate QBR for {client}</h2>
+          <p className="text-xs text-text-muted mt-1">Select the reporting year and quarter, then generate the current QBR deck from SharePoint and HaloPSA data.</p>
+          <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="ims-qbr-year" className="text-xs uppercase tracking-wide text-text-muted">
+                Year
+              </label>
+              <select
+                id="ims-qbr-year"
+                value={qbrYear}
+                onChange={(event) => setQbrYear(Number(event.target.value))}
+              >
+                {qbrYearOptions.map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="ims-qbr-quarter" className="text-xs uppercase tracking-wide text-text-muted">
+                Quarter
+              </label>
+              <select
+                id="ims-qbr-quarter"
+                value={qbrQuarter}
+                onChange={(event) => setQbrQuarter(event.target.value)}
+              >
+                {availableQuarterOptions.map((quarter) => (
+                  <option key={quarter} value={quarter}>
+                    {quarter}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <p className="mt-3 text-sm text-text-secondary">
+            Period: {selectedQbrRange.startDate} to {selectedQbrRange.endDate}
+          </p>
+
+          <div className="mt-4">
+            <button
+              type="button"
+              className="btn btn-primary px-5 py-2"
+              disabled={qbrLoading}
+              onClick={() => {
+                void handleGenerateQbr();
+              }}
+            >
+              {qbrLoading ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" />
+                  Generating Deck...
+                </>
+              ) : (
+                'Generate QBR'
+              )}
+            </button>
+          </div>
+
+          {qbrError && (
+            <p className="mt-3 text-sm text-red-400">{qbrError}</p>
+          )}
+
+          {qbrResult && (
+            <div className="mt-4">
+              {qbrResult.deck && (
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-5 shadow-sm mb-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h4 className="text-emerald-300 font-semibold text-lg">QBR Deck Generated</h4>
+                    <button
+                      type="button"
+                      className="btn btn-primary px-4 py-2"
+                      disabled={qbrDownloadLoading}
+                      onClick={() => {
+                        void handleDownloadDeck();
+                      }}
+                    >
+                      {qbrDownloadLoading ? (
+                        <>
+                          <Loader2 size={14} className="animate-spin" />
+                          Downloading...
+                        </>
+                      ) : (
+                        'Download Deck'
+                      )}
+                    </button>
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-4 text-sm">
+                    <p className="text-text-secondary">
+                      Managed Inventory: <span className="text-text-primary font-medium">{formatMetricValue(qbrResult?.halo_data?.inventory_data?.inventory_count)}</span>
+                    </p>
+                  </div>
+                  {Array.isArray(qbrResult?.halo_data?.warnings) && qbrResult.halo_data.warnings.length > 0 && (
+                    <div className="mt-3 space-y-1">
+                      {qbrResult.halo_data.warnings.map((warning, index) => (
+                        <p key={`halo-warning-${index}`} className="text-xs text-amber-300">
+                          {warning}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {(qbrResult.patch_data || qbrResult.backup_insights) && (
+                <div className="mt-6 pt-6 border-t border-emerald-500/20 grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {qbrResult.patch_data && !qbrResult.patch_data.error && (
+                    <div className="rounded-xl border border-glass-border/70 bg-background-secondary/80 p-5 shadow-sm flex flex-col h-full min-h-[300px]">
+                      <h4 className="text-brand font-semibold text-lg border-b border-glass-border pb-2 mb-3">Patch Management Insights</h4>
+                      <div className="mt-2 text-sm text-text-primary space-y-3 leading-relaxed flex-1">
+                        <p className="text-text-secondary italic">"{qbrResult.patch_data.summary}"</p>
+
+                        {qbrResult.patch_data.compliant_count !== undefined && qbrResult.patch_data.missing_count !== undefined ? (
+                          <div className="h-48 mt-4">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <PieChart>
+                                <Pie
+                                  data={[
+                                    { name: 'Compliant', value: qbrResult.patch_data.compliant_count },
+                                    { name: 'Missing', value: qbrResult.patch_data.missing_count }
+                                  ]}
+                                  dataKey="value"
+                                  innerRadius={45}
+                                  outerRadius={70}
+                                >
+                                  <Cell fill="#10b981" />
+                                  <Cell fill="#ef4444" />
+                                </Pie>
+                                <Tooltip
+                                  contentStyle={{ backgroundColor: 'var(--color-bg-secondary)', border: '1px solid var(--color-glass-border-val)' }}
+                                />
+                                <Legend />
+                              </PieChart>
+                            </ResponsiveContainer>
+                          </div>
+                        ) : (
+                          <div className="bg-background/40 p-3 rounded-lg border border-glass-border mt-4">
+                            <p className="font-medium">Compliance Details</p>
+                            <p className="text-text-secondary mt-1">{qbrResult.patch_data.compliance_details}</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  {qbrResult.patch_data?.error && (
+                    <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-5 shadow-sm text-red-400 text-sm">
+                      Error processing patch data: {qbrResult.patch_data.error}
+                    </div>
+                  )}
+
+                  {qbrResult.backup_insights && !qbrResult.backup_insights.error && (
+                    <div className="rounded-xl border border-glass-border/70 bg-background-secondary/80 p-5 shadow-sm flex flex-col h-full min-h-[300px]">
+                      <h4 className="text-brand font-semibold text-lg border-b border-glass-border pb-2 mb-3">Backup Verification</h4>
+                      <div className="mt-2 text-sm text-text-primary space-y-3 flex-1">
+                        <p className="text-text-secondary italic">"{qbrResult.backup_insights.summary}"</p>
+
+                        <div className="flex flex-col sm:flex-row gap-4 mt-4 h-48 items-center justify-between">
+                          {qbrResult.backup_insights.successful_backups !== undefined && qbrResult.backup_insights.failed_backups !== undefined && (
+                            <div className="flex-1 w-full h-full">
+                              <ResponsiveContainer width="100%" height="100%">
+                                <PieChart>
+                                  <Pie
+                                    data={[
+                                      { name: 'Success', value: qbrResult.backup_insights.successful_backups },
+                                      { name: 'Failed', value: qbrResult.backup_insights.failed_backups }
+                                    ]}
+                                    dataKey="value"
+                                    innerRadius={45}
+                                    outerRadius={70}
+                                  >
+                                    <Cell fill="#10b981" />
+                                    <Cell fill="#ef4444" />
+                                  </Pie>
+                                  <Tooltip
+                                    contentStyle={{ backgroundColor: 'var(--color-bg-secondary)', border: '1px solid var(--color-glass-border-val)' }}
+                                  />
+                                  <Legend />
+                                </PieChart>
+                              </ResponsiveContainer>
+                            </div>
+                          )}
+
+                          {qbrResult.backup_insights.success_rate && (
+                            <div className="flex flex-col justify-center min-w-[120px]">
+                              <div className="p-4 bg-brand/10 border border-brand/20 rounded-xl text-center shadow-inner">
+                                <p className="text-[10px] text-brand uppercase tracking-wider font-semibold">Success Rate</p>
+                                <p className="text-3xl font-bold mt-2 text-text-primary">{qbrResult.backup_insights.success_rate}%</p>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {qbrResult.backup_insights?.error && (
+                    <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-5 shadow-sm text-red-400 text-sm">
+                      Error processing backup data: {qbrResult.backup_insights.error}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {loading ? (
+        <section className="glass-panel p-12 text-center">
+          <div className="inline-flex items-center gap-3 text-text-secondary">
+            <Loader2 size={18} className="animate-spin text-brand" />
+            <span>Loading BI dashboard data...</span>
+          </div>
+          <p className="text-xs text-text-muted mt-3">
+            Current window: {currentWindowLabel}
+          </p>
+        </section>
+      ) : (
+        <>
+          <section className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-6">
+            <div className="glass-panel p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-text-primary">Managed Inventory</h2>
+                </div>
+              </div>
+              <div className="h-72 mt-4 flex items-center justify-center">
+                <p className="text-6xl md:text-7xl font-semibold tracking-tight text-text-primary text-center">
+                  {inventoryCountLabel}
+                </p>
+              </div>
+            </div>
+
+            <div className="glass-panel p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-text-primary">Priority SLA Comparison</h2>
+                  <p className="text-xs text-text-muted">Previous vs current period by priority and SLA type</p>
+                </div>
+                <p className="text-xs text-text-secondary text-right">
+                  Current: {currentWindowLabel}
+                  <br />
+                  Previous: {previousWindowLabel}
+                </p>
+              </div>
+              <div className="h-72 mt-4">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={priorityComparisonData} margin={{ top: 4, right: 16, left: 0, bottom: 8 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-glass-border-val)" />
+                    <XAxis dataKey="label" tick={{ fill: 'var(--color-text-muted)', fontSize: 10 }} interval={0} angle={-15} textAnchor="end" height={70} />
+                    <YAxis tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--color-bg-secondary)',
+                        border: '1px solid var(--color-glass-border-val)',
+                        color: 'var(--color-text-main)',
+                      }}
+                    />
+                    <Legend />
+                    <Bar dataKey="previous" name="Previous" fill="#94a3b8" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="current" name="Current" fill="var(--color-brand-main)" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="glass-panel p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-text-primary">Team Wise Ticket Comparison</h2>
+                  <p className="text-xs text-text-muted">Current and previous ticket counts by team</p>
+                </div>
+                <p className="text-xs text-text-secondary text-right">
+                  Current: {currentWindowLabel}
+                  <br />
+                  Previous: {previousWindowLabel}
+                </p>
+              </div>
+              <div className="h-72 mt-4">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={teamComparisonData} layout="vertical" margin={{ top: 4, right: 16, left: 12, bottom: 4 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-glass-border-val)" />
+                    <XAxis type="number" tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }} />
+                    <YAxis dataKey="team" type="category" width={150} tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--color-bg-secondary)',
+                        border: '1px solid var(--color-glass-border-val)',
+                        color: 'var(--color-text-main)',
+                      }}
+                    />
+                    <Legend />
+                    <Bar dataKey="previous" name="Previous" fill="#94a3b8" radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="current" name="Current" fill="var(--color-brand-main)" radius={[0, 4, 4, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="glass-panel p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-text-primary">Current SLA Distribution</h2>
+                  <p className="text-xs text-text-muted">Share of current SLA counts by SLA type</p>
+                </div>
+                <p className="text-xs text-text-secondary text-right">Current: {currentWindowLabel}</p>
+              </div>
+              <div className="h-72 mt-4">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={slaDistributionData} dataKey="value" nameKey="name" innerRadius={60} outerRadius={95}>
+                      {slaDistributionData.map((row, idx) => (
+                        <Cell key={row.name} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--color-bg-secondary)',
+                        border: '1px solid var(--color-glass-border-val)',
+                        color: 'var(--color-text-main)',
+                      }}
+                    />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="glass-panel p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-text-primary">Backup Ticket Categories</h2>
+                  <p className="text-xs text-text-muted">Categorized by symptom text in backup tickets</p>
+                </div>
+                <p className="text-xs text-text-secondary text-right">Current: {currentWindowLabel}</p>
+              </div>
+              <div className="h-72 mt-4">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={backupCategoryData} dataKey="value" nameKey="name" innerRadius={60} outerRadius={95}>
+                      {backupCategoryData.map((row, idx) => (
+                        <Cell key={row.name} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--color-bg-secondary)',
+                        border: '1px solid var(--color-glass-border-val)',
+                        color: 'var(--color-text-main)',
+                      }}
+                    />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </section>
+
+          <section className="glass-panel p-5 mb-6">
+            <h2 className="text-lg font-semibold text-text-primary">Priority SLA Tickets</h2>
+            <p className="text-xs text-text-muted mb-4">
+              Previous total: {prioritySummary.previousTotal} | Current total: {prioritySummary.currentTotal}
+            </p>
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+              <div>
+                <h3 className="text-base font-semibold text-text-primary mb-3">Response SLA (Priority 1 to 4)</h3>
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-glass-border text-left text-xs uppercase tracking-wide text-text-muted">
+                        <th className="px-3 py-2">Priority</th>
+                        <th className="px-3 py-2">Client</th>
+                        <th className="px-3 py-2">Previous Count</th>
+                        <th className="px-3 py-2">Current Count</th>
+                        <th className="px-3 py-2">Prev Total Tickets</th>
+                        <th className="px-3 py-2">Current Total Tickets</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {responsePriorityRows.map((row, index) => (
+                        <tr key={`priority-response-${index}`} className="border-b border-glass-border/60">
+                          <td className="px-3 py-2 text-text-primary">{row?.Priority ?? '-'}</td>
+                          <td className="px-3 py-2 text-text-secondary">{row?.client_name ?? client}</td>
+                          <td className="px-3 py-2 text-text-secondary">{row?.PreviousQtrCount ?? 0}</td>
+                          <td className="px-3 py-2 text-text-secondary">{row?.CurrentQuarterCount ?? 0}</td>
+                          <td className="px-3 py-2 text-text-secondary">{row?.previousQuarterTotalTickets ?? 0}</td>
+                          <td className="px-3 py-2 text-text-secondary">{row?.currentQuarterTotalTickets ?? 0}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {!responsePriorityRows.length && (
+                    <p className="text-sm text-text-muted py-4">No Response SLA rows available for this window.</p>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-base font-semibold text-text-primary mb-3">Resolution SLA (Priority 1 to 4)</h3>
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-glass-border text-left text-xs uppercase tracking-wide text-text-muted">
+                        <th className="px-3 py-2">Priority</th>
+                        <th className="px-3 py-2">Client</th>
+                        <th className="px-3 py-2">Previous Count</th>
+                        <th className="px-3 py-2">Current Count</th>
+                        <th className="px-3 py-2">Prev Total Tickets</th>
+                        <th className="px-3 py-2">Current Total Tickets</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {resolutionPriorityRows.map((row, index) => (
+                        <tr key={`priority-resolution-${index}`} className="border-b border-glass-border/60">
+                          <td className="px-3 py-2 text-text-primary">{row?.Priority ?? '-'}</td>
+                          <td className="px-3 py-2 text-text-secondary">{row?.client_name ?? client}</td>
+                          <td className="px-3 py-2 text-text-secondary">{row?.PreviousQtrCount ?? 0}</td>
+                          <td className="px-3 py-2 text-text-secondary">{row?.CurrentQuarterCount ?? 0}</td>
+                          <td className="px-3 py-2 text-text-secondary">{row?.previousQuarterTotalTickets ?? 0}</td>
+                          <td className="px-3 py-2 text-text-secondary">{row?.currentQuarterTotalTickets ?? 0}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {!resolutionPriorityRows.length && (
+                    <p className="text-sm text-text-muted py-4">No Resolution SLA rows available for this window.</p>
+                  )}
+                </div>
+              </div>
+            </div>
+            {!priorityRows.length && (
+              <p className="text-sm text-text-muted pt-4">No priority SLA rows available for this window.</p>
+            )}
+          </section>
+
+          <section className="glass-panel p-5 mb-6">
+            <h2 className="text-lg font-semibold text-text-primary">Team Wise Tickets</h2>
+            <div className="overflow-x-auto mt-3">
+              <table className="min-w-full text-sm">
+                <thead>
+                  <tr className="border-b border-glass-border text-left text-xs uppercase tracking-wide text-text-muted">
+                    <th className="px-3 py-2">Team</th>
+                    <th className="px-3 py-2">Client</th>
+                    <th className="px-3 py-2">Ticket Count (Current)</th>
+                    <th className="px-3 py-2">Ticket Count (Previous)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {teamRows.map((row, index) => (
+                    <tr key={`team-${index}`} className="border-b border-glass-border/60">
+                      <td className="px-3 py-2 text-text-primary">{row?.team ?? '-'}</td>
+                      <td className="px-3 py-2 text-text-secondary">{row?.aareadesc ?? client}</td>
+                      <td className="px-3 py-2 text-text-secondary">{row?.ticket_count_current ?? 0}</td>
+                      <td className="px-3 py-2 text-text-secondary">{row?.ticket_count_previous ?? 0}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!teamRows.length && (
+                <p className="text-sm text-text-muted py-4">No team-wise rows available for this window.</p>
+              )}
+            </div>
+          </section>
+
+          <section className="glass-panel p-5">
+            <h2 className="text-lg font-semibold text-text-primary">Backup Tickets</h2>
+            <div className="overflow-x-auto mt-3">
+              <table className="min-w-full text-sm">
+                <thead>
+                  <tr className="border-b border-glass-border text-left text-xs uppercase tracking-wide text-text-muted">
+                    <th className="px-3 py-2">Fault ID</th>
+                    <th className="px-3 py-2">Symptom</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {backupRows.map((row, index) => (
+                    <tr key={`backup-${index}`} className="border-b border-glass-border/60">
+                      <td className="px-3 py-2 text-text-primary">{row?.faultid ?? '-'}</td>
+                      <td className="px-3 py-2 text-text-secondary">{row?.symptom ?? '-'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!backupRows.length && (
+                <p className="text-sm text-text-muted py-4">No backup ticket rows available for this window.</p>
+              )}
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

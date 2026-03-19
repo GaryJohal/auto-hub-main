@@ -1,6 +1,19 @@
 import { createContext, useState, useEffect, useContext } from 'react';
 
 const AuthContext = createContext();
+const AUTH_USERNAME_STORAGE_KEY = 'auth_username';
+
+function resolveUsername(user) {
+  if (!user || typeof user !== 'object') return '';
+  return (
+    user.username ||
+    user.email ||
+    user.mail ||
+    user.userPrincipalName ||
+    user.preferred_username ||
+    ''
+  );
+}
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -15,9 +28,14 @@ export const AuthProvider = ({ children }) => {
       })
       .then((data) => {
         setUser(data);
+        const username = resolveUsername(data);
+        if (username) {
+          window.sessionStorage.setItem(AUTH_USERNAME_STORAGE_KEY, username);
+        }
       })
       .catch((err) => {
         setUser(null);
+        window.sessionStorage.removeItem(AUTH_USERNAME_STORAGE_KEY);
       })
       .finally(() => {
         setLoading(false);
@@ -26,6 +44,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = () => {
     // Redirects browser to logout endpoint which destroys session & redirects.
+    window.sessionStorage.removeItem(AUTH_USERNAME_STORAGE_KEY);
     window.location.href = '/api/auth/logout';
   };
 
