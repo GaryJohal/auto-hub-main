@@ -1,23 +1,163 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
+import { createAgentClient } from '@/lib/apiClient';
 
-function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+const qbrClient = createAgentClient('agent-digital-qbr');
+const DECK_TYPE_OPTIONS = ['QBR', 'MBR'];
+const QUARTER_OPTIONS = ['Q1', 'Q2', 'Q3', 'Q4'];
+const MONTH_OPTIONS = [
+  { value: 1, label: 'January', shortLabel: 'Jan' },
+  { value: 2, label: 'February', shortLabel: 'Feb' },
+  { value: 3, label: 'March', shortLabel: 'Mar' },
+  { value: 4, label: 'April', shortLabel: 'Apr' },
+  { value: 5, label: 'May', shortLabel: 'May' },
+  { value: 6, label: 'June', shortLabel: 'Jun' },
+  { value: 7, label: 'July', shortLabel: 'Jul' },
+  { value: 8, label: 'August', shortLabel: 'Aug' },
+  { value: 9, label: 'September', shortLabel: 'Sep' },
+  { value: 10, label: 'October', shortLabel: 'Oct' },
+  { value: 11, label: 'November', shortLabel: 'Nov' },
+  { value: 12, label: 'December', shortLabel: 'Dec' },
+];
+
+function extractErrorMessage(error, fallback) {
+  const detail = error?.response?.data?.detail;
+  if (typeof detail === 'string') return detail;
+  if (detail && typeof detail === 'object') {
+    try {
+      return JSON.stringify(detail);
+    } catch {
+      return fallback;
+    }
+  }
+  return error?.message || fallback;
+}
+
+function getCurrentQuarter(input = new Date()) {
+  return Math.floor(input.getMonth() / 3) + 1;
+}
+
+function getCurrentMonth(input = new Date()) {
+  return input.getMonth() + 1;
+}
+
+function getQuarterDateRange(year, quarter, today = new Date()) {
+  const quarterIndex = Number(String(quarter).replace('Q', '')) - 1;
+  const start = new Date(Date.UTC(year, quarterIndex * 3, 1));
+  const quarterEnd = new Date(Date.UTC(year, quarterIndex * 3 + 3, 0));
+  const todayUtc = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+  const end = quarterEnd > todayUtc ? todayUtc : quarterEnd;
+  return {
+    startDate: start.toISOString().slice(0, 10),
+    endDate: end.toISOString().slice(0, 10),
+  };
+}
+
+function getMonthDateRange(year, month, today = new Date()) {
+  const start = new Date(Date.UTC(year, month - 1, 1));
+  const monthEnd = new Date(Date.UTC(year, month, 0));
+  const todayUtc = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+  const end = monthEnd > todayUtc ? todayUtc : monthEnd;
+  return {
+    startDate: start.toISOString().slice(0, 10),
+    endDate: end.toISOString().slice(0, 10),
+  };
+}
+
+function formatGeneratorPeriodLabel(deckType, year, quarter, month) {
+  if (deckType === 'MBR') {
+    return `${MONTH_OPTIONS.find((option) => option.value === month)?.shortLabel || 'Month'} ${year}`;
+  }
+  return `${quarter} ${year}`;
 }
 
 export default function QBRIMSGenerateQBRPage() {
   const [searchParams] = useSearchParams();
   const client = searchParams.get('client') || '';
 
-  const [startDate, setStartDate] = useState('2026-01-01');
-  const [endDate, setEndDate] = useState('2026-03-31');
-  const [notes, setNotes] = useState('');
-  const [submitted, setSubmitted] = useState(null);
+  const currentYear = useMemo(() => new Date().getFullYear(), []);
+  const currentQuarter = useMemo(() => getCurrentQuarter(), []);
+  const currentMonth = useMemo(() => getCurrentMonth(), []);
 
-  const isDateRangeValid = useMemo(
-    () => Boolean(startDate && endDate) && startDate <= endDate,
-    [startDate, endDate]
+  const [deckType, setDeckType] = useState('QBR');
+  const [selectedYear, setSelectedYear] = useState(currentYear);
+  const [selectedQuarter, setSelectedQuarter] = useState(`Q${currentQuarter}`);
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState(null);
+
+  const yearOptions = useMemo(
+    () => Array.from({ length: 5 }, (_, index) => currentYear - index),
+    [currentYear]
   );
+  const availableQuarterOptions = useMemo(() => {
+    if (selectedYear < currentYear) {
+      return QUARTER_OPTIONS;
+    }
+    return QUARTER_OPTIONS.slice(0, currentQuarter);
+  }, [selectedYear, currentYear, currentQuarter]);
+  const availableMonthOptions = useMemo(() => {
+    if (selectedYear < currentYear) {
+      return MONTH_OPTIONS;
+    }
+    return MONTH_OPTIONS.filter((option) => option.value <= currentMonth);
+  }, [selectedYear, currentYear, currentMonth]);
+  const selectedRange = useMemo(() => {
+    if (deckType === 'MBR') {
+      return getMonthDateRange(selectedYear, selectedMonth);
+    }
+    return getQuarterDateRange(selectedYear, selectedQuarter);
+  }, [deckType, selectedYear, selectedQuarter, selectedMonth]);
+  const selectedPeriodLabel = useMemo(
+    () => formatGeneratorPeriodLabel(deckType, selectedYear, selectedQuarter, selectedMonth),
+    [deckType, selectedYear, selectedQuarter, selectedMonth]
+  );
+
+  useEffect(() => {
+    if (!availableQuarterOptions.includes(selectedQuarter)) {
+      setSelectedQuarter(availableQuarterOptions[availableQuarterOptions.length - 1]);
+    }
+  }, [availableQuarterOptions, selectedQuarter]);
+
+  useEffect(() => {
+    if (!availableMonthOptions.some((option) => option.value === selectedMonth)) {
+      setSelectedMonth(availableMonthOptions[availableMonthOptions.length - 1]?.value || currentMonth);
+    }
+  }, [availableMonthOptions, selectedMonth, currentMonth]);
+
+  useEffect(() => {
+    setError('');
+    setResult(null);
+  }, [deckType, selectedYear, selectedQuarter, selectedMonth]);
+
+  const handleSubmit = useCallback(async () => {
+    if (!client) return;
+
+    setSubmitting(true);
+    setError('');
+    setResult(null);
+
+    try {
+      const payload = {
+        client_name: client,
+        deck_type: deckType,
+        year: selectedYear,
+      };
+      if (deckType === 'MBR') {
+        payload.month = selectedMonth;
+      } else {
+        payload.quarter = selectedQuarter;
+      }
+      const response = await qbrClient.post('/sharepoint/generate-qbr-assets', payload);
+      setResult(response?.data || null);
+    } catch (apiError) {
+      setError(extractErrorMessage(apiError, `Unable to generate the ${deckType} deck.`));
+    } finally {
+      setSubmitting(false);
+    }
+  }, [client, deckType, selectedYear, selectedQuarter, selectedMonth]);
 
   if (!client) {
     return (
@@ -33,123 +173,138 @@ export default function QBRIMSGenerateQBRPage() {
     );
   }
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    if (!isDateRangeValid) {
-      return;
-    }
-
-    setSubmitted({
-      client,
-      startDate,
-      endDate,
-      notes: notes.trim(),
-      submittedAt: todayIso(),
-    });
-  };
-
   return (
     <div className="p-8 pb-20 max-w-4xl mx-auto">
       <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-xs uppercase tracking-[0.16em] text-text-muted">IMS Workflow</p>
-          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight text-text-primary">Generate QBR</h1>
-          <p className="mt-1 text-sm text-text-secondary">Fill this placeholder form to stage QBR generation.</p>
+          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight text-text-primary">Generate Deck</h1>
+          <p className="mt-1 text-sm text-text-secondary">
+            The generator uses the same QBR and MBR period rules as the IMS dashboard.
+          </p>
         </div>
-        <Link to="/agents/agent-digital-qbr" className="btn btn-glass px-4 py-2">
-          Back to Main Dashboard
+        <Link to={`/agents/agent-digital-qbr/ims/dashboard?client=${encodeURIComponent(client)}`} className="btn btn-glass px-4 py-2">
+          Back to Client Dashboard
         </Link>
       </header>
 
-      <form className="glass-panel p-6" onSubmit={handleSubmit}>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="flex flex-col gap-2">
-            <label htmlFor="ims-client" className="text-xs uppercase tracking-wide text-text-muted">
-              Client Name
-            </label>
-            <input id="ims-client" type="text" value={client} readOnly />
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <label htmlFor="ims-submitted-date" className="text-xs uppercase tracking-wide text-text-muted">
-              Request Date
-            </label>
-            <input id="ims-submitted-date" type="date" value={todayIso()} readOnly />
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <label htmlFor="ims-start-date" className="text-xs uppercase tracking-wide text-text-muted">
-              Start Date
-            </label>
-            <input
-              id="ims-start-date"
-              type="date"
-              value={startDate}
-              onChange={(event) => setStartDate(event.target.value)}
-            />
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <label htmlFor="ims-end-date" className="text-xs uppercase tracking-wide text-text-muted">
-              End Date
-            </label>
-            <input
-              id="ims-end-date"
-              type="date"
-              value={endDate}
-              onChange={(event) => setEndDate(event.target.value)}
-            />
-          </div>
-        </div>
-
-        <div className="mt-5 flex flex-col gap-2">
-          <label htmlFor="ims-qbr-notes" className="text-xs uppercase tracking-wide text-text-muted">
-            Notes (Optional)
+      <section className="glass-panel p-6">
+        <div className="flex flex-col gap-2">
+          <label htmlFor="ims-client" className="text-xs uppercase tracking-wide text-text-muted">
+            Client Name
           </label>
-          <textarea
-            id="ims-qbr-notes"
-            rows={4}
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-            placeholder="Add context for this QBR request..."
-          />
+          <input id="ims-client" type="text" value={client} readOnly />
         </div>
 
-        {!isDateRangeValid && (
-          <p className="mt-4 text-sm text-red-400">End date must be on or after start date.</p>
-        )}
+        <div className="mt-5">
+          <p className="text-xs uppercase tracking-wide text-text-muted">Deck Type</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {DECK_TYPE_OPTIONS.map((option) => {
+              const active = deckType === option;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  className={`btn px-4 py-2 ${active ? 'btn-primary' : 'btn-glass'}`}
+                  onClick={() => setDeckType(option)}
+                >
+                  {option}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="flex flex-col gap-2">
+            <label htmlFor="ims-year" className="text-xs uppercase tracking-wide text-text-muted">
+              Year
+            </label>
+            <select
+              id="ims-year"
+              value={selectedYear}
+              onChange={(event) => setSelectedYear(Number(event.target.value))}
+            >
+              {yearOptions.map((year) => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {deckType === 'QBR' ? (
+            <div className="flex flex-col gap-2">
+              <label htmlFor="ims-quarter" className="text-xs uppercase tracking-wide text-text-muted">
+                Quarter
+              </label>
+              <select
+                id="ims-quarter"
+                value={selectedQuarter}
+                onChange={(event) => setSelectedQuarter(event.target.value)}
+              >
+                {availableQuarterOptions.map((quarter) => (
+                  <option key={quarter} value={quarter}>
+                    {quarter}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <label htmlFor="ims-month" className="text-xs uppercase tracking-wide text-text-muted">
+                Month
+              </label>
+              <select
+                id="ims-month"
+                value={selectedMonth}
+                onChange={(event) => setSelectedMonth(Number(event.target.value))}
+              >
+                {availableMonthOptions.map((month) => (
+                  <option key={month.value} value={month.value}>
+                    {month.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+
+        <p className="mt-4 text-sm text-text-secondary">
+          {deckType}: {selectedPeriodLabel}
+          <br />
+          Period: {selectedRange.startDate} to {selectedRange.endDate}
+        </p>
 
         <div className="mt-6">
-          <button type="submit" className="btn btn-primary px-5 py-2" disabled={!isDateRangeValid}>
-            Submit QBR Request
+          <button type="button" className="btn btn-primary px-5 py-2" disabled={submitting} onClick={() => void handleSubmit()}>
+            {submitting ? (
+              <>
+                <Loader2 size={14} className="animate-spin" />
+                Generating Deck...
+              </>
+            ) : (
+              `Generate ${deckType}`
+            )}
           </button>
         </div>
-      </form>
 
-      {submitted && (
-        <section className="glass-panel mt-6 p-5 border border-emerald-500/30 bg-emerald-500/10">
-          <h2 className="text-lg font-semibold text-emerald-300">QBR Request Submitted</h2>
-          <p className="text-sm text-text-secondary mt-2">This is a placeholder success state until backend wiring is added.</p>
-          <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-            <div className="rounded-lg border border-glass-border p-3">
-              <p className="text-text-muted">Client</p>
-              <p className="text-text-primary font-medium mt-1">{submitted.client}</p>
-            </div>
-            <div className="rounded-lg border border-glass-border p-3">
-              <p className="text-text-muted">Submitted At</p>
-              <p className="text-text-primary font-medium mt-1">{submitted.submittedAt}</p>
-            </div>
-            <div className="rounded-lg border border-glass-border p-3">
-              <p className="text-text-muted">Start Date</p>
-              <p className="text-text-primary font-medium mt-1">{submitted.startDate}</p>
-            </div>
-            <div className="rounded-lg border border-glass-border p-3">
-              <p className="text-text-muted">End Date</p>
-              <p className="text-text-primary font-medium mt-1">{submitted.endDate}</p>
-            </div>
-          </div>
-        </section>
-      )}
+        {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+
+        {result?.deck && (
+          <section className="mt-6 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-5">
+            <h2 className="text-lg font-semibold text-emerald-300">
+              {result?.request?.deck_type || deckType} Deck Generated
+            </h2>
+            <p className="mt-2 text-sm text-text-secondary">
+              Period: {result?.request?.review_period_label || selectedPeriodLabel}
+            </p>
+            <p className="mt-1 text-sm text-text-secondary">
+              SharePoint Path: {result?.uploaded_deck?.path || 'Stored successfully'}
+            </p>
+          </section>
+        )}
+      </section>
     </div>
   );
 }

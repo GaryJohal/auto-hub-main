@@ -25,9 +25,6 @@ _HALO_INVENTORY_CACHE_LOCK = asyncio.Lock()
 _HALO_INVENTORY_CACHE: dict[str, tuple[float, Any]] = {}
 
 CLIENTS_JSON_PATH = Path(__file__).resolve().parents[1] / "services" / "clients.json"
-DEFAULT_HALO_CLIENT_CONTRACT_URL = "https://itbd.halopsa.com/api/ClientContract"
-DEFAULT_HALO_RECURRING_INVOICE_URL = "https://itbd.halopsa.com/api/RecurringInvoice"
-DEFAULT_HALO_CONTRACT_SUB_TYPE = 6
 
 ALLOWED_WINDOWS = ("7", "15", "30", "60", "90", "custom")
 
@@ -78,28 +75,6 @@ def _get_halo_report_url() -> str:
     if normalized.lower().endswith("/report"):
         return normalized
     return f"{normalized}/Report"
-
-
-def _get_halo_recurring_invoice_url() -> str:
-    base_url = os.getenv("HALO_RESOURCE_URL")
-    if not base_url:
-        return DEFAULT_HALO_RECURRING_INVOICE_URL
-
-    normalized = base_url.rstrip("/")
-    if normalized.lower().endswith("/report"):
-        normalized = normalized[: -len("/Report")]
-    return f"{normalized}/RecurringInvoice"
-
-
-def _get_halo_client_contract_url() -> str:
-    base_url = os.getenv("HALO_RESOURCE_URL")
-    if not base_url:
-        return DEFAULT_HALO_CLIENT_CONTRACT_URL
-
-    normalized = base_url.rstrip("/")
-    if normalized.lower().endswith("/report"):
-        normalized = normalized[: -len("/Report")]
-    return f"{normalized}/ClientContract"
 
 
 def _escape_sql_literal(value: str) -> str:
@@ -159,19 +134,6 @@ def _resolve_halo_client(client_name: str) -> dict[str, Any]:
     )
 
 
-def _is_active_line(value: Any) -> bool:
-    return _is_truthy(value)
-
-
-def _is_truthy(value: Any) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, (int, float)):
-        return value != 0
-    normalized = str(value or "").strip().lower()
-    return normalized in {"true", "1", "yes", "y"}
-
-
 def _to_float(value: Any) -> float:
     try:
         return float(value)
@@ -179,26 +141,8 @@ def _to_float(value: Any) -> float:
         return 0.0
 
 
-def _extract_invoices(payload: Any) -> list[dict[str, Any]]:
-    invoices: list[dict[str, Any]] = []
-    if isinstance(payload, dict):
-        raw_invoices = payload.get("invoices")
-        if isinstance(raw_invoices, list):
-            invoices = [row for row in raw_invoices if isinstance(row, dict)]
-    elif isinstance(payload, list):
-        invoices = [row for row in payload if isinstance(row, dict)]
-    return invoices
-
-
-def _extract_contracts(payload: Any) -> list[dict[str, Any]]:
-    contracts: list[dict[str, Any]] = []
-    if isinstance(payload, dict):
-        raw_contracts = payload.get("contracts")
-        if isinstance(raw_contracts, list):
-            contracts = [row for row in raw_contracts if isinstance(row, dict)]
-    elif isinstance(payload, list):
-        contracts = [row for row in payload if isinstance(row, dict)]
-    return contracts
+def _to_int_if_possible(value: float) -> int | float:
+    return int(value) if float(value).is_integer() else value
 
 
 def _build_halo_sql_payload(sql: str) -> list[dict[str, Any]]:
@@ -395,6 +339,125 @@ def _build_backup_sql(client_name: str, window: DateWindow) -> str:
     )
 
 
+def _build_inventory_sql(client_id: int) -> str:
+    return (
+        "SELECT "
+        "[MSP-Client], "
+        "[Asset Type Name (Asset Type)], "
+        "[Asset Type ID (Asset Type)], "
+        "count(*) AS [Device Count], "
+        "[Client Name] "
+        "FROM ( "
+        "SELECT "
+        "(SELECT TOP 1 idata FROM deviceinfo WHERE inum = Device.did "
+        "AND iseq = (select TOP 1 xseq FROM typeinfo WHERE xfieldnos = 147 AND xnum = Device.dtype)) AS [MSP-Client], "
+        "[Asset Type].tdesc AS [Asset Type Name (Asset Type)], "
+        "[Asset Type].ttypenum AS [Asset Type ID (Asset Type)], "
+        "[Asset Site].aareadesc AS [Client Name] "
+        "FROM Device "
+        "LEFT JOIN Xtype as [Asset Type] ON Device.dtype = [Asset Type].ttypenum "
+        "LEFT JOIN Area as [Asset Site] ON Device.darea = [Asset Site].aarea "
+        "LEFT JOIN Lookup l on l.fcode = Device.dstatus and l.fid = 61 "
+        "WHERE 1=1 "
+        f"AND aarea = {int(client_id)} "
+        "AND dinactive = 'False' "
+        ") q "
+        "GROUP BY "
+        "[MSP-Client], "
+        "[Asset Type Name (Asset Type)], "
+        "[Asset Type ID (Asset Type)], "
+        "[Client Name]"
+    )
+
+
+def _extract_report_rows(payload: Any) -> list[dict[str, Any]]:
+    if isinstance(payload, list):
+        return [row for row in payload if isinstance(row, dict)]
+    if isinstance(payload, dict):
+        report = payload.get("report")
+        if isinstance(report, dict):
+            report_rows = report.get("rows")
+            if isinstance(report_rows, list):
+                return [row for row in report_rows if isinstance(row, dict)]
+        for key in ("data", "rows", "result", "results", "Results"):
+            value = payload.get(key)
+            if isinstance(value, list):
+                return [row for row in value if isinstance(row, dict)]
+    return []
+
+
+def _normalize_lookup_key(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", str(value or "").strip().lower())
+
+
+def _get_row_value(row: dict[str, Any], expected_key: str) -> Any:
+    normalized_expected_key = _normalize_lookup_key(expected_key)
+    for key, value in row.items():
+        if _normalize_lookup_key(str(key)) == normalized_expected_key:
+            return value
+    return None
+
+
+def _aggregate_team_wise_rows(
+    rows: list[dict[str, Any]],
+    *,
+    preferred_client_name: str | None = None,
+) -> list[dict[str, Any]]:
+    aggregated: dict[str, dict[str, Any]] = {}
+
+    for row in rows:
+        raw_team = str(row.get("team") or "").strip()
+        team_key = _normalize_lookup_key(raw_team) or "unknown"
+        current_count = _to_float(row.get("ticket_count_current"))
+        previous_count = _to_float(row.get("ticket_count_previous"))
+        raw_client_name = str(row.get("aareadesc") or "").strip()
+
+        if team_key not in aggregated:
+            bucket = dict(row)
+            bucket["team"] = raw_team or "Unknown"
+            bucket["aareadesc"] = preferred_client_name or raw_client_name or "-"
+            bucket["ticket_count_current"] = _to_int_if_possible(current_count)
+            bucket["ticket_count_previous"] = _to_int_if_possible(previous_count)
+            aggregated[team_key] = bucket
+            continue
+
+        bucket = aggregated[team_key]
+        merged_current = _to_float(bucket.get("ticket_count_current")) + current_count
+        merged_previous = _to_float(bucket.get("ticket_count_previous")) + previous_count
+        bucket["ticket_count_current"] = _to_int_if_possible(merged_current)
+        bucket["ticket_count_previous"] = _to_int_if_possible(merged_previous)
+        if preferred_client_name:
+            bucket["aareadesc"] = preferred_client_name
+
+    return list(aggregated.values())
+
+
+def _replace_rows_in_payload(payload: Any, rows: list[dict[str, Any]]) -> Any:
+    if isinstance(payload, list):
+        return rows
+    if isinstance(payload, dict):
+        if isinstance(payload.get("report"), dict):
+            report = dict(payload["report"])
+            report["rows"] = rows
+            normalized_payload = dict(payload)
+            normalized_payload["report"] = report
+            return normalized_payload
+        for key in ("data", "rows", "result", "results", "Results"):
+            if isinstance(payload.get(key), list):
+                normalized_payload = dict(payload)
+                normalized_payload[key] = rows
+                return normalized_payload
+    return payload
+
+
+def _normalize_team_wise_payload(payload: Any, *, client_name: str | None = None) -> Any:
+    rows = _extract_report_rows(payload)
+    if not rows:
+        return payload
+    merged_rows = _aggregate_team_wise_rows(rows, preferred_client_name=client_name)
+    return _replace_rows_in_payload(payload, merged_rows)
+
+
 async def halo_auth(force_refresh: bool = False) -> str:
     auth_url = _get_required_env("HALOPSA_AUTH_URL")
     client_id = _get_required_env("HALOPSA_CLIENT_ID")
@@ -533,153 +596,36 @@ async def inventory_count(
     use_cache: bool = False,
 ) -> dict[str, Any]:
     resolved_client = _resolve_halo_client(client_name)
-    client_contract_url = _get_halo_client_contract_url()
-    recurring_invoice_url = _get_halo_recurring_invoice_url()
-    cache_key = f"{client_contract_url}|{recurring_invoice_url}|{resolved_client['id']}"
+    report_url = _get_halo_report_url()
+    sql = _build_inventory_sql(resolved_client["id"])
+    cache_key = f"{report_url}|inventory|{sql}"
     if use_cache and _cache_allowed(force_refresh_auth):
         cached = await _read_cache(_HALO_INVENTORY_CACHE, _HALO_INVENTORY_CACHE_LOCK, cache_key)
         if cached is not None:
             return cached
 
-    access_token = await halo_auth(force_refresh=force_refresh_auth)
-    headers = {
-        "Authorization": f"Bearer {access_token}",
-        "Accept": "application/json",
-    }
-
-    contract_params = {
-        "client_id": resolved_client["id"],
-        "contract_sub_type": DEFAULT_HALO_CONTRACT_SUB_TYPE,
-    }
-
-    try:
-        async with httpx.AsyncClient(timeout=45.0) as client:
-            contract_response = await client.get(client_contract_url, headers=headers, params=contract_params)
-            contract_response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
-        upstream_detail: Any = exc.response.text
-        try:
-            upstream_detail = exc.response.json()
-        except ValueError:
-            pass
-        raise HTTPException(
-            status_code=exc.response.status_code,
-            detail={
-                "message": "HaloPSA client contract request returned an error",
-                "upstream": upstream_detail,
-            },
-        ) from exc
-    except httpx.RequestError as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Unable to reach HaloPSA client contract endpoint: {str(exc)}",
-        ) from exc
-
-    try:
-        parsed_contract_response: Any = contract_response.json()
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=502,
-            detail="HaloPSA client contract endpoint returned a non-JSON response",
-        ) from exc
-
-    contracts = _extract_contracts(parsed_contract_response)
-    active_contract_ids = [
-        contract.get("id")
-        for contract in contracts
-        if contract.get("id") is not None
-        and _is_truthy(contract.get("started"))
-        and not _is_truthy(contract.get("expired"))
-    ]
-    filtered_contract_ids = {contract_id for contract_id in active_contract_ids}
-
-    invoice_params = {
-        "client_ids": str(resolved_client["id"]),
-        "end_date": date.today().isoformat(),
-        "datesearch": "schedulestartdate",
-        "includelines": "true",
-    }
-
-    try:
-        async with httpx.AsyncClient(timeout=45.0) as client:
-            invoice_response = await client.get(recurring_invoice_url, headers=headers, params=invoice_params)
-            invoice_response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
-        upstream_detail: Any = exc.response.text
-        try:
-            upstream_detail = exc.response.json()
-        except ValueError:
-            pass
-        raise HTTPException(
-            status_code=exc.response.status_code,
-            detail={
-                "message": "HaloPSA recurring invoice request returned an error",
-                "upstream": upstream_detail,
-            },
-        ) from exc
-    except httpx.RequestError as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Unable to reach HaloPSA recurring invoice endpoint: {str(exc)}",
-        ) from exc
-
-    try:
-        parsed_invoice_response: Any = invoice_response.json()
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=502,
-            detail="HaloPSA recurring invoice endpoint returned a non-JSON response",
-        ) from exc
-
-    invoices = [
-        invoice
-        for invoice in _extract_invoices(parsed_invoice_response)
-        if not _is_truthy(invoice.get("disabled"))
-    ]
-    matching_lines: list[dict[str, Any]] = []
-    processed_invoice_ids: list[Any] = []
-    total_line_count = 0
+    report_payload = await _execute_halo_sql_report(
+        report_url,
+        sql,
+        force_refresh_auth=force_refresh_auth,
+        use_cache=use_cache,
+    )
+    rows = _extract_report_rows(report_payload)
     inventory_total = 0.0
-    for invoice in invoices:
-        if invoice.get("contract_id") not in filtered_contract_ids:
-            continue
-        processed_invoice_ids.append(invoice.get("id"))
-        raw_lines = invoice.get("lines")
-        if not isinstance(raw_lines, list):
-            continue
-        for line in raw_lines:
-            if not isinstance(line, dict):
-                continue
-            total_line_count += 1
-            nominal_code = str(line.get("nominal_code") or "").strip()
-            if not _is_active_line(line.get("isActive")):
-                continue
-            if not nominal_code.startswith("AGR-MSPNOC"):
-                continue
-            inventory_total += _to_float(line.get("qty_order"))
-            matching_lines.append(line)
+    for row in rows:
+        inventory_total += _to_float(_get_row_value(row, "Device Count"))
 
     result = {
         "client_name": str(client_name),
         "halo_client_name": resolved_client["name"],
         "client_id": resolved_client["id"],
-        "contract_sub_type": DEFAULT_HALO_CONTRACT_SUB_TYPE,
-        "contract_count": len(contracts),
-        "active_contract_count": len(active_contract_ids),
-        "active_contract_ids": active_contract_ids,
-        "invoice_count": len(invoices),
-        "matched_invoice_count": len(processed_invoice_ids),
-        "processed_invoice_ids": processed_invoice_ids,
         "inventory_count": int(inventory_total) if inventory_total.is_integer() else inventory_total,
-        "matched_line_count": len(matching_lines),
-        "total_line_count": total_line_count,
+        "row_count": len(rows),
+        "rows": rows,
         "filters": {
-            "invoice_disabled": False,
-            "contract_started": True,
-            "contract_expired": False,
-            "isActive": True,
-            "nominal_code_prefix": "AGR-MSPNOC",
-            "sum_field": "qty_order",
+            "area_id": resolved_client["id"],
+            "dinactive": "False",
+            "sum_field": "Device Count",
         },
     }
 
@@ -715,12 +661,13 @@ async def team_wise_tickets(
 ) -> Any:
     report_url = _get_halo_report_url()
     sql = _build_team_wise_sql(client_name, window)
-    return await _execute_halo_sql_report(
+    payload = await _execute_halo_sql_report(
         report_url,
         sql,
         force_refresh_auth=force_refresh_auth,
         use_cache=use_cache,
     )
+    return _normalize_team_wise_payload(payload, client_name=client_name)
 
 
 async def backup_ticket(

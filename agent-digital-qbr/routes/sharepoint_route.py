@@ -23,6 +23,10 @@ SITE_SEARCH_TERM = "BHD"
 LIST_DISPLAY_NAME = "Service Leaders"
 QBR_UPLOAD_PARENT_PATH = "Service Calls/IMS"
 QBR_UPLOAD_DECKS_FOLDER = "Decks"
+DECK_TYPE_FOLDERS = {
+    "QBR": "QBR",
+    "MBR": "MBR",
+}
 DOWNLOADS_ROOT = Path(__file__).resolve().parents[1] / "downloads" / "sharepoint"
 QUARTER_END_MONTHS = {
     "Q1": "Mar",
@@ -40,8 +44,10 @@ _SHAREPOINT_TOKEN_CACHE: dict[str, Any] = {
 
 class SharePointGenerateRequest(BaseModel):
     client_name: str = Field(..., min_length=1)
+    deck_type: str = "QBR"
     year: int = Field(..., ge=2000, le=2100)
-    quarter: str = Field(..., pattern=r"^Q[1-4]$")
+    quarter: str | None = None
+    month: int | None = Field(default=None, ge=1, le=12)
     force_refresh_auth: bool = False
 
 
@@ -65,6 +71,12 @@ def _build_reports_folder_path(client_name: str, *, year: int, quarter: str) -> 
     month_label = QUARTER_END_MONTHS.get(str(quarter).upper())
     if not month_label:
         raise HTTPException(status_code=400, detail=f"Unsupported quarter '{quarter}'")
+    return f"Service Calls/IMS/{normalized_client_name}/Reports/{month_label}{year}"
+
+
+def _build_monthly_reports_folder_path(client_name: str, *, year: int, month: int) -> str:
+    normalized_client_name = str(client_name or "").strip().strip("/")
+    month_label = date(year, month, 1).strftime("%b")
     return f"Service Calls/IMS/{normalized_client_name}/Reports/{month_label}{year}"
 
 
@@ -108,6 +120,7 @@ def _resolve_quarter_ranges(year: int, quarter: str) -> tuple[date, date, date, 
 
 def _build_qbr_window(year: int, quarter: str) -> DateWindow:
     current_start, current_end, previous_start, previous_end = _resolve_quarter_ranges(year, quarter)
+    current_end = min(current_end, date.today())
     return DateWindow(
         current_start=current_start,
         current_end_inclusive=current_end,
@@ -117,6 +130,104 @@ def _build_qbr_window(year: int, quarter: str) -> DateWindow:
         previous_end_exclusive=previous_end + timedelta(days=1),
         days=(current_end - current_start).days + 1,
     )
+
+
+def _build_mbr_window(year: int, month: int) -> DateWindow:
+    today = date.today()
+    current_start = date(year, month, 1)
+    if month == 12:
+        next_month_start = date(year + 1, 1, 1)
+    else:
+        next_month_start = date(year, month + 1, 1)
+    current_end = min(next_month_start - timedelta(days=1), today)
+
+    if month == 1:
+        previous_start = date(year - 1, 12, 1)
+    else:
+        previous_start = date(year, month - 1, 1)
+    previous_end = current_start - timedelta(days=1)
+
+    return DateWindow(
+        current_start=current_start,
+        current_end_inclusive=current_end,
+        current_end_exclusive=current_end + timedelta(days=1),
+        previous_start=previous_start,
+        previous_end_inclusive=previous_end,
+        previous_end_exclusive=previous_end + timedelta(days=1),
+        days=(current_end - current_start).days + 1,
+    )
+
+
+def _normalize_deck_type(value: str | None) -> str:
+    normalized = str(value or "QBR").strip().upper()
+    if normalized not in DECK_TYPE_FOLDERS:
+        raise HTTPException(status_code=400, detail="deck_type must be either 'QBR' or 'MBR'")
+    return normalized
+
+
+def _validate_quarter(value: str | None) -> str:
+    normalized = str(value or "").strip().upper()
+    if normalized not in QUARTER_END_MONTHS:
+        raise HTTPException(status_code=400, detail="quarter must be one of Q1, Q2, Q3, or Q4")
+    return normalized
+
+
+def _resolve_generation_period(body: SharePointGenerateRequest) -> dict[str, Any]:
+    deck_type = _normalize_deck_type(body.deck_type)
+    today = date.today()
+
+    if deck_type == "QBR":
+        quarter = _validate_quarter(body.quarter)
+        current_start, _, _, _ = _resolve_quarter_ranges(body.year, quarter)
+        if current_start > today:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Selected QBR period {quarter} {body.year} is in the future",
+            )
+        return {
+            "deck_type": deck_type,
+            "quarter": quarter,
+            "month": None,
+            "review_title": "Quarterly Business Review",
+            "review_period_label": f"{quarter} {body.year}",
+            "period_slug": quarter.lower(),
+            "download_folder_key": f"{body.year}-{quarter.lower()}",
+            "report_folder_path": _build_reports_folder_path(
+                body.client_name,
+                year=body.year,
+                quarter=quarter,
+            ),
+            "window": _build_qbr_window(body.year, quarter),
+        }
+
+    month = body.month
+    if month is None:
+        raise HTTPException(status_code=400, detail="month is required when deck_type is 'MBR'")
+
+    current_start = date(body.year, month, 1)
+    if current_start > today:
+        month_label = current_start.strftime("%b %Y")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Selected MBR period {month_label} is in the future",
+        )
+
+    month_label = current_start.strftime("%b")
+    return {
+        "deck_type": deck_type,
+        "quarter": None,
+        "month": month,
+        "review_title": "Monthly Business Review",
+        "review_period_label": f"{month_label} {body.year}",
+        "period_slug": month_label.lower(),
+        "download_folder_key": f"{body.year}-m{month:02d}",
+        "report_folder_path": _build_monthly_reports_folder_path(
+            body.client_name,
+            year=body.year,
+            month=month,
+        ),
+        "window": _build_mbr_window(body.year, month),
+    }
 
 
 async def sharepoint_auth(force_refresh: bool = False) -> str:
@@ -471,14 +582,13 @@ async def download_selected_reports(
     items: list[dict[str, Any]],
     *,
     client_name: str,
-    year: int,
-    quarter: str,
+    period_key: str,
 ) -> list[dict[str, Any]]:
     selected_items = _filter_downloadable_files(items)
     if not selected_items:
         return []
 
-    target_dir = DOWNLOADS_ROOT / _sanitize_path_component(client_name) / f"{year}-{quarter.lower()}"
+    target_dir = DOWNLOADS_ROOT / _sanitize_path_component(client_name) / period_key
     downloaded_files: list[dict[str, Any]] = []
     for item in selected_items:
         file_name = str(item.get("name") or "unknown")
@@ -523,15 +633,16 @@ async def ensure_drive_folder(
     return payload
 
 
-async def upload_qbr_deck_to_sharepoint(
+async def upload_generated_deck_to_sharepoint(
     access_token: str,
     drive_id: str,
     *,
+    deck_type: str,
     client_name: str,
     deck_path: Path,
 ) -> dict[str, Any]:
     if not deck_path.exists() or not deck_path.is_file():
-        raise HTTPException(status_code=500, detail="Generated QBR deck file was not found for upload")
+        raise HTTPException(status_code=500, detail="Generated deck file was not found for upload")
 
     target_folder = await ensure_drive_folder(
         access_token,
@@ -547,7 +658,16 @@ async def upload_qbr_deck_to_sharepoint(
         folder_name=QBR_UPLOAD_DECKS_FOLDER,
     )
     decks_folder_name = str(decks_folder.get("name") or QBR_UPLOAD_DECKS_FOLDER)
-    target_path = f"{QBR_UPLOAD_PARENT_PATH}/{target_folder_name}/{decks_folder_name}/{deck_path.name}"
+    deck_type_folder = await ensure_drive_folder(
+        access_token,
+        drive_id,
+        parent_path=f"{QBR_UPLOAD_PARENT_PATH}/{target_folder_name}/{decks_folder_name}",
+        folder_name=DECK_TYPE_FOLDERS[deck_type],
+    )
+    deck_type_folder_name = str(deck_type_folder.get("name") or DECK_TYPE_FOLDERS[deck_type])
+    target_path = (
+        f"{QBR_UPLOAD_PARENT_PATH}/{target_folder_name}/{decks_folder_name}/{deck_type_folder_name}/{deck_path.name}"
+    )
     encoded_target_path = _encode_graph_path(target_path)
     upload_url = f"{GRAPH_BASE_URL}/drives/{drive_id}/root:/{encoded_target_path}:/content"
     uploaded_item = await _graph_put_bytes(
@@ -562,6 +682,8 @@ async def upload_qbr_deck_to_sharepoint(
         "folder_id": target_folder.get("id"),
         "decks_folder_name": decks_folder_name,
         "decks_folder_id": decks_folder.get("id"),
+        "deck_type_folder_name": deck_type_folder_name,
+        "deck_type_folder_id": deck_type_folder.get("id"),
         "path": target_path,
         "item_id": uploaded_item.get("id"),
         "name": uploaded_item.get("name"),
@@ -572,6 +694,7 @@ async def upload_qbr_deck_to_sharepoint(
 
 @router.post("/sharepoint/generate-qbr-assets")
 async def generate_qbr_assets(body: SharePointGenerateRequest):
+    period = _resolve_generation_period(body)
     access_token = await sharepoint_auth(force_refresh=body.force_refresh_auth)
     site = await filter_sp_site(access_token)
     site_id = site.get("id")
@@ -588,11 +711,7 @@ async def generate_qbr_assets(body: SharePointGenerateRequest):
     if not drive_id:
         raise HTTPException(status_code=502, detail="Drive response is missing id")
 
-    report_folder_path = _build_reports_folder_path(
-        body.client_name,
-        year=body.year,
-        quarter=body.quarter,
-    )
+    report_folder_path = str(period["report_folder_path"])
     sharepoint_report_warnings: list[str] = []
     folder_items = await list_report_folder(access_token, drive_id, folder_path=report_folder_path)
     if not folder_items:
@@ -604,15 +723,14 @@ async def generate_qbr_assets(body: SharePointGenerateRequest):
         drive_id,
         folder_items,
         client_name=body.client_name,
-        year=body.year,
-        quarter=body.quarter,
+        period_key=str(period["download_folder_key"]),
     )
     if folder_items and not downloaded_files:
         sharepoint_report_warnings.append(
             f"No matching patch PDF or backup XLSX files were found in '{report_folder_path}'. Continuing with Halo data only."
         )
 
-    target_dir = DOWNLOADS_ROOT / _sanitize_path_component(body.client_name) / f"{body.year}-{body.quarter.lower()}"
+    target_dir = DOWNLOADS_ROOT / _sanitize_path_component(body.client_name) / str(period["download_folder_key"])
     pdf_path = _find_downloaded_file(target_dir, _match_patch_report_name)
     excel_path = _find_downloaded_file(target_dir, _match_backup_report_name)
 
@@ -633,17 +751,17 @@ async def generate_qbr_assets(body: SharePointGenerateRequest):
         except Exception as e:
             backup_insights = {"error": str(e)}
 
-    qbr_window = _build_qbr_window(body.year, body.quarter)
+    report_window: DateWindow = period["window"]
     priority_payload, team_payload = await asyncio.gather(
         priority_sla_tickets(
             body.client_name,
-            qbr_window,
+            report_window,
             force_refresh_auth=body.force_refresh_auth,
             use_cache=True,
         ),
         team_wise_tickets(
             body.client_name,
-            qbr_window,
+            report_window,
             force_refresh_auth=body.force_refresh_auth,
             use_cache=True,
         ),
@@ -671,10 +789,15 @@ async def generate_qbr_assets(body: SharePointGenerateRequest):
     deck = build_qbr_ppt(
         {
             "client_name": body.client_name,
+            "deck_type": period["deck_type"],
+            "review_title": period["review_title"],
+            "review_period_label": period["review_period_label"],
+            "period_slug": period["period_slug"],
             "year": body.year,
-            "quarter": body.quarter,
-            "current_range_label": f"{qbr_window.current_start.isoformat()} to {qbr_window.current_end_inclusive.isoformat()}",
-            "previous_range_label": f"{qbr_window.previous_start.isoformat()} to {qbr_window.previous_end_inclusive.isoformat()}",
+            "quarter": period["quarter"],
+            "month": period["month"],
+            "current_range_label": f"{report_window.current_start.isoformat()} to {report_window.current_end_inclusive.isoformat()}",
+            "previous_range_label": f"{report_window.previous_start.isoformat()} to {report_window.previous_end_inclusive.isoformat()}",
             "priority_rows": priority_rows,
             "team_rows": team_rows,
             "inventory_data": inventory_payload,
@@ -683,15 +806,25 @@ async def generate_qbr_assets(body: SharePointGenerateRequest):
         }
     )
     deck_path = Path(str(deck.get("saved_to") or "")).resolve()
-    uploaded_deck = await upload_qbr_deck_to_sharepoint(
+    uploaded_deck = await upload_generated_deck_to_sharepoint(
         access_token,
         drive_id,
+        deck_type=str(period["deck_type"]),
         client_name=body.client_name,
         deck_path=deck_path,
     )
 
     return {
-        "message": "SharePoint reports downloaded, analyzed, QBR deck generated, and uploaded successfully",
+        "message": "SharePoint reports downloaded, analyzed, deck generated, and uploaded successfully",
+        "request": {
+            "client_name": body.client_name,
+            "deck_type": period["deck_type"],
+            "year": body.year,
+            "quarter": period["quarter"],
+            "month": period["month"],
+            "review_title": period["review_title"],
+            "review_period_label": period["review_period_label"],
+        },
         "site": {
             "id": site_id,
             "name": site.get("displayName") or site.get("name"),
@@ -722,31 +855,52 @@ async def generate_qbr_assets(body: SharePointGenerateRequest):
             "inventory_data": inventory_payload,
             "warnings": halo_warnings,
             "window": {
-                "current_start": qbr_window.current_start.isoformat(),
-                "current_end": qbr_window.current_end_inclusive.isoformat(),
-                "previous_start": qbr_window.previous_start.isoformat(),
-                "previous_end": qbr_window.previous_end_inclusive.isoformat(),
+                "current_start": report_window.current_start.isoformat(),
+                "current_end": report_window.current_end_inclusive.isoformat(),
+                "previous_start": report_window.previous_start.isoformat(),
+                "previous_end": report_window.previous_end_inclusive.isoformat(),
             },
         },
         "deck": deck,
     }
 
 
-@router.get("/sharepoint/qbr-decks/{client_slug}/{file_name}")
-async def download_qbr_deck(client_slug: str, file_name: str):
+@router.get("/sharepoint/qbr-decks/{deck_type}/{client_slug}/{file_name}")
+async def download_qbr_deck(deck_type: str, client_slug: str, file_name: str):
+    safe_deck_type = _normalize_deck_type(deck_type).lower()
     safe_client_slug = _sanitize_path_component(client_slug)
     safe_file_name = Path(file_name).name
-    file_path = (OUTPUT_ROOT / safe_client_slug / safe_file_name).resolve()
+    file_path = (OUTPUT_ROOT / safe_deck_type / safe_client_slug / safe_file_name).resolve()
     output_root = OUTPUT_ROOT.resolve()
 
     if output_root not in file_path.parents:
         raise HTTPException(status_code=400, detail="Invalid deck path")
 
     if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail="QBR deck not found")
+        raise HTTPException(status_code=404, detail="Deck not found")
 
     return FileResponse(
         path=file_path,
         media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
         filename=safe_file_name,
     )
+
+
+@router.get("/sharepoint/qbr-decks/{client_slug}/{file_name}")
+async def download_legacy_qbr_deck(client_slug: str, file_name: str):
+    safe_client_slug = _sanitize_path_component(client_slug)
+    safe_file_name = Path(file_name).name
+    output_root = OUTPUT_ROOT.resolve()
+
+    for deck_type in ("qbr", "mbr"):
+        file_path = (OUTPUT_ROOT / deck_type / safe_client_slug / safe_file_name).resolve()
+        if output_root not in file_path.parents:
+            continue
+        if file_path.exists() and file_path.is_file():
+            return FileResponse(
+                path=file_path,
+                media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                filename=safe_file_name,
+            )
+
+    raise HTTPException(status_code=404, detail="Deck not found")

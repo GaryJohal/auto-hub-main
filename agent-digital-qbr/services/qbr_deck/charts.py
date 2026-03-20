@@ -253,3 +253,100 @@ def render_patch_compliance_chart(status_rows: list[dict[str, Any]]) -> bytes | 
     fig.savefig(buffer, format="png", transparent=True)
     plt.close(fig)
     return buffer.getvalue()
+
+
+def render_inventory_distribution_chart(type_counts: dict[str, int]) -> bytes | None:
+    """Render a donut pie chart for ALL inventory device types."""
+    filtered = {k: v for k, v in (type_counts or {}).items() if v > 0}
+    if not filtered:
+        return None
+
+    plt = _load_matplotlib()
+    fig, ax = plt.subplots(figsize=(4.8, 3.6), dpi=220)
+    fig.patch.set_alpha(0.0)
+    ax.set_facecolor("none")
+
+    # Curated palette — cycles if more types than colours
+    PALETTE = [
+        "#b7d34b", "#2cb3e6", "#ef8a7a", "#f6c343", "#6366f1",
+        "#10b981", "#f97316", "#8b5cf6", "#ec4899", "#14b8a6",
+    ]
+
+    labels = list(filtered.keys())
+    values = [float(filtered[k]) for k in labels]
+    colors = [PALETTE[i % len(PALETTE)] for i in range(len(labels))]
+    total = sum(values)
+
+    wedges, _ = ax.pie(
+        values,
+        colors=colors,
+        startangle=90,
+        wedgeprops={"width": 0.42, "edgecolor": "none"},
+    )
+    ax.text(
+        0, 0,
+        f"{int(total)}",
+        ha="center", va="center",
+        color=TEXT_COLOR, fontsize=15, fontweight="bold",
+    )
+
+    short_labels = [f"{lbl} ({int(v)})" for lbl, v in zip(labels, values)]
+    ncols = 2 if len(short_labels) > 3 else min(len(short_labels), 3)
+    legend = ax.legend(
+        wedges,
+        short_labels,
+        loc="lower center",
+        bbox_to_anchor=(0.5, -0.18),
+        ncol=ncols,
+        frameon=False,
+        fontsize=7.5,
+        columnspacing=1.0,
+        handletextpad=0.5,
+    )
+    for text in legend.get_texts():
+        text.set_color(TEXT_COLOR)
+
+    buffer = BytesIO()
+    fig.tight_layout(rect=(0.0, 0.06, 1.0, 1.0))
+    fig.savefig(buffer, format="png", transparent=True)
+    plt.close(fig)
+    return buffer.getvalue()
+
+
+
+def render_workbook_icon(label: str = "XLSX") -> bytes:
+    plt = _load_matplotlib()
+    fig, ax = plt.subplots(figsize=(1.1, 1.1), dpi=180)
+    fig.patch.set_alpha(0.0)
+    ax.set_facecolor("none")
+    ax.axis("off")
+
+    from matplotlib.patches import FancyBboxPatch
+
+    card = FancyBboxPatch(
+        (0.06, 0.06),
+        0.88,
+        0.88,
+        boxstyle="round,pad=0.02,rounding_size=0.08",
+        linewidth=1.2,
+        edgecolor="#1e293b",
+        facecolor="#eff6ff",
+    )
+    ax.add_patch(card)
+    accent = FancyBboxPatch(
+        (0.06, 0.68),
+        0.88,
+        0.26,
+        boxstyle="round,pad=0.02,rounding_size=0.08",
+        linewidth=0,
+        facecolor=ACCENT_GREEN,
+    )
+    ax.add_patch(accent)
+    ax.text(0.5, 0.81, label, ha="center", va="center", fontsize=10, fontweight="bold", color="#0f172a")
+    ax.text(0.5, 0.38, "RAW", ha="center", va="center", fontsize=9, fontweight="bold", color="#2563eb")
+
+    buffer = BytesIO()
+    fig.tight_layout(pad=0)
+    fig.savefig(buffer, format="png", transparent=True)
+    plt.close(fig)
+    return buffer.getvalue()

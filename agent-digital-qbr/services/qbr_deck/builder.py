@@ -8,14 +8,20 @@ import httpx
 
 from .charts import (
     render_backup_success_chart,
+    render_inventory_distribution_chart,
     render_patch_compliance_chart,
     render_sla_chart,
     render_team_volume_chart,
+    render_workbook_icon,
 )
 
 
 OUTPUT_ROOT = Path(__file__).resolve().parents[2] / "generated" / "qbr-decks"
 PUBLIC_ROOT = Path(__file__).resolve().parents[2] / "public"
+DECK_TYPE_TITLES = {
+    "QBR": "Quarterly Business Review",
+    "MBR": "Monthly Business Review",
+}
 SLIDE_WIDTH_INCHES = 13.333
 SLIDE_HEIGHT_INCHES = 7.5
 ACCENT_BLUE = "2FA8FF"
@@ -158,6 +164,50 @@ def _format_inventory_value(inventory_data: dict[str, Any] | None) -> str:
         return "N/A"
     count = _to_number(inventory_data.get("inventory_count"))
     return f"{int(count)}" if float(count).is_integer() else f"{count:.1f}"
+
+
+def _normalize_inventory_rows(inventory_data: dict[str, Any] | None) -> list[dict[str, Any]]:
+    if not isinstance(inventory_data, dict):
+        return []
+    raw_rows = inventory_data.get("rows")
+    if not isinstance(raw_rows, list):
+        return []
+    return [row for row in raw_rows if isinstance(row, dict)]
+
+
+def _format_inventory_cell(value: Any, *, numeric: bool = False) -> str:
+    if value in (None, ""):
+        return "0" if numeric else "-"
+    if numeric:
+        numeric_value = _to_number(value)
+        return f"{int(numeric_value)}" if float(numeric_value).is_integer() else f"{numeric_value:.1f}"
+    return str(value)
+
+
+def _normalize_row_key(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", str(value or "").strip().lower())
+
+
+def _get_inventory_value(row: dict[str, Any], expected_key: str) -> Any:
+    """Case/space-insensitive key lookup so HaloPSA key variations don't break extraction."""
+    normalized_expected = _normalize_row_key(expected_key)
+    for key, value in row.items():
+        if _normalize_row_key(str(key)) == normalized_expected:
+            return value
+    return None
+
+
+def _build_inventory_distribution(rows_data: list[dict[str, Any]]) -> dict[str, int]:
+    """Return device counts aggregated by cleaned asset type for ALL types, sorted desc."""
+    counts: dict[str, int] = {}
+    for row in rows_data:
+        device_count = int(_to_number(_get_inventory_value(row, "Device Count")))
+        raw_type = _get_inventory_value(row, "Asset Type Name (Asset Type)")
+        label = _clean_asset_type(raw_type) if raw_type else "Other"
+        counts[label] = counts.get(label, 0) + device_count
+    # Sort descending by count so the pie chart shows largest slices first
+    return dict(sorted(counts.items(), key=lambda kv: kv[1], reverse=True))
+
 
 
 def _pct(count: Any, total: Any) -> float:
@@ -612,6 +662,54 @@ def _add_metric_card(slide, *, x: float, y: float, w: float, h: float, label: st
     value_run = value_paragraph.add_run()
     value_run.text = value
     value_run.font.size = Pt(18)
+    value_run.font.bold = True
+    value_run.font.color.rgb = _rgb(TEXT_PRIMARY)
+    value_paragraph.alignment = PP_ALIGN.LEFT
+
+
+def _add_compact_metric_card(
+    slide,
+    *,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    label: str,
+    value: str,
+    accent: str,
+) -> None:
+    _, _, AUTO_SHAPE, MSO_VERTICAL_ANCHOR, PP_ALIGN, Inches, Pt = _load_pptx_modules()
+    _add_panel(slide, x, y, w, h)
+
+    accent_bar = slide.shapes.add_shape(AUTO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(0.06), Inches(h))
+    accent_bar.fill.solid()
+    accent_bar.fill.fore_color.rgb = _rgb(accent)
+    accent_bar.line.fill.background()
+
+    label_box = slide.shapes.add_textbox(Inches(x + 0.14), Inches(y + 0.045), Inches(w - 0.22), Inches(0.14))
+    label_frame = label_box.text_frame
+    label_frame.word_wrap = True
+    label_frame.vertical_anchor = MSO_VERTICAL_ANCHOR.MIDDLE
+    label_frame.margin_top = 0
+    label_frame.margin_bottom = 0
+    label_paragraph = label_frame.paragraphs[0]
+    label_run = label_paragraph.add_run()
+    label_run.text = label
+    label_run.font.size = Pt(7.5)
+    label_run.font.color.rgb = _rgb(TEXT_MUTED)
+    label_paragraph.alignment = PP_ALIGN.LEFT
+
+    value_box = slide.shapes.add_textbox(Inches(x + 0.14), Inches(y + 0.205), Inches(w - 0.22), Inches(0.20))
+    value_frame = value_box.text_frame
+    value_frame.vertical_anchor = MSO_VERTICAL_ANCHOR.MIDDLE
+    value_frame.margin_top = 0
+    value_frame.margin_bottom = 0
+    value_frame.margin_left = 0
+    value_frame.margin_right = 0
+    value_paragraph = value_frame.paragraphs[0]
+    value_run = value_paragraph.add_run()
+    value_run.text = value
+    value_run.font.size = Pt(13)
     value_run.font.bold = True
     value_run.font.color.rgb = _rgb(TEXT_PRIMARY)
     value_paragraph.alignment = PP_ALIGN.LEFT
@@ -1300,35 +1398,255 @@ def _add_backup_slide(slide, backup_insights: dict[str, Any] | None) -> None:
     _add_backup_company_table(slide, rows_data=company_rows, x=5.35, y=2.78, w=6.75, h=2.55)
 
 
-def _add_inventory_slide(slide, inventory_data: dict[str, Any] | None) -> None:
-    _, _, _, _, PP_ALIGN, Inches, Pt = _load_pptx_modules()
-    _add_title(slide, "Managed Inventory")
 
-    inventory_value = _format_inventory_value(inventory_data)
+ROWS_PER_INVENTORY_SLIDE = 15       # rows on slide 1 (single table on right)
+ROWS_PER_CONTINUATION_SLIDE = 30    # rows on continuation slides (2 tables × 15 each)
 
-    _add_panel(slide, 0.65, 1.35, 12.05, 5.25, transparent=True)
 
-    value_box = slide.shapes.add_textbox(Inches(1.15), Inches(2.3), Inches(11.0), Inches(1.25))
-    value_paragraph = value_box.text_frame.paragraphs[0]
-    value_paragraph.alignment = PP_ALIGN.CENTER
-    value_run = value_paragraph.add_run()
-    value_run.text = inventory_value
-    value_run.font.size = Pt(46)
-    value_run.font.bold = True
-    value_run.font.color.rgb = _rgb(TEXT_PRIMARY)
+def _clean_asset_type(raw: Any) -> str:
+    """Strip 'MSP Managed' (and variants) from asset type labels."""
+    text = str(raw or "").strip()
+    # remove leading/trailing 'MSP Managed' with optional separator
+    text = re.sub(r"(?i)^MSP\s*Managed[\s\-–—:]*", "", text).strip()
+    text = re.sub(r"(?i)[\s\-–—:]*MSP\s*Managed$", "", text).strip()
+    return text or str(raw or "-").strip()
+
+
+def _add_inventory_raw_table(
+    slide,
+    row_chunk: list[dict[str, Any]],
+    *,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+) -> None:
+    """Draw a styled 3-column table on the slide for the given row chunk."""
+    _, RGBColor, _, _, PP_ALIGN, Inches, Pt = _load_pptx_modules()
+
+    col_headers = ["MSP-Client", "Asset Type", "Device Count"]
+    # column width ratios within the available width
+    col_ratios = [0.38, 0.42, 0.20]
+    num_cols = len(col_headers)
+    num_rows = 1 + len(row_chunk)   # header + data
+
+    table = slide.shapes.add_table(
+        num_rows, num_cols,
+        Inches(x), Inches(y),
+        Inches(w), Inches(h),
+    ).table
+
+    # Set column widths
+    total_w_emu = int(Inches(w))
+    for col_idx, ratio in enumerate(col_ratios):
+        table.columns[col_idx].width = int(total_w_emu * ratio)
+
+    # Row height: distribute evenly
+    row_h_emu = int(Inches(h) / num_rows)
+    for row_idx in range(num_rows):
+        table.rows[row_idx].height = row_h_emu
+
+    def _set_cell(row_idx: int, col_idx: int, text: str, *, bold: bool = False,
+                  bg_hex: str | None = None, align=None, font_size: int = 9) -> None:
+        cell = table.cell(row_idx, col_idx)
+        cell.text = text
+        tf = cell.text_frame
+        tf.word_wrap = True
+        para = tf.paragraphs[0]
+        para.alignment = align or PP_ALIGN.LEFT
+        run = para.runs[0] if para.runs else para.add_run()
+        run.font.size = Pt(font_size)
+        run.font.bold = bold
+        run.font.color.rgb = _rgb(TEXT_PRIMARY)
+        fill = cell.fill
+        fill.solid()
+        if bg_hex:
+            fill.fore_color.rgb = _rgb(bg_hex)
+        else:
+            fill.fore_color.rgb = _rgb(PANEL_ALT)
+        # remove thick default border — make it subtle
+        for border in (cell._tc.tcPr,):
+            pass  # borders handled via table style
+
+    # Header row
+    for col_idx, hdr in enumerate(col_headers):
+        _set_cell(0, col_idx, hdr, bold=True, bg_hex=ACCENT_CORAL,
+                  align=PP_ALIGN.CENTER, font_size=9)
+
+    # Data rows
+    for row_idx, row in enumerate(row_chunk, start=1):
+        bg = PANEL_COLOR if row_idx % 2 == 0 else PANEL_ALT
+        msp_client = str(_get_inventory_value(row, "MSP-Client") or "-").strip()
+        asset_type = _clean_asset_type(_get_inventory_value(row, "Asset Type Name (Asset Type)"))
+        device_count = str(int(_to_number(_get_inventory_value(row, "Device Count"))))
+        _set_cell(row_idx, 0, msp_client, bg_hex=bg)
+        _set_cell(row_idx, 1, asset_type, bg_hex=bg)
+        _set_cell(row_idx, 2, device_count, bg_hex=bg, align=PP_ALIGN.CENTER)
+
+
+def _add_inventory_slide(
+    slide,
+    inventory_data: dict[str, Any] | None,
+    *,
+    distribution_chart: bytes | None,
+    row_chunk: list[dict[str, Any]],
+    is_first: bool = True,
+) -> None:
+    _, _, _, MSO_VERTICAL_ANCHOR, PP_ALIGN, Inches, Pt = _load_pptx_modules()
+    inventory_total = _format_inventory_value(inventory_data)
+    inventory_rows = _normalize_inventory_rows(inventory_data)
+    distribution = _build_inventory_distribution(inventory_rows)
+
+    _add_title(slide, "Inventory True-up")
+
+    if is_first:
+        # ── Slide 1: left = pie chart + metric cards, right = single table ──
+        _add_panel(slide, 0.62, 1.2, 5.95, 5.3, transparent=True)
+
+        chart_title_box = slide.shapes.add_textbox(Inches(0.95), Inches(1.32), Inches(4.5), Inches(0.24))
+        chart_title_run = chart_title_box.text_frame.paragraphs[0].add_run()
+        chart_title_run.text = "Device Type Distribution"
+        chart_title_run.font.size = Pt(11)
+        chart_title_run.font.bold = True
+        chart_title_run.font.color.rgb = _rgb(TEXT_PRIMARY)
+
+        if distribution_chart:
+            slide.shapes.add_picture(BytesIO(distribution_chart), Inches(1.02), Inches(1.62), Inches(4.75), Inches(3.15))
+        else:
+            no_chart_box = slide.shapes.add_textbox(Inches(1.0), Inches(3.0), Inches(4.5), Inches(0.45))
+            no_chart_run = no_chart_box.text_frame.paragraphs[0].add_run()
+            no_chart_run.text = "No distribution data available."
+            no_chart_run.font.size = Pt(11)
+            no_chart_run.font.color.rgb = _rgb(TEXT_MUTED)
+
+        # Metric tags below the chart: Total Devices + ALL device types in distribution
+        tag_items: list[tuple[str, str, str]] = [("Total Devices", inventory_total, ACCENT_BLUE)]
+        palette = [
+            ACCENT_GREEN,
+            ACCENT_TEAL,
+            ACCENT_CORAL,
+            ACCENT_GOLD,
+            ACCENT_BLUE,
+            "8B5CF6",
+            "EC4899",
+            "14B8A6",
+            "F97316",
+            "6366F1",
+            "B7D34B",
+        ]
+        for index, (type_label, type_count) in enumerate(distribution.items()):
+            tag_items.append((type_label, str(type_count), palette[index % len(palette)]))
+
+        tag_x = 0.72
+        tag_y = 4.88
+        tag_w = 1.24
+        tag_h = 0.44
+        tag_gap_x = 0.08
+        tag_gap_y = 0.07
+        tag_columns = 4
+        for index, (label, value, accent) in enumerate(tag_items):
+            row_index = index // tag_columns
+            column_index = index % tag_columns
+            _add_compact_metric_card(
+                slide,
+                x=tag_x + column_index * (tag_w + tag_gap_x),
+                y=tag_y + row_index * (tag_h + tag_gap_y),
+                w=tag_w,
+                h=tag_h,
+                label=label,
+                value=value,
+                accent=accent,
+            )
+
+        # Single table on the right
+        _add_panel(slide, 6.78, 1.2, 6.0, 5.3, transparent=True)
+        table_label_box = slide.shapes.add_textbox(Inches(6.92), Inches(1.32), Inches(5.6), Inches(0.24))
+        table_label_run = table_label_box.text_frame.paragraphs[0].add_run()
+        table_label_run.text = "Raw Inventory Data"
+        table_label_run.font.size = Pt(11)
+        table_label_run.font.bold = True
+        table_label_run.font.color.rgb = _rgb(TEXT_PRIMARY)
+
+        avail_h = 6.18 - 1.62
+        row_h_each = 0.30
+        table_h = min(avail_h, (len(row_chunk) + 1) * row_h_each)
+        if row_chunk:
+            _add_inventory_raw_table(slide, row_chunk, x=6.85, y=1.62, w=5.85, h=table_h)
+        else:
+            empty_box = slide.shapes.add_textbox(Inches(7.2), Inches(3.6), Inches(5.0), Inches(0.4))
+            empty_run = empty_box.text_frame.paragraphs[0].add_run()
+            empty_run.text = "No inventory row data available."
+            empty_run.font.size = Pt(11)
+            empty_run.font.color.rgb = _rgb(TEXT_MUTED)
+
+    else:
+        # ── Continuation slides: two tables side-by-side spanning full slide ──
+        half = len(row_chunk) // 2
+        left_chunk = row_chunk[:half] if half > 0 else row_chunk
+        right_chunk = row_chunk[half:] if half > 0 else []
+
+        # Two panels side by side
+        _add_panel(slide, 0.42, 1.2, 6.35, 5.3, transparent=True)
+        _add_panel(slide, 6.88, 1.2, 6.35, 5.3, transparent=True)
+
+        # Left table label
+        lbl_left = slide.shapes.add_textbox(Inches(0.55), Inches(1.32), Inches(6.0), Inches(0.24))
+        lbl_left_run = lbl_left.text_frame.paragraphs[0].add_run()
+        lbl_left_run.text = "Raw Inventory Data (continued)"
+        lbl_left_run.font.size = Pt(11)
+        lbl_left_run.font.bold = True
+        lbl_left_run.font.color.rgb = _rgb(TEXT_PRIMARY)
+
+        avail_h = 6.18 - 1.62
+        row_h_each = 0.30
+
+        if left_chunk:
+            left_h = min(avail_h, (len(left_chunk) + 1) * row_h_each)
+            _add_inventory_raw_table(slide, left_chunk, x=0.48, y=1.62, w=6.25, h=left_h)
+
+        if right_chunk:
+            right_h = min(avail_h, (len(right_chunk) + 1) * row_h_each)
+            _add_inventory_raw_table(slide, right_chunk, x=6.92, y=1.62, w=6.25, h=right_h)
+
+
+
 
 
 def build_qbr_ppt(data_source: dict[str, Any], *, output_dir: Path | None = None) -> dict[str, Any]:
     Presentation, _, AUTO_SHAPE, MSO_VERTICAL_ANCHOR, PP_ALIGN, Inches, Pt = _load_pptx_modules()
 
     client_name = str(data_source.get("client_name") or "Unknown Client")
-    quarter = str(data_source.get("quarter") or "QBR")
+    deck_type = str(data_source.get("deck_type") or "QBR").strip().upper()
+    if deck_type not in DECK_TYPE_TITLES:
+        deck_type = "QBR"
+    review_title = str(data_source.get("review_title") or DECK_TYPE_TITLES[deck_type])
     year = int(data_source.get("year") or date.today().year)
+    month = data_source.get("month")
+    quarter = str(data_source.get("quarter") or "")
+    review_period_label = str(data_source.get("review_period_label") or "").strip()
+    if not review_period_label:
+        if deck_type == "MBR" and month:
+            review_period_label = f"{date(year, int(month), 1).strftime('%b')} {year}"
+        elif quarter:
+            review_period_label = f"{quarter} {year}"
+        else:
+            review_period_label = str(year)
+    period_slug = str(data_source.get("period_slug") or "").strip().lower()
+    if not period_slug:
+        if deck_type == "MBR" and month:
+            period_slug = date(year, int(month), 1).strftime("%b").lower()
+        elif quarter:
+            period_slug = quarter.lower()
+        else:
+            period_slug = str(year)
     current_range_label = str(data_source.get("current_range_label") or "")
     previous_range_label = str(data_source.get("previous_range_label") or "")
     priority_rows = list(data_source.get("priority_rows") or [])
     team_rows = list(data_source.get("team_rows") or [])
     inventory_data = data_source.get("inventory_data") if isinstance(data_source.get("inventory_data"), dict) else None
+    inventory_rows = _normalize_inventory_rows(inventory_data)
+    inventory_distribution = _build_inventory_distribution(inventory_rows)
+    inventory_distribution_chart = render_inventory_distribution_chart(inventory_distribution)
     patch_data = data_source.get("patch_data") if isinstance(data_source.get("patch_data"), dict) else None
     backup_insights = data_source.get("backup_insights") if isinstance(data_source.get("backup_insights"), dict) else None
 
@@ -1366,6 +1684,20 @@ def build_qbr_ppt(data_source: dict[str, Any], *, output_dir: Path | None = None
     response_average = sum(response_current_values) / len(response_current_values) if response_current_values else 0.0
     resolution_average = sum(resolution_current_values) / len(resolution_current_values) if resolution_current_values else 0.0
 
+    client_slug = _safe_file_name(client_name)
+    deck_type_slug = deck_type.lower()
+    resolved_output_dir = output_dir or OUTPUT_ROOT / deck_type_slug / client_slug
+    resolved_output_dir.mkdir(parents=True, exist_ok=True)
+    # Slide 1 shows 15 rows; continuation slides show 30 (2 tables × 15)
+    first_chunk = inventory_rows[:ROWS_PER_INVENTORY_SLIDE]
+    remaining = inventory_rows[ROWS_PER_INVENTORY_SLIDE:]
+    continuation_chunks: list[list[dict[str, Any]]] = [
+        remaining[i:i + ROWS_PER_CONTINUATION_SLIDE]
+        for i in range(0, max(len(remaining), 1), ROWS_PER_CONTINUATION_SLIDE)
+    ] if remaining else []
+    inventory_chunks = [first_chunk] + continuation_chunks
+    inventory_total_pages = len(inventory_chunks)
+
     presentation = Presentation()
     presentation.slide_width = Inches(SLIDE_WIDTH_INCHES)
     presentation.slide_height = Inches(SLIDE_HEIGHT_INCHES)
@@ -1387,12 +1719,12 @@ def build_qbr_ppt(data_source: dict[str, Any], *, output_dir: Path | None = None
     client_box = cover_slide.shapes.add_textbox(Inches(0.8), Inches(3.15), Inches(6.8), Inches(0.35))
     client_paragraph = client_box.text_frame.paragraphs[0]
     client_run = client_paragraph.add_run()
-    client_run.text = f"Quarterly Business Review | {quarter} {year}"
+    client_run.text = f"{review_title} | {review_period_label}"
     client_run.font.size = Pt(19)
     client_run.font.color.rgb = _rgb(TEXT_SECONDARY)
     client_paragraph.alignment = PP_ALIGN.LEFT
 
-    _add_footer(cover_slide, logo_bytes=logo_bytes, page_label="01")
+    _add_footer(cover_slide, logo_bytes=logo_bytes, page_label=f"{slide_count:02d}")
 
     agenda_slide = presentation.slides.add_slide(presentation.slide_layouts[6])
     slide_count += 1
@@ -1408,7 +1740,7 @@ def build_qbr_ppt(data_source: dict[str, Any], *, output_dir: Path | None = None
 
     agenda_items = [
         "Recap",
-        "Inventory",
+        "Inventory True-up",
         "SLA Metrics",
         "Team-wise Ticket Volume",
         "Patch Compliance",
@@ -1480,19 +1812,26 @@ def build_qbr_ppt(data_source: dict[str, Any], *, output_dir: Path | None = None
         item_run.text = item
         item_run.font.size = Pt(16)
         item_run.font.color.rgb = _rgb(TEXT_PRIMARY)
-    _add_footer(agenda_slide, logo_bytes=logo_bytes, page_label="02")
+    _add_footer(agenda_slide, logo_bytes=logo_bytes, page_label=f"{slide_count:02d}")
 
     recap_slide = presentation.slides.add_slide(presentation.slide_layouts[6])
     slide_count += 1
     _set_slide_background(recap_slide, logo_bytes=logo_bytes)
     _add_manual_table(recap_slide, title="Recap", rows_data=recap_rows)
-    _add_footer(recap_slide, logo_bytes=logo_bytes, page_label="03")
+    _add_footer(recap_slide, logo_bytes=logo_bytes, page_label=f"{slide_count:02d}")
 
-    inventory_slide = presentation.slides.add_slide(presentation.slide_layouts[6])
-    slide_count += 1
-    _set_slide_background(inventory_slide, logo_bytes=logo_bytes)
-    _add_inventory_slide(inventory_slide, inventory_data)
-    _add_footer(inventory_slide, logo_bytes=logo_bytes, page_label="04")
+    for chunk_idx, chunk in enumerate(inventory_chunks):
+        inv_slide = presentation.slides.add_slide(presentation.slide_layouts[6])
+        slide_count += 1
+        _set_slide_background(inv_slide, logo_bytes=logo_bytes)
+        _add_inventory_slide(
+            inv_slide,
+            inventory_data,
+            distribution_chart=inventory_distribution_chart,
+            row_chunk=chunk,
+            is_first=(chunk_idx == 0),
+        )
+        _add_footer(inv_slide, logo_bytes=logo_bytes, page_label=f"{slide_count:02d}")
 
     sla_slide = presentation.slides.add_slide(presentation.slide_layouts[6])
     slide_count += 1
@@ -1534,7 +1873,7 @@ def build_qbr_ppt(data_source: dict[str, Any], *, output_dir: Path | None = None
     summary_run.font.bold = True
     summary_run.font.color.rgb = _rgb(TEXT_PRIMARY)
     _add_bullets(sla_slide, sla_summary_points, x=8.38, y=4.4, w=3.8, h=2.0, font_size=11)
-    _add_footer(sla_slide, logo_bytes=logo_bytes, page_label="05")
+    _add_footer(sla_slide, logo_bytes=logo_bytes, page_label=f"{slide_count:02d}")
 
     team_slide = presentation.slides.add_slide(presentation.slide_layouts[6])
     slide_count += 1
@@ -1570,19 +1909,19 @@ def build_qbr_ppt(data_source: dict[str, Any], *, output_dir: Path | None = None
     y_offset = 4.4 if team_metrics else 2.6
     h_offset = 2.0 if team_metrics else 3.8
     _add_bullets(team_slide, team_summary_points, x=8.38, y=y_offset, w=3.8, h=h_offset, font_size=11)
-    _add_footer(team_slide, logo_bytes=logo_bytes, page_label="06")
+    _add_footer(team_slide, logo_bytes=logo_bytes, page_label=f"{slide_count:02d}")
 
     patch_slide = presentation.slides.add_slide(presentation.slide_layouts[6])
     slide_count += 1
     _set_slide_background(patch_slide, logo_bytes=logo_bytes)
     _add_patch_slide(patch_slide, patch_data)
-    _add_footer(patch_slide, logo_bytes=logo_bytes, page_label="07")
+    _add_footer(patch_slide, logo_bytes=logo_bytes, page_label=f"{slide_count:02d}")
 
     backup_slide = presentation.slides.add_slide(presentation.slide_layouts[6])
     slide_count += 1
     _set_slide_background(backup_slide, logo_bytes=logo_bytes)
     _add_backup_slide(backup_slide, backup_insights)
-    _add_footer(backup_slide, logo_bytes=logo_bytes, page_label="08")
+    _add_footer(backup_slide, logo_bytes=logo_bytes, page_label=f"{slide_count:02d}")
 
     todo_slide = presentation.slides.add_slide(presentation.slide_layouts[6])
     slide_count += 1
@@ -1651,19 +1990,20 @@ def build_qbr_ppt(data_source: dict[str, Any], *, output_dir: Path | None = None
     thank_you_paragraph.alignment = PP_ALIGN.CENTER
     _add_footer(thank_you_slide, logo_bytes=logo_bytes, page_label=f"{slide_count:02d}")
 
-    client_slug = _safe_file_name(client_name)
-    resolved_output_dir = output_dir or OUTPUT_ROOT / client_slug
-    resolved_output_dir.mkdir(parents=True, exist_ok=True)
-    file_name = f"{client_slug}-qbr-{year}-{quarter.lower()}.pptx"
+    file_name = f"{client_slug}-{deck_type_slug}-{year}-{period_slug}.pptx"
     output_path = resolved_output_dir / file_name
     presentation.save(output_path)
 
     return {
+        "deck_type": deck_type,
         "client_slug": client_slug,
         "file_name": file_name,
         "saved_to": str(output_path),
         "slide_count": slide_count,
         "current_range": current_range_label,
         "previous_range": previous_range_label,
-        "download_path": f"/sharepoint/qbr-decks/{client_slug}/{file_name}",
+        "inventory_slide_count": inventory_total_pages,
+        "review_title": review_title,
+        "review_period_label": review_period_label,
+        "download_path": f"/sharepoint/qbr-decks/{deck_type_slug}/{client_slug}/{file_name}",
     }
