@@ -18,6 +18,7 @@ import {
 
 const qbrClient = createAgentClient('agent-digital-qbr');
 const WINDOW_OPTIONS = ['7', '15', '30', '60', '90', 'custom'];
+const DECK_TYPE_OPTIONS = ['QBR', 'MBR'];
 const CHART_COLORS = [
   'var(--color-brand-main)',
   '#10b981',
@@ -26,6 +27,20 @@ const CHART_COLORS = [
   '#ef4444',
 ];
 const QUARTER_OPTIONS = ['Q1', 'Q2', 'Q3', 'Q4'];
+const MONTH_OPTIONS = [
+  { value: 1, label: 'January', shortLabel: 'Jan' },
+  { value: 2, label: 'February', shortLabel: 'Feb' },
+  { value: 3, label: 'March', shortLabel: 'Mar' },
+  { value: 4, label: 'April', shortLabel: 'Apr' },
+  { value: 5, label: 'May', shortLabel: 'May' },
+  { value: 6, label: 'June', shortLabel: 'Jun' },
+  { value: 7, label: 'July', shortLabel: 'Jul' },
+  { value: 8, label: 'August', shortLabel: 'Aug' },
+  { value: 9, label: 'September', shortLabel: 'Sep' },
+  { value: 10, label: 'October', shortLabel: 'Oct' },
+  { value: 11, label: 'November', shortLabel: 'Nov' },
+  { value: 12, label: 'December', shortLabel: 'Dec' },
+];
 
 function toIsoDate(input) {
   return new Date(input).toISOString().slice(0, 10);
@@ -75,6 +90,13 @@ function formatMetricValue(value) {
   if (!Number.isFinite(parsed)) return 'N/A';
   if (Number.isInteger(parsed)) return parsed.toLocaleString();
   return parsed.toLocaleString(undefined, { maximumFractionDigits: 1 });
+}
+
+function getInventoryCell(row, key, fallback = '-') {
+  const value = row?.[key];
+  if (value === null || value === undefined || value === '') return fallback;
+  if (key === 'Device Count') return formatMetricValue(value);
+  return String(value);
 }
 
 function computeFallbackWindow(windowKey, customStartDate, customEndDate) {
@@ -134,14 +156,38 @@ function getCurrentQuarter(input = new Date()) {
   return Math.floor(input.getMonth() / 3) + 1;
 }
 
-function getQuarterDateRange(year, quarter) {
+function getCurrentMonth(input = new Date()) {
+  return input.getMonth() + 1;
+}
+
+function getQuarterDateRange(year, quarter, today = new Date()) {
   const quarterIndex = Number(String(quarter).replace('Q', '')) - 1;
   const start = new Date(Date.UTC(year, quarterIndex * 3, 1));
-  const end = new Date(Date.UTC(year, quarterIndex * 3 + 3, 0));
+  const quarterEnd = new Date(Date.UTC(year, quarterIndex * 3 + 3, 0));
+  const todayUtc = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+  const end = quarterEnd > todayUtc ? todayUtc : quarterEnd;
   return {
     startDate: start.toISOString().slice(0, 10),
     endDate: end.toISOString().slice(0, 10),
   };
+}
+
+function getMonthDateRange(year, month, today = new Date()) {
+  const start = new Date(Date.UTC(year, month - 1, 1));
+  const monthEnd = new Date(Date.UTC(year, month, 0));
+  const todayUtc = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+  const end = monthEnd > todayUtc ? todayUtc : monthEnd;
+  return {
+    startDate: start.toISOString().slice(0, 10),
+    endDate: end.toISOString().slice(0, 10),
+  };
+}
+
+function formatGeneratorPeriodLabel(deckType, year, quarter, month) {
+  if (deckType === 'MBR') {
+    return `${MONTH_OPTIONS.find((option) => option.value === month)?.shortLabel || 'Month'} ${year}`;
+  }
+  return `${quarter} ${year}`;
 }
 
 export default function QBRIMSClientDashboardPage() {
@@ -151,15 +197,17 @@ export default function QBRIMSClientDashboardPage() {
   const initialCustomRange = useMemo(() => getDefaultCustomRange(30), []);
   const currentYear = useMemo(() => new Date().getFullYear(), []);
   const currentQuarter = useMemo(() => getCurrentQuarter(), []);
+  const currentMonth = useMemo(() => getCurrentMonth(), []);
   const [windowKey, setWindowKey] = useState('30');
   const [customStartDate, setCustomStartDate] = useState(initialCustomRange.start);
   const [customEndDate, setCustomEndDate] = useState(initialCustomRange.end);
 
   const [showQbrForm, setShowQbrForm] = useState(false);
+  const [deckType, setDeckType] = useState('QBR');
   const [qbrYear, setQbrYear] = useState(currentYear);
   const [qbrQuarter, setQbrQuarter] = useState(`Q${currentQuarter}`);
+  const [qbrMonth, setQbrMonth] = useState(currentMonth);
   const [qbrLoading, setQbrLoading] = useState(false);
-  const [qbrDownloadLoading, setQbrDownloadLoading] = useState(false);
   const [qbrError, setQbrError] = useState('');
   const [qbrResult, setQbrResult] = useState(null);
 
@@ -183,9 +231,21 @@ export default function QBRIMSClientDashboardPage() {
     }
     return QUARTER_OPTIONS.slice(0, currentQuarter);
   }, [qbrYear, currentYear, currentQuarter]);
-  const selectedQbrRange = useMemo(
-    () => getQuarterDateRange(qbrYear, qbrQuarter),
-    [qbrYear, qbrQuarter]
+  const availableMonthOptions = useMemo(() => {
+    if (qbrYear < currentYear) {
+      return MONTH_OPTIONS;
+    }
+    return MONTH_OPTIONS.filter((option) => option.value <= currentMonth);
+  }, [qbrYear, currentYear, currentMonth]);
+  const selectedQbrRange = useMemo(() => {
+    if (deckType === 'MBR') {
+      return getMonthDateRange(qbrYear, qbrMonth);
+    }
+    return getQuarterDateRange(qbrYear, qbrQuarter);
+  }, [deckType, qbrYear, qbrQuarter, qbrMonth]);
+  const selectedGeneratorPeriodLabel = useMemo(
+    () => formatGeneratorPeriodLabel(deckType, qbrYear, qbrQuarter, qbrMonth),
+    [deckType, qbrYear, qbrQuarter, qbrMonth]
   );
 
   useEffect(() => {
@@ -193,6 +253,17 @@ export default function QBRIMSClientDashboardPage() {
       setQbrQuarter(availableQuarterOptions[availableQuarterOptions.length - 1]);
     }
   }, [availableQuarterOptions, qbrQuarter]);
+
+  useEffect(() => {
+    if (!availableMonthOptions.some((option) => option.value === qbrMonth)) {
+      setQbrMonth(availableMonthOptions[availableMonthOptions.length - 1]?.value || currentMonth);
+    }
+  }, [availableMonthOptions, qbrMonth, currentMonth]);
+
+  useEffect(() => {
+    setQbrError('');
+    setQbrResult(null);
+  }, [deckType, qbrYear, qbrQuarter, qbrMonth]);
 
   const loadHaloDashboard = useCallback(async ({ forceRefresh = false } = {}) => {
     if (!client) return;
@@ -269,45 +340,24 @@ export default function QBRIMSClientDashboardPage() {
     setQbrResult(null);
 
     try {
-      const response = await qbrClient.post('/sharepoint/generate-qbr-assets', {
+      const payload = {
         client_name: client,
+        deck_type: deckType,
         year: qbrYear,
-        quarter: qbrQuarter,
-      });
+      };
+      if (deckType === 'MBR') {
+        payload.month = qbrMonth;
+      } else {
+        payload.quarter = qbrQuarter;
+      }
+      const response = await qbrClient.post('/sharepoint/generate-qbr-assets', payload);
       setQbrResult(response?.data || null);
     } catch (apiError) {
-      setQbrError(extractErrorMessage(apiError, 'Unable to generate the QBR deck.'));
+      setQbrError(extractErrorMessage(apiError, `Unable to generate the ${deckType} deck.`));
     } finally {
       setQbrLoading(false);
     }
-  }, [client, qbrYear, qbrQuarter]);
-
-  const handleDownloadDeck = useCallback(async () => {
-    const downloadPath = qbrResult?.deck?.download_path;
-    const fileName = qbrResult?.deck?.file_name || 'qbr-deck.pptx';
-    if (!downloadPath) return;
-
-    setQbrDownloadLoading(true);
-    setQbrError('');
-
-    try {
-      const response = await qbrClient.get(downloadPath, {
-        responseType: 'blob',
-      });
-      const blobUrl = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(blobUrl);
-    } catch (apiError) {
-      setQbrError(extractErrorMessage(apiError, 'Unable to download the generated QBR deck.'));
-    } finally {
-      setQbrDownloadLoading(false);
-    }
-  }, [qbrResult]);
+  }, [client, deckType, qbrYear, qbrQuarter, qbrMonth]);
 
   const prioritySummary = useMemo(() => {
     const previousTotal = priorityRows.reduce(
@@ -320,8 +370,8 @@ export default function QBRIMSClientDashboardPage() {
     );
     return { previousTotal, currentTotal };
   }, [priorityRows]);
-  const inventoryCountLabel = useMemo(
-    () => formatMetricValue(inventoryData?.inventory_count),
+  const inventoryRows = useMemo(
+    () => (Array.isArray(inventoryData?.rows) ? inventoryData.rows : []),
     [inventoryData]
   );
 
@@ -502,8 +552,30 @@ export default function QBRIMSClientDashboardPage() {
 
       {showQbrForm && (
         <section className="glass-panel p-5 mb-6">
-          <h2 className="text-lg font-semibold text-text-primary">Generate QBR for {client}</h2>
-          <p className="text-xs text-text-muted mt-1">Select the reporting year and quarter, then generate the current QBR deck from SharePoint and HaloPSA data.</p>
+          <h2 className="text-lg font-semibold text-text-primary">Generate Deck for {client}</h2>
+          <p className="text-xs text-text-muted mt-1">
+            Select the deck type and reporting period. QBR uses year and quarter. MBR uses year and month.
+          </p>
+
+          <div className="mt-4">
+            <p className="text-xs uppercase tracking-wide text-text-muted">Deck Type</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {DECK_TYPE_OPTIONS.map((option) => {
+                const active = deckType === option;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    className={`btn px-4 py-2 ${active ? 'btn-primary' : 'btn-glass'}`}
+                    onClick={() => setDeckType(option)}
+                  >
+                    {option}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="flex flex-col gap-1">
               <label htmlFor="ims-qbr-year" className="text-xs uppercase tracking-wide text-text-muted">
@@ -521,25 +593,46 @@ export default function QBRIMSClientDashboardPage() {
                 ))}
               </select>
             </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="ims-qbr-quarter" className="text-xs uppercase tracking-wide text-text-muted">
-                Quarter
-              </label>
-              <select
-                id="ims-qbr-quarter"
-                value={qbrQuarter}
-                onChange={(event) => setQbrQuarter(event.target.value)}
-              >
-                {availableQuarterOptions.map((quarter) => (
-                  <option key={quarter} value={quarter}>
-                    {quarter}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {deckType === 'QBR' ? (
+              <div className="flex flex-col gap-1">
+                <label htmlFor="ims-qbr-quarter" className="text-xs uppercase tracking-wide text-text-muted">
+                  Quarter
+                </label>
+                <select
+                  id="ims-qbr-quarter"
+                  value={qbrQuarter}
+                  onChange={(event) => setQbrQuarter(event.target.value)}
+                >
+                  {availableQuarterOptions.map((quarter) => (
+                    <option key={quarter} value={quarter}>
+                      {quarter}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-1">
+                <label htmlFor="ims-qbr-month" className="text-xs uppercase tracking-wide text-text-muted">
+                  Month
+                </label>
+                <select
+                  id="ims-qbr-month"
+                  value={qbrMonth}
+                  onChange={(event) => setQbrMonth(Number(event.target.value))}
+                >
+                  {availableMonthOptions.map((month) => (
+                    <option key={month.value} value={month.value}>
+                      {month.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <p className="mt-3 text-sm text-text-secondary">
+            {deckType}: {selectedGeneratorPeriodLabel}
+            <br />
             Period: {selectedQbrRange.startDate} to {selectedQbrRange.endDate}
           </p>
 
@@ -558,7 +651,7 @@ export default function QBRIMSClientDashboardPage() {
                   Generating Deck...
                 </>
               ) : (
-                'Generate QBR'
+                `Generate ${deckType}`
               )}
             </button>
           </div>
@@ -571,31 +664,15 @@ export default function QBRIMSClientDashboardPage() {
             <div className="mt-4">
               {qbrResult.deck && (
                 <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-5 shadow-sm mb-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h4 className="text-emerald-300 font-semibold text-lg">QBR Deck Generated</h4>
-                    <button
-                      type="button"
-                      className="btn btn-primary px-4 py-2"
-                      disabled={qbrDownloadLoading}
-                      onClick={() => {
-                        void handleDownloadDeck();
-                      }}
-                    >
-                      {qbrDownloadLoading ? (
-                        <>
-                          <Loader2 size={14} className="animate-spin" />
-                          Downloading...
-                        </>
-                      ) : (
-                        'Download Deck'
-                      )}
-                    </button>
-                  </div>
-                  <div className="mt-4 flex flex-wrap gap-4 text-sm">
-                    <p className="text-text-secondary">
-                      Managed Inventory: <span className="text-text-primary font-medium">{formatMetricValue(qbrResult?.halo_data?.inventory_data?.inventory_count)}</span>
-                    </p>
-                  </div>
+                  <h4 className="text-emerald-300 font-semibold text-lg">
+                    {qbrResult?.request?.deck_type || deckType} Deck Generated
+                  </h4>
+                  <p className="mt-3 text-sm text-text-secondary">
+                    The deck has been successfully created and stored in the designated client folder on SharePoint.
+                  </p>
+                  <p className="mt-2 text-xs text-text-muted">
+                    Period: {qbrResult?.request?.review_period_label || selectedGeneratorPeriodLabel}
+                  </p>
                   {Array.isArray(qbrResult?.halo_data?.warnings) && qbrResult.halo_data.warnings.length > 0 && (
                     <div className="mt-3 space-y-1">
                       {qbrResult.halo_data.warnings.map((warning, index) => (
@@ -723,19 +800,6 @@ export default function QBRIMSClientDashboardPage() {
       ) : (
         <>
           <section className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-6">
-            <div className="glass-panel p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold text-text-primary">Managed Inventory</h2>
-                </div>
-              </div>
-              <div className="h-72 mt-4 flex items-center justify-center">
-                <p className="text-6xl md:text-7xl font-semibold tracking-tight text-text-primary text-center">
-                  {inventoryCountLabel}
-                </p>
-              </div>
-            </div>
-
             <div className="glass-panel p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -967,7 +1031,7 @@ export default function QBRIMSClientDashboardPage() {
             </div>
           </section>
 
-          <section className="glass-panel p-5">
+          <section className="glass-panel p-5 mb-6">
             <h2 className="text-lg font-semibold text-text-primary">Backup Tickets</h2>
             <div className="overflow-x-auto mt-3">
               <table className="min-w-full text-sm">
@@ -988,6 +1052,57 @@ export default function QBRIMSClientDashboardPage() {
               </table>
               {!backupRows.length && (
                 <p className="text-sm text-text-muted py-4">No backup ticket rows available for this window.</p>
+              )}
+            </div>
+          </section>
+
+          <section className="glass-panel p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-text-primary">Inventory True-up</h2>
+                <p className="text-xs text-text-muted">
+                  Full device inventory detail from the HaloPSA inventory report.
+                </p>
+              </div>
+              <p className="text-xs text-text-secondary text-right">
+                Rows: {inventoryData?.row_count ?? 0}
+                <br />
+                Devices: {formatMetricValue(inventoryData?.inventory_count)}
+              </p>
+            </div>
+
+            {inventoryError && (
+              <p className="mt-3 text-sm text-red-400">{inventoryError}</p>
+            )}
+
+            <div className="overflow-x-auto mt-4 rounded-xl border border-glass-border/70">
+              <table className="min-w-full text-sm">
+                <thead>
+                  <tr style={{ backgroundColor: 'var(--color-brand-main)' }}>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-white">MSP-Client</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-white">Asset Type Name (Asset Type)</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-white">Asset Type ID (Asset Type)</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-white">Device Count</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-white">Client Name</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {inventoryRows.map((row, index) => (
+                    <tr
+                      key={`inventory-${index}`}
+                      className="border-b border-glass-border/60 bg-background-secondary/70"
+                    >
+                      <td className="px-4 py-3 text-text-primary">{getInventoryCell(row, 'MSP-Client')}</td>
+                      <td className="px-4 py-3 text-text-secondary">{getInventoryCell(row, 'Asset Type Name (Asset Type)')}</td>
+                      <td className="px-4 py-3 text-text-secondary">{getInventoryCell(row, 'Asset Type ID (Asset Type)')}</td>
+                      <td className="px-4 py-3 text-text-secondary">{getInventoryCell(row, 'Device Count', '0')}</td>
+                      <td className="px-4 py-3 text-text-secondary">{getInventoryCell(row, 'Client Name', client)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!inventoryRows.length && !inventoryError && (
+                <p className="px-4 py-4 text-sm text-text-muted">No inventory true-up rows available for this client.</p>
               )}
             </div>
           </section>
