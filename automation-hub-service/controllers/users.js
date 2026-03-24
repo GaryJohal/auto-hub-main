@@ -1,4 +1,5 @@
 const { pool } = require('../config/db');
+const { hasPermission } = require('../middlewares/authz');
 
 exports.getAllUsers = async (req, res) => {
   try {
@@ -35,19 +36,85 @@ exports.updateUser = async (req, res) => {
   try {
     const { id } = req.params;
     const { status, role_ids } = req.body;
+    const currentUser = req.currentUser;
+    const canUpdateUsers = hasPermission(currentUser, 'users:update') || hasPermission(currentUser, 'users:manage');
+    const canManageRoles = hasPermission(currentUser, 'users:manage');
+    const wantsStatusUpdate = typeof status === 'string' && status.length > 0;
+    const wantsRoleUpdate = Array.isArray(role_ids);
+
+    if (wantsStatusUpdate && !canUpdateUsers) {
+      return res.status(403).json({ error: 'Forbidden: you do not have permission to update users' });
+    }
+
+    if (wantsRoleUpdate && !canManageRoles) {
+      return res.status(403).json({ error: 'Forbidden: only role managers can update roles' });
+    }
 
     await client.query('BEGIN');
 
     // Update status if provided
-    if (status) {
+    if (wantsStatusUpdate) {
       await client.query('UPDATE users SET status = $1 WHERE id = $2', [status, id]);
     }
 
     // Update roles if provided
-    if (Array.isArray(role_ids)) {
+    if (wantsRoleUpdate) {
+      const normalizedRoleIds = [...new Set(role_ids.map((roleId) => Number(roleId)))];
+
+      if (normalizedRoleIds.some((roleId) => !Number.isInteger(roleId) || roleId <= 0)) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Invalid role_ids payload' });
+      }
+
+      const validRolesResult = normalizedRoleIds.length > 0
+        ? await client.query(
+          'SELECT id, name FROM roles WHERE id = ANY($1::int[]) AND is_active = TRUE',
+          [normalizedRoleIds]
+        )
+        : { rows: [] };
+
+      if (validRolesResult.rows.length !== normalizedRoleIds.length) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'One or more provided roles are invalid or inactive' });
+      }
+
+      const currentRolesResult = await client.query(`
+        SELECT r.id, r.name
+        FROM user_roles ur
+        JOIN roles r ON r.id = ur.role_id
+        WHERE ur.user_id = $1
+          AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
+      `, [id]);
+
+      const currentRoleNames = currentRolesResult.rows.map((role) => role.name);
+      const nextRoleNames = validRolesResult.rows.map((role) => role.name);
+      const isRemovingSuperadmin = currentRoleNames.includes('superadmin') && !nextRoleNames.includes('superadmin');
+
+      if (isRemovingSuperadmin) {
+        const remainingSuperadminsResult = await client.query(`
+          SELECT COUNT(DISTINCT ur.user_id) AS count
+          FROM user_roles ur
+          JOIN roles r ON r.id = ur.role_id
+          JOIN users u ON u.id = ur.user_id
+          WHERE r.name = 'superadmin'
+            AND ur.user_id <> $1
+            AND u.status = 'active'
+            AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
+        `, [id]);
+
+        if (Number(remainingSuperadminsResult.rows[0]?.count || 0) === 0) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: 'Cannot remove the last active superadmin role' });
+        }
+      }
+
       await client.query('DELETE FROM user_roles WHERE user_id = $1', [id]);
-      for (const roleId of role_ids) {
-        await client.query('INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)', [id, roleId]);
+
+      if (normalizedRoleIds.length > 0) {
+        await client.query(`
+          INSERT INTO user_roles (user_id, role_id, granted_by)
+          SELECT $1, UNNEST($2::int[]), $3
+        `, [id, normalizedRoleIds, currentUser.id]);
       }
     }
 

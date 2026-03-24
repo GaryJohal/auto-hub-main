@@ -52,12 +52,11 @@ export const qbrDashboardMock = {
   ],
   partnerRows: [
     { partner: 'Milner', value: 278 },
-    { partner: 'Acrisure', value: 249 },
+    { partner: 'Blue Ink', value: 249 },
     { partner: 'Northstar', value: 203 },
   ],
   clientCards: [
     { id: 'milner', partnerName: 'Milner', agentsCount: 1, totalBillableHours: 278.0 },
-    { id: 'acrisure', partnerName: 'Acrisure', agentsCount: 1, totalBillableHours: 249.0 },
+    { id: 'blue_ink', partnerName: 'Blue Ink', agentsCount: 1, totalBillableHours: 249.0 },
   ],
 };
-

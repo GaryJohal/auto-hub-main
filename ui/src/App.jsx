@@ -20,29 +20,25 @@ function App() {
           <Routes>
             {/* Public Authentication Route */}
             <Route path="/login" element={<Login />} />
-            
+
             {/* Protected Platform Routes */}
-            <Route path="/" element={
-              <ProtectedRoute>
-                <Layout />
-              </ProtectedRoute>
-            }>
+            <Route path="/" element={ <ProtectedRoute> <Layout /> </ProtectedRoute> }>
               {/* Central Dashboard */}
               <Route index element={<AppsPage />} />
-              
+
               {/* Settings / User Management */}
               <Route path="settings" element={<SettingsPage />} />
-              
+
               {/* Agent Feature Modules (To be configured per agent) */}
               <Route path="agents/agent-client-analyzer/*" element={<ClientAnalyzerRoutes />} />
               <Route path="agents/agent-digital-qbr/*" element={<QBRAnalyzerRoutes />} />
-              
+
               {/* Generic Agent Settings */}
               <Route path="agents/:agentName/settings" element={<AgentSettingsPage />} />
-              
+
               {/* Other apps can dynamically fall back, or be explicitly mapped */}
               <Route path="agents/:agentId" element={<div className="p-8 text-center text-xl mt-20">App Module UI Not Scaffolded Yet</div>} />
-              
+
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

@@ -165,8 +165,8 @@ export default function QBRIMSGenerateQBRPage() {
         <div className="glass-panel p-8 text-center">
           <h1 className="text-2xl font-semibold text-text-primary">Client Not Selected</h1>
           <p className="text-text-secondary mt-2">Please select a client from the IMS tab first.</p>
-          <Link to="/agents/agent-digital-qbr" className="btn btn-glass mt-6">
-            Back to Dashboard
+          <Link to="/agents/agent-digital-qbr?environment=IMS" className="btn btn-glass mt-6">
+            Back to IMS Dashboard
           </Link>
         </div>
       </div>

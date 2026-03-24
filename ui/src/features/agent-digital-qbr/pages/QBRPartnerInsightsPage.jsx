@@ -19,14 +19,16 @@ import {
   buildAgentReport,
   dailyManualTotals,
   emailManualTotals,
+  fetchCsatReviews,
   fetchPartnerData,
   formatDateRange,
   normalizeDateFilters,
   partnerFromSlug,
   rowTotal,
   sumManualKpis,
-  totalManualValue,
 } from '../lib/teamGpsData';
+import CsatItbdSlide from '../components/CsatItbdSlide';
+import CsatReviewsTable from '../components/CsatReviewsTable';
 
 const CHART_COLORS = [
   'var(--color-brand-main)',
@@ -35,57 +37,167 @@ const CHART_COLORS = [
   '#3b82f6',
   '#8b5cf6',
 ];
+const WINDOW_OPTIONS = ['7', '15', '30', '60', '90', 'custom'];
+
+function toIsoDate(input) {
+  const parsed = new Date(input);
+  const year = parsed.getFullYear();
+  const month = String(parsed.getMonth() + 1).padStart(2, '0');
+  const day = String(parsed.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getTrailingWindowRange(days = 30) {
+  const end = new Date();
+  end.setHours(0, 0, 0, 0);
+  const start = new Date(end);
+  start.setDate(end.getDate() - (days - 1));
+  return {
+    startDate: toIsoDate(start),
+    endDate: toIsoDate(end),
+  };
+}
+
+function getWindowRange(windowKey, customStartDate, customEndDate) {
+  if (windowKey === 'custom') {
+    return {
+      startDate: customStartDate,
+      endDate: customEndDate,
+    };
+  }
+
+  const days = Number(windowKey);
+  if (!Number.isFinite(days) || days <= 0) {
+    return getTrailingWindowRange(30);
+  }
+
+  return getTrailingWindowRange(days);
+}
+
+function getWindowKeyForRange(startDate, endDate) {
+  for (const option of WINDOW_OPTIONS) {
+    if (option === 'custom') continue;
+    const range = getTrailingWindowRange(Number(option));
+    if (range.startDate === startDate && range.endDate === endDate) {
+      return option;
+    }
+  }
+
+  return 'custom';
+}
 
 export default function QBRPartnerInsightsPage() {
   const { partnerSlug } = useParams();
-  const [searchParams] = useSearchParams();
-  const { startDate, endDate } = normalizeDateFilters({
-    startDate: searchParams.get('start_date'),
-    endDate: searchParams.get('end_date'),
-  });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const searchStartDate = searchParams.get('start_date');
+  const searchEndDate = searchParams.get('end_date');
+  const urlRange = useMemo(() => {
+    if (searchStartDate || searchEndDate) {
+      return normalizeDateFilters({
+        startDate: searchStartDate,
+        endDate: searchEndDate,
+      });
+    }
+
+    return getTrailingWindowRange(30);
+  }, [searchStartDate, searchEndDate]);
 
   const partner = partnerFromSlug(partnerSlug);
+  const [windowKey, setWindowKey] = useState(() => getWindowKeyForRange(urlRange.startDate, urlRange.endDate));
+  const [customStartDate, setCustomStartDate] = useState(urlRange.startDate);
+  const [customEndDate, setCustomEndDate] = useState(urlRange.endDate);
+  const [requestState, setRequestState] = useState(() => ({
+    startDate: urlRange.startDate,
+    endDate: urlRange.endDate,
+    requestId: 0,
+    forceRefresh: false,
+  }));
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [records, setRecords] = useState([]);
+  const [csatLoading, setCsatLoading] = useState(true);
+  const [csatError, setCsatError] = useState('');
+  const [csatReviews, setCsatReviews] = useState([]);
+  const isCustomRangeValid = Boolean(customStartDate && customEndDate) && customStartDate <= customEndDate;
+  const appliedWindowLabel = `${requestState.startDate} to ${requestState.endDate}`;
+
+  useEffect(() => {
+    const nextWindowKey = getWindowKeyForRange(urlRange.startDate, urlRange.endDate);
+
+    setWindowKey((current) => (current === nextWindowKey ? current : nextWindowKey));
+    setCustomStartDate((current) => (current === urlRange.startDate ? current : urlRange.startDate));
+    setCustomEndDate((current) => (current === urlRange.endDate ? current : urlRange.endDate));
+    setRequestState((current) => {
+      if (current.startDate === urlRange.startDate && current.endDate === urlRange.endDate) {
+        return current;
+      }
+
+      return {
+        startDate: urlRange.startDate,
+        endDate: urlRange.endDate,
+        requestId: current.requestId + 1,
+        forceRefresh: false,
+      };
+    });
+  }, [urlRange.endDate, urlRange.startDate]);
 
   useEffect(() => {
     if (!partner) {
       setLoading(false);
+      setCsatLoading(false);
+      setRecords([]);
+      setCsatReviews([]);
       return;
     }
 
     let active = true;
 
-    const load = async () => {
+    const loadDashboard = async () => {
       setLoading(true);
       setError('');
+      setCsatLoading(true);
+      setCsatError('');
 
-      const response = await fetchPartnerData(partner, {
-        startDate,
-        endDate,
-      });
+      const [partnerResponse, csatResponse] = await Promise.all([
+        fetchPartnerData(partner, {
+          startDate: requestState.startDate,
+          endDate: requestState.endDate,
+          forceRefresh: requestState.forceRefresh,
+        }),
+        fetchCsatReviews({
+          startDate: requestState.startDate,
+          endDate: requestState.endDate,
+          fetchAll: true,
+          forceRefresh: requestState.forceRefresh,
+        }),
+      ]);
 
       if (!active) return;
 
-      setRecords(response.records || []);
-      if (response.error) {
-        setError(response.error);
+      setRecords(partnerResponse.records || []);
+      setError(partnerResponse.error || '');
+
+      if (csatResponse.error) {
+        setCsatError(csatResponse.error);
+        setCsatReviews([]);
+      } else {
+        setCsatError('');
+        setCsatReviews(csatResponse.reviews || []);
       }
 
       setLoading(false);
+      setCsatLoading(false);
     };
 
-    void load();
+    void loadDashboard();
 
     return () => {
       active = false;
     };
-  }, [partner, startDate, endDate]);
+  }, [partner, requestState.endDate, requestState.forceRefresh, requestState.requestId, requestState.startDate]);
 
   const dateRange = useMemo(() => formatDateRange(records), [records]);
-  const totalValue = useMemo(() => totalManualValue(records), [records]);
   const uniqueEmails = useMemo(() => new Set(records.map((row) => row.email)).size, [records]);
   const kpiTotals = useMemo(() => sumManualKpis(records), [records]);
   const dailyTrend = useMemo(() => dailyManualTotals(records), [records]);
@@ -95,6 +207,26 @@ export default function QBRPartnerInsightsPage() {
     () => [...records].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 12),
     [records]
   );
+  const sortedCsatReviews = useMemo(
+    () => [...csatReviews].sort((a, b) => String(b.submitted_date).localeCompare(String(a.submitted_date))),
+    [csatReviews]
+  );
+  const handleRefreshDashboard = () => {
+    if (windowKey === 'custom' && !isCustomRangeValid) return;
+
+    const nextRange = getWindowRange(windowKey, customStartDate, customEndDate);
+
+    setRequestState((current) => ({
+      startDate: nextRange.startDate,
+      endDate: nextRange.endDate,
+      requestId: current.requestId + 1,
+      forceRefresh: true,
+    }));
+    setSearchParams({
+      start_date: nextRange.startDate,
+      end_date: nextRange.endDate,
+    });
+  };
 
   if (!partner) {
     return (
@@ -102,7 +234,7 @@ export default function QBRPartnerInsightsPage() {
         <div className="glass-panel p-8 text-center">
           <h1 className="text-2xl font-semibold text-text-primary">Partner Not Found</h1>
           <p className="text-text-secondary mt-2">The requested partner does not exist.</p>
-          <Link to="/agents/agent-digital-qbr" className="btn btn-glass mt-6">Back to Main Dashboard</Link>
+          <Link to="/agents/agent-digital-qbr" className="btn btn-glass mt-6">Back to MDE Workspace</Link>
         </div>
       </div>
     );
@@ -116,13 +248,90 @@ export default function QBRPartnerInsightsPage() {
           <h1 className="text-3xl md:text-4xl font-semibold tracking-tight text-text-primary">{partner}</h1>
           <p className="mt-1 text-sm text-text-secondary">Deep dive into KPI trends and contributions.</p>
         </div>
-        <Link
-          to={`/agents/agent-digital-qbr?start_date=${startDate}&end_date=${endDate}`}
-          className="btn btn-glass px-4 py-2"
-        >
-          Back to Main Dashboard
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            to={`/agents/agent-digital-qbr/mde/generate-qbr?client=${encodeURIComponent(partner)}`}
+            className="btn btn-primary px-4 py-2"
+          >
+            Open QBR Generator
+          </Link>
+          <Link
+            to={`/agents/agent-digital-qbr?start_date=${requestState.startDate}&end_date=${requestState.endDate}`}
+            className="btn btn-glass px-4 py-2"
+          >
+            Back to MDE Workspace
+          </Link>
+        </div>
       </header>
+
+      <section className="glass-panel p-5 mb-6">
+        <div className="flex flex-wrap items-center gap-2">
+          {WINDOW_OPTIONS.map((option) => {
+            const active = windowKey === option;
+            const label = option === 'custom' ? 'Custom' : `Last ${option} Days`;
+            return (
+              <button
+                key={option}
+                type="button"
+                className={`btn px-4 py-2 ${active ? 'btn-primary' : 'btn-glass'}`}
+                onClick={() => setWindowKey(option)}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        {windowKey === 'custom' && (
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="mde-custom-start" className="text-xs uppercase tracking-wide text-text-muted">
+                Custom Start Date
+              </label>
+              <input
+                id="mde-custom-start"
+                type="date"
+                value={customStartDate}
+                onChange={(event) => setCustomStartDate(event.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="mde-custom-end" className="text-xs uppercase tracking-wide text-text-muted">
+                Custom End Date
+              </label>
+              <input
+                id="mde-custom-end"
+                type="date"
+                value={customEndDate}
+                onChange={(event) => setCustomEndDate(event.target.value)}
+              />
+            </div>
+          </div>
+        )}
+
+        {windowKey === 'custom' && !isCustomRangeValid && (
+          <p className="mt-3 text-sm text-red-400">Custom end date must be on or after custom start date.</p>
+        )}
+
+        <div className="mt-4 flex flex-wrap items-center gap-4">
+          <button
+            type="button"
+            className="btn btn-primary px-5 py-2"
+            disabled={loading || csatLoading || (windowKey === 'custom' && !isCustomRangeValid)}
+            onClick={handleRefreshDashboard}
+          >
+            {loading || csatLoading ? (
+              <>
+                <Loader2 size={14} className="animate-spin" />
+                Loading...
+              </>
+            ) : (
+              'Refresh Dashboard'
+            )}
+          </button>
+          <p className="text-xs text-text-muted">Applied range: {appliedWindowLabel}</p>
+        </div>
+      </section>
 
       {loading ? (
         <div className="glass-panel p-10 text-center text-text-secondary">
@@ -130,27 +339,20 @@ export default function QBRPartnerInsightsPage() {
             <Loader2 size={18} className="animate-spin text-brand" />
             <span>Loading partner data from TeamGPS...</span>
           </div>
+          <p className="mt-3 text-xs text-text-muted">Current window: {appliedWindowLabel}</p>
         </div>
       ) : error ? (
         <div className="glass-panel p-4 border border-red-500/40 bg-red-500/10 text-red-300 text-sm">{error}</div>
       ) : (
         <>
-          <section className="mb-6 grid gap-4 md:grid-cols-4">
+          <section className="mb-6 grid gap-4 md:grid-cols-2">
             <article className="glass-panel p-4">
-              <p className="text-xs uppercase tracking-wide text-text-muted">Records</p>
-              <p className="mt-2 text-xl font-semibold text-text-primary">{records.length}</p>
-            </article>
-            <article className="glass-panel p-4">
-              <p className="text-xs uppercase tracking-wide text-text-muted">Unique Emails</p>
+              <p className="text-xs uppercase tracking-wide text-text-muted">Engineers</p>
               <p className="mt-2 text-xl font-semibold text-text-primary">{uniqueEmails}</p>
             </article>
             <article className="glass-panel p-4">
               <p className="text-xs uppercase tracking-wide text-text-muted">Date Range</p>
               <p className="mt-2 text-sm font-semibold text-text-primary">{dateRange}</p>
-            </article>
-            <article className="glass-panel p-4">
-              <p className="text-xs uppercase tracking-wide text-text-muted">Total KPI Value</p>
-              <p className="mt-2 text-xl font-semibold text-text-primary">{totalValue.toFixed(1)}</p>
             </article>
           </section>
 
@@ -295,6 +497,28 @@ export default function QBRPartnerInsightsPage() {
                 ))}
               </tbody>
             </table>
+          </section>
+
+          <section className="mb-6">
+            <div className="mb-4">
+              <h3 className="text-lg font-semibold text-text-primary">CSAT - ITBD</h3>
+              <p className="text-xs text-text-muted">Currently showing all Team GPS CSAT data for the selected date range.</p>
+            </div>
+            <CsatItbdSlide
+              reviews={csatReviews}
+              loading={csatLoading}
+              error={csatError}
+              subtitle="Engineer-level CSAT distribution from Team GPS survey ratings."
+            />
+          </section>
+
+          <section className="mb-6">
+            <CsatReviewsTable
+              reviews={sortedCsatReviews}
+              title="CSAT Comments"
+              subtitle="TeamGPS comments and review metadata for the applied MDE date range."
+              emptyMessage="No CSAT reviews are available for the applied date range."
+            />
           </section>
 
           <section className="glass-panel p-5 overflow-x-auto">

@@ -9,14 +9,6 @@ import httpx
 from config import API_KEY, API_URL, CSAT_API_URL, TEAM_GPS_CACHE_TTL_SECONDS
 
 router = APIRouter()
-
-BASE_PAYLOAD = {
-    "identifiers": [],
-    "emails": [
-        "aman.diwedi.ad@yopmail.com",
-        "matt.murdock@yopmail.com",
-    ],
-}
 DEFAULT_START_DATE = date(2026, 1, 1)
 DEFAULT_END_DATE = date(2026, 3, 31)
 _TREND_SCORECARD_CACHE: dict[str, tuple[float, Any]] = {}
@@ -27,13 +19,14 @@ _CSAT_CACHE_LOCK = asyncio.Lock()
 
 @router.get("/trend-scorecard")
 async def fetch_scorecard(
-    partner: Literal["Milner", "Acrisure"] = "Milner",
+    partner: Literal["Milner", "Blue Ink", "Acrisure"] = "Milner",
     start_date: date | None = None,
     end_date: date | None = None,
     force_refresh: bool = False,
 ):
     effective_start_date = start_date or DEFAULT_START_DATE
     effective_end_date = end_date or DEFAULT_END_DATE
+    normalized_partner = "Blue Ink" if partner == "Acrisure" else partner
 
     if effective_start_date > effective_end_date:
         raise HTTPException(
@@ -43,12 +36,11 @@ async def fetch_scorecard(
 
     headers = {"x-api-key": API_KEY}
     payload = {
-        **BASE_PAYLOAD,
         "start_date": effective_start_date.isoformat(),
         "end_date": effective_end_date.isoformat(),
-        "partner": partner,
+        "partner": normalized_partner,
     }
-    cache_key = f"{partner}:{effective_start_date.isoformat()}:{effective_end_date.isoformat()}"
+    cache_key = f"{normalized_partner}:{effective_start_date.isoformat()}:{effective_end_date.isoformat()}"
 
     if TEAM_GPS_CACHE_TTL_SECONDS > 0 and not force_refresh:
         now = time.monotonic()

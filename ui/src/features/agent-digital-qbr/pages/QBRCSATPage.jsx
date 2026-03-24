@@ -18,12 +18,13 @@ import {
 import {
   buildCsatCompanyReport,
   buildCsatSummary,
-  buildCsatTeamMemberReport,
   csatDailyReviewTotals,
   csatRatingDistribution,
   fetchCsatReviews,
   normalizeDateFilters,
 } from '../lib/teamGpsData';
+import CsatItbdSlide from '../components/CsatItbdSlide';
+import CsatReviewsTable from '../components/CsatReviewsTable';
 
 const CHART_COLORS = [
   'var(--color-brand-main)',
@@ -32,30 +33,6 @@ const CHART_COLORS = [
   '#ef4444',
   '#3b82f6',
 ];
-
-function formatSubmittedDate(isoDateTime) {
-  const parsed = new Date(isoDateTime);
-  if (Number.isNaN(parsed.getTime())) return isoDateTime;
-  return parsed.toLocaleString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-function ratingPillClass(rating) {
-  const normalized = String(rating || '').toLowerCase();
-  if (normalized === 'positive') return 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
-  if (normalized === 'negative') return 'bg-red-500/15 text-red-400 border border-red-500/30';
-  if (normalized === 'neutral') return 'bg-amber-500/15 text-amber-400 border border-amber-500/30';
-  return 'bg-background-tertiary text-text-muted border border-glass-border';
-}
-
-function firstTeamMember(review) {
-  return Array.isArray(review?.team_members) && review.team_members.length ? review.team_members[0] : null;
-}
 
 export default function QBRCSATPage() {
   const [searchParams] = useSearchParams();
@@ -102,8 +79,6 @@ export default function QBRCSATPage() {
   const ratingMix = useMemo(() => csatRatingDistribution(reviews), [reviews]);
   const dailyTotals = useMemo(() => csatDailyReviewTotals(reviews), [reviews]);
   const companyRows = useMemo(() => buildCsatCompanyReport(reviews), [reviews]);
-  const teamRows = useMemo(() => buildCsatTeamMemberReport(reviews), [reviews]);
-
   const companyVolumeChart = useMemo(
     () => companyRows.slice(0, 12).map((row) => ({ label: row.company, value: row.totalReviews })),
     [companyRows]
@@ -112,8 +87,8 @@ export default function QBRCSATPage() {
     () => companyRows.slice(0, 12).map((row) => ({ label: row.company, value: Number(row.csatScore.toFixed(1)) })),
     [companyRows]
   );
-  const recentReviews = useMemo(
-    () => [...reviews].sort((a, b) => String(b.submitted_date).localeCompare(String(a.submitted_date))).slice(0, 20),
+  const sortedReviews = useMemo(
+    () => [...reviews].sort((a, b) => String(b.submitted_date).localeCompare(String(a.submitted_date))),
     [reviews]
   );
 
@@ -289,71 +264,16 @@ export default function QBRCSATPage() {
             </table>
           </section>
 
-          <section className="glass-panel p-5 mb-6 overflow-x-auto">
-            <h3 className="text-lg font-semibold text-text-primary">Team Breakdown</h3>
-            <p className="text-xs text-text-muted mb-4">Team member and manager</p>
-            <table className="min-w-full text-sm">
-              <thead>
-                <tr className="border-b border-glass-border text-left text-xs uppercase tracking-wide text-text-muted">
-                  <th className="px-3 py-2">Team Member</th>
-                  <th className="px-3 py-2">Member Email</th>
-                  <th className="px-3 py-2">Manager</th>
-                  <th className="px-3 py-2">Manager Email</th>
-                  <th className="px-3 py-2">Companies</th>
-                  <th className="px-3 py-2">Reviews</th>
-                  <th className="px-3 py-2">CSAT Score</th>
-                </tr>
-              </thead>
-              <tbody>
-                {teamRows.map((row) => (
-                  <tr key={`${row.memberName}-${row.memberEmail}-${row.managerName}`} className="border-b border-glass-border/60">
-                    <td className="px-3 py-2 font-medium text-text-primary">{row.memberName}</td>
-                    <td className="px-3 py-2 text-text-secondary">{row.memberEmail}</td>
-                    <td className="px-3 py-2 text-text-secondary">{row.managerName}</td>
-                    <td className="px-3 py-2 text-text-secondary">{row.managerEmail}</td>
-                    <td className="px-3 py-2 text-text-secondary">{row.companies.join(', ')}</td>
-                    <td className="px-3 py-2 text-text-secondary">{row.totalReviews}</td>
-                    <td className="px-3 py-2 font-semibold text-text-primary">{row.csatScore.toFixed(1)}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <section className="mb-6">
+            <CsatItbdSlide reviews={reviews} subtitle="Engineer-level CSAT distribution from Team GPS survey ratings." />
           </section>
 
-          <section className="glass-panel p-5 overflow-x-auto">
-            <h3 className="text-lg font-semibold text-text-primary">Recent CSAT Reviews</h3>
-            <p className="text-xs text-text-muted mb-4">Latest feedback entries</p>
-            <table className="min-w-full text-sm">
-              <thead>
-                <tr className="border-b border-glass-border text-left text-xs uppercase tracking-wide text-text-muted">
-                  <th className="px-3 py-2">Submitted</th>
-                  <th className="px-3 py-2">Company</th>
-                  <th className="px-3 py-2">Rating</th>
-                  <th className="px-3 py-2">Team Member</th>
-                  <th className="px-3 py-2">Manager</th>
-                  <th className="px-3 py-2">Comment</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentReviews.map((review) => {
-                  const owner = firstTeamMember(review);
-                  return (
-                    <tr key={review.id} className="border-b border-glass-border/60">
-                      <td className="px-3 py-2 text-text-secondary">{formatSubmittedDate(review.submitted_date)}</td>
-                      <td className="px-3 py-2 font-medium text-text-primary">{review.company || 'Unknown Company'}</td>
-                      <td className="px-3 py-2">
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${ratingPillClass(review.rating)}`}>
-                          {review.rating || 'Unknown'}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-text-secondary">{owner?.full_name || owner?.identifier || 'Unassigned'}</td>
-                      <td className="px-3 py-2 text-text-secondary">{owner?.manager?.name || 'Unknown Manager'}</td>
-                      <td className="px-3 py-2 text-text-secondary">{review.comment?.trim() || 'No comment'}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <section className="mb-6">
+            <CsatReviewsTable
+              reviews={sortedReviews}
+              title="CSAT Comments"
+              subtitle="TeamGPS comments and review metadata for the selected date range."
+            />
           </section>
         </>
       )}
