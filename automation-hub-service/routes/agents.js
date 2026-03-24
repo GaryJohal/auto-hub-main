@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const agentsController = require('../controllers/agents');
 const configsController = require('../controllers/agentConfigs');
+const { requireSuperadmin } = require('../middlewares/authz');
 
 // --- Agent Core ---
 
@@ -9,10 +10,13 @@ const configsController = require('../controllers/agentConfigs');
 router.get('/', agentsController.getAllAgents);
 
 // POST create new agent
-router.post('/', agentsController.createAgent);
+router.post('/', requireSuperadmin, agentsController.createAgent);
 
 // PUT (update) an agent configuration
-router.put('/:id', agentsController.updateAgent);
+router.put('/:id', requireSuperadmin, agentsController.updateAgent);
+
+// DELETE an agent
+router.delete('/:id', requireSuperadmin, agentsController.deleteAgent);
 
 // --- Agent Configs ---
 // GET all configs for an agent

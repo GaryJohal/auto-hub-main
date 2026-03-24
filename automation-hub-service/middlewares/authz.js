@@ -62,6 +62,14 @@ function hasPermission(user, permissionName) {
   return Array.isArray(user?.permissions) && user.permissions.includes(permissionName);
 }
 
+function requireSuperadmin(req, res, next) {
+  if (!req.currentUser?.isSuperadmin) {
+    return res.status(403).json({ error: 'Forbidden: superadmin access is required' });
+  }
+
+  next();
+}
+
 async function attachCurrentUser(req, res, next) {
   try {
     const username = req.headers['x-user-name'];
@@ -94,4 +102,5 @@ module.exports = {
   attachCurrentUser,
   getUserAuthorizationContext,
   hasPermission,
+  requireSuperadmin,
 };

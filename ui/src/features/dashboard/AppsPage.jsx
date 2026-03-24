@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Server, Zap, Database, ArrowRight, Bot, XCircle, Settings } from 'lucide-react';
+import { Server, Zap, Database, ArrowRight, Bot, XCircle, Settings, Pencil, Trash2 } from 'lucide-react';
 import { createAgentClient } from '@/lib/apiClient';
+import { useAuth } from '@/contexts/AuthContext';
 
 const hubClient = createAgentClient('automation-hub-service');
+const EMPTY_AGENT_FORM = { name: '', display_name: '', description: '', tags: '', status: 'In Development' };
 
 const getIconComponent = (iconStr) => {
   switch (iconStr?.toLowerCase()) {
@@ -15,57 +17,118 @@ const getIconComponent = (iconStr) => {
 };
 
 export default function AppsPage() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [agents, setAgents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const isSuperadmin = Boolean(user?.isSuperadmin);
   
   // Registration Modal State
   const [showModal, setShowModal] = useState(false);
-  const [newAgent, setNewAgent] = useState({ name: '', display_name: '', description: '', tags: '', status: 'In Development' });
-  const [isRegistering, setIsRegistering] = useState(false);
+  const [editingAgent, setEditingAgent] = useState(null);
+  const [agentForm, setAgentForm] = useState(EMPTY_AGENT_FORM);
+  const [isSavingAgent, setIsSavingAgent] = useState(false);
+  const [isDeletingAgent, setIsDeletingAgent] = useState(false);
+
+  const fetchAgents = async () => {
+    try {
+      setLoading(true);
+      const res = await hubClient.get('/api/hub/agents');
+      setAgents(res.data);
+    } catch (err) {
+      console.error('Error fetching agents:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchAgents = async () => {
-      try {
-        setLoading(true);
-        const res = await hubClient.get('/api/hub/agents');
-        setAgents(res.data);
-      } catch (err) {
-        console.error('Error fetching agents:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchAgents();
   }, []);
 
-  const handleRegisterAgent = async (e) => {
+  const openCreateModal = () => {
+    if (!isSuperadmin) return;
+    setEditingAgent(null);
+    setAgentForm(EMPTY_AGENT_FORM);
+    setShowModal(true);
+  };
+
+  const openEditModal = (agent) => {
+    if (!isSuperadmin) return;
+    setEditingAgent(agent);
+    setAgentForm({
+      name: agent.name || '',
+      display_name: agent.display_name || agent.name || '',
+      description: agent.description || '',
+      tags: Array.isArray(agent.tags) ? agent.tags.join(', ') : '',
+      status: agent.status || 'In Development',
+    });
+    setShowModal(true);
+  };
+
+  const closeModal = () => {
+    setShowModal(false);
+    setEditingAgent(null);
+    setAgentForm(EMPTY_AGENT_FORM);
+    setIsDeletingAgent(false);
+  };
+
+  const handleSaveAgent = async (e) => {
     e.preventDefault();
-    if (!newAgent.name) return;
+    if (!isSuperadmin || !agentForm.name.trim()) return;
     
-    setIsRegistering(true);
+    setIsSavingAgent(true);
     try {
-      const tagsArray = newAgent.tags.split(',').map(t => t.trim()).filter(t => t);
+      const tagsArray = agentForm.tags.split(',').map(t => t.trim()).filter(t => t);
       
       const payload = {
-        name: newAgent.name,
-        display_name: newAgent.display_name || newAgent.name,
-        description: newAgent.description,
-        icon: 'Bot', // default
-        status: newAgent.status,
-        version: '1.0.0',
+        name: agentForm.name.trim(),
+        display_name: (agentForm.display_name || agentForm.name).trim(),
+        description: agentForm.description,
         tags: tagsArray
       };
-      
-      const res = await hubClient.post('/api/hub/agents', payload);
-      setAgents(prev => [res.data, ...prev]);
-      setShowModal(false);
-      setNewAgent({ name: '', display_name: '', description: '', tags: '', status: 'In Development' });
+
+      if (editingAgent) {
+        const res = await hubClient.put(`/api/hub/agents/${editingAgent.id}`, {
+          ...payload,
+          status: agentForm.status,
+        });
+        setAgents(prev => prev.map((agent) => (agent.id === editingAgent.id ? res.data : agent)));
+      } else {
+        const res = await hubClient.post('/api/hub/agents', {
+          ...payload,
+          icon: 'Bot',
+          status: agentForm.status,
+          version: '1.0.0',
+        });
+        setAgents(prev => [res.data, ...prev]);
+      }
+
+      closeModal();
     } catch (err) {
-      console.error('Error registering agent:', err);
-      alert('Failed to register agent. Name might already exist.');
+      console.error('Error saving agent:', err);
+      alert(err.response?.data?.error || 'Failed to save agent details.');
     } finally {
-      setIsRegistering(false);
+      setIsSavingAgent(false);
+    }
+  };
+
+  const handleDeleteAgent = async () => {
+    if (!editingAgent || !isSuperadmin) return;
+    if (!window.confirm(`Delete agent '${editingAgent.display_name || editingAgent.name}'? This also removes its saved configuration entries.`)) {
+      return;
+    }
+
+    setIsDeletingAgent(true);
+    try {
+      await hubClient.delete(`/api/hub/agents/${editingAgent.id}`);
+      setAgents(prev => prev.filter((agent) => agent.id !== editingAgent.id));
+      closeModal();
+    } catch (err) {
+      console.error('Error deleting agent:', err);
+      alert(err.response?.data?.error || 'Failed to delete agent.');
+    } finally {
+      setIsDeletingAgent(false);
     }
   };
 
@@ -76,12 +139,14 @@ export default function AppsPage() {
           <h1 className="text-3xl font-bold tracking-tight text-text-primary">Registered Agents</h1>
           <p className="text-text-secondary text-base">Access and manage authenticated microservices.</p>
         </div>
-        <button 
-          className="btn btn-primary px-6 py-2.5 shadow-md"
-          onClick={() => setShowModal(true)}
-        >
-          <Server size={18} /> Register New Agent
-        </button>
+        {isSuperadmin && (
+          <button 
+            className="btn btn-primary px-6 py-2.5 shadow-md"
+            onClick={openCreateModal}
+          >
+            <Server size={18} /> Register New Agent
+          </button>
+        )}
       </div>
 
       {loading ? (
@@ -104,13 +169,25 @@ export default function AppsPage() {
                 <div className="w-12 h-12 rounded-xl bg-brand/10 border border-brand/20 flex items-center justify-center text-brand">
                   <Icon size={24} />
                 </div>
-                
-                <div className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider
-                  ${(agent.status === 'Active' || agent.status === 'online') ? 'text-emerald-500' : agent.status === 'In Development' ? 'text-amber-500' : 'text-text-muted'}`}>
-                  <span className={`w-2 h-2 rounded-full 
-                    ${(agent.status === 'Active' || agent.status === 'online') ? 'bg-emerald-500 shadow-[0_0_8px_theme(colors.emerald.500)]' : agent.status === 'In Development' ? 'bg-amber-500 shadow-[0_0_8px_theme(colors.amber.500)]' : 'bg-text-muted'}`}>
-                  </span>
-                  {agent.status || 'Unknown'}
+
+                <div className="flex items-center gap-3">
+                  <div className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider
+                    ${(agent.status === 'Active' || agent.status === 'online') ? 'text-emerald-500' : agent.status === 'In Development' ? 'text-amber-500' : 'text-text-muted'}`}>
+                    <span className={`w-2 h-2 rounded-full 
+                      ${(agent.status === 'Active' || agent.status === 'online') ? 'bg-emerald-500 shadow-[0_0_8px_theme(colors.emerald.500)]' : agent.status === 'In Development' ? 'bg-amber-500 shadow-[0_0_8px_theme(colors.amber.500)]' : 'bg-text-muted'}`}>
+                    </span>
+                    {agent.status || 'Unknown'}
+                  </div>
+                  {isSuperadmin && (
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(agent)}
+                      className="p-2 rounded-lg border border-glass-border bg-white/5 text-text-muted hover:text-brand hover:border-brand/30 hover:bg-brand/10 transition-colors"
+                      title="Edit Agent"
+                    >
+                      <Pencil size={16} />
+                    </button>
+                  )}
                 </div>
               </div>
               
@@ -166,14 +243,14 @@ export default function AppsPage() {
             
             <div className="flex justify-between items-center border-b border-glass-border pb-4">
               <h3 className="text-xl font-bold flex items-center gap-2">
-                <Server className="text-brand" size={24} /> Register New Agent
+                <Server className="text-brand" size={24} /> {editingAgent ? 'Edit Agent' : 'Register New Agent'}
               </h3>
-              <button onClick={() => setShowModal(false)} className="text-text-muted hover:text-text-primary">
+              <button onClick={closeModal} className="text-text-muted hover:text-text-primary">
                 <XCircle size={24} />
               </button>
             </div>
 
-            <form onSubmit={handleRegisterAgent} className="flex flex-col gap-4">
+            <form onSubmit={handleSaveAgent} className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
                 <label className="text-sm font-medium text-text-secondary">Agent Display Name *</label>
                 <input 
@@ -182,8 +259,8 @@ export default function AppsPage() {
                   required
                   placeholder="e.g. Sales Assistant"
                   className="bg-background border border-glass-border text-text-primary rounded-md px-3 py-2 outline-none focus:border-brand transition-colors"
-                  value={newAgent.display_name}
-                  onChange={(e) => setNewAgent({...newAgent, display_name: e.target.value})}
+                  value={agentForm.display_name}
+                  onChange={(e) => setAgentForm({...agentForm, display_name: e.target.value})}
                 />
               </div>
 
@@ -194,8 +271,8 @@ export default function AppsPage() {
                   required
                   placeholder="e.g. agent-sales-bot"
                   className="bg-background border border-glass-border text-text-primary rounded-md px-3 py-2 outline-none focus:border-brand transition-colors"
-                  value={newAgent.name}
-                  onChange={(e) => setNewAgent({...newAgent, name: e.target.value})}
+                  value={agentForm.name}
+                  onChange={(e) => setAgentForm({...agentForm, name: e.target.value})}
                 />
               </div>
 
@@ -205,8 +282,8 @@ export default function AppsPage() {
                   rows="3"
                   placeholder="What does this agent do?"
                   className="bg-background border border-glass-border text-text-primary rounded-md px-3 py-2 outline-none focus:border-brand transition-colors resize-none"
-                  value={newAgent.description}
-                  onChange={(e) => setNewAgent({...newAgent, description: e.target.value})}
+                  value={agentForm.description}
+                  onChange={(e) => setAgentForm({...agentForm, description: e.target.value})}
                 ></textarea>
               </div>
 
@@ -216,8 +293,8 @@ export default function AppsPage() {
                   type="text" 
                   placeholder="e.g. Node.js, OCR, Beta"
                   className="bg-background border border-glass-border text-text-primary rounded-md px-3 py-2 outline-none focus:border-brand transition-colors"
-                  value={newAgent.tags}
-                  onChange={(e) => setNewAgent({...newAgent, tags: e.target.value})}
+                  value={agentForm.tags}
+                  onChange={(e) => setAgentForm({...agentForm, tags: e.target.value})}
                 />
               </div>
 
@@ -225,8 +302,8 @@ export default function AppsPage() {
                 <label className="text-sm font-medium text-text-secondary">Status</label>
                 <select
                   className="bg-background border border-glass-border text-text-primary rounded-md px-3 py-2 outline-none focus:border-brand transition-colors"
-                  value={newAgent.status}
-                  onChange={(e) => setNewAgent({...newAgent, status: e.target.value})}
+                  value={agentForm.status}
+                  onChange={(e) => setAgentForm({...agentForm, status: e.target.value})}
                 >
                   <option value="Active">Active</option>
                   <option value="In Development">In Development</option>
@@ -236,9 +313,19 @@ export default function AppsPage() {
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-glass-border mt-2">
-                <button type="button" onClick={() => setShowModal(false)} className="btn btn-glass">Cancel</button>
-                <button type="submit" disabled={isRegistering} className="btn btn-primary">
-                  {isRegistering ? 'Registering...' : 'Register Agent'}
+                {editingAgent && (
+                  <button
+                    type="button"
+                    onClick={handleDeleteAgent}
+                    disabled={isDeletingAgent}
+                    className="btn btn-glass text-red-300 border-red-400/20 hover:bg-red-500/10 hover:text-red-200"
+                  >
+                    <Trash2 size={16} /> {isDeletingAgent ? 'Deleting...' : 'Delete Agent'}
+                  </button>
+                )}
+                <button type="button" onClick={closeModal} className="btn btn-glass">Cancel</button>
+                <button type="submit" disabled={isSavingAgent} className="btn btn-primary">
+                  {isSavingAgent ? 'Saving...' : editingAgent ? 'Save Changes' : 'Register Agent'}
                 </button>
               </div>
             </form>
