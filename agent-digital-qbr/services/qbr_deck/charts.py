@@ -1,4 +1,5 @@
 from io import BytesIO
+import textwrap
 from typing import Any
 
 
@@ -8,6 +9,8 @@ GRID_COLOR = "#334155"
 TEXT_COLOR = "#e5e7eb"
 ACCENT_BLUE = "#2cb3e6"
 ACCENT_GREEN = "#b7d34b"
+ACCENT_AMBER = "#f59e0b"
+ACCENT_RED = "#ef4444"
 
 
 def _load_matplotlib():
@@ -146,6 +149,172 @@ def render_team_volume_chart(
 
     buffer = BytesIO()
     fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.95))
+    fig.savefig(buffer, format="png", transparent=True)
+    plt.close(fig)
+    return buffer.getvalue()
+
+
+def render_csat_itbd_chart(rows: list[dict[str, Any]]) -> bytes | None:
+    if not rows:
+        return None
+
+    plt = _load_matplotlib()
+    engineer_count = len(rows)
+    figure_width = max(6.2, min(14.5, 1.55 + (engineer_count * 1.55)))
+    fig, ax = plt.subplots(figsize=(figure_width, 3.6), dpi=180)
+    fig.patch.set_alpha(0.0)
+    ax.set_facecolor("none")
+
+    labels = [textwrap.shorten(str(row.get("engineer_name") or "Unknown"), width=18, placeholder="...") for row in rows]
+    positive_values = [float(row.get("positive_count") or 0) for row in rows]
+    neutral_values = [float(row.get("neutral_count") or 0) for row in rows]
+    negative_values = [float(row.get("negative_count") or 0) for row in rows]
+    totals = [float(row.get("total_surveys") or 0) for row in rows]
+    positions = list(range(len(rows)))
+
+    positive_bars = ax.bar(
+        positions,
+        positive_values,
+        label="Positive",
+        color=ACCENT_GREEN,
+        width=0.4,
+    )
+    neutral_bars = ax.bar(
+        positions,
+        neutral_values,
+        bottom=positive_values,
+        label="Neutral",
+        color=ACCENT_AMBER,
+        width=0.4,
+    )
+    negative_bottoms = [positive + neutral for positive, neutral in zip(positive_values, neutral_values)]
+    negative_bars = ax.bar(
+        positions,
+        negative_values,
+        bottom=negative_bottoms,
+        label="Negative",
+        color=ACCENT_RED,
+        width=0.4,
+    )
+
+    ax.set_xticks(positions)
+    ax.set_xticklabels(labels, rotation=0, ha="center", color=TEXT_COLOR, fontsize=8)
+    ax.tick_params(axis="y", colors=TEXT_COLOR, labelsize=8)
+    ax.tick_params(axis="x", colors=TEXT_COLOR, labelsize=8, pad=3)
+    ax.margins(x=0.05)
+    ax.grid(axis="y", color=GRID_COLOR, alpha=0.45, linestyle="--", linewidth=0.8)
+    ax.set_axisbelow(True)
+    for spine in ax.spines.values():
+        spine.set_color("#1f2937")
+
+    max_total = max(totals) if totals else 0
+    ax.set_ylim(0, max(max_total * 1.22, 3))
+
+    legend = ax.legend(loc="upper right", bbox_to_anchor=(1.0, 1.18), frameon=False, fontsize=8, ncol=3)
+    for text in legend.get_texts():
+        text.set_color(TEXT_COLOR)
+
+    for positive_bar, neutral_bar, negative_bar, total in zip(
+        positive_bars,
+        neutral_bars,
+        negative_bars,
+        totals,
+        strict=False,
+    ):
+        ax.text(
+            positive_bar.get_x() + positive_bar.get_width() / 2,
+            total + max(max_total * 0.03, 0.12),
+            f"{int(total)}",
+            ha="center",
+            va="bottom",
+            fontsize=7.5,
+            color=TEXT_COLOR,
+        )
+
+    buffer = BytesIO()
+    fig.tight_layout(rect=(0.0, 0.02, 1.0, 0.95))
+    fig.savefig(buffer, format="png", transparent=True)
+    plt.close(fig)
+    return buffer.getvalue()
+
+
+def render_engineer_dual_metric_chart(
+    rows: list[dict[str, Any]],
+    *,
+    primary_key: str,
+    secondary_key: str,
+    primary_label: str,
+    secondary_label: str,
+    primary_color: str = ACCENT_BLUE,
+    secondary_color: str = ACCENT_GREEN,
+) -> bytes | None:
+    if not rows:
+        return None
+
+    plt = _load_matplotlib()
+    engineer_count = len(rows)
+    figure_width = max(6.4, min(13.5, 1.8 + (engineer_count * 1.35)))
+    fig, ax = plt.subplots(figsize=(figure_width, 4.1), dpi=180)
+    fig.patch.set_alpha(0.0)
+    ax.set_facecolor("none")
+
+    labels = [textwrap.shorten(str(row.get("agent_name") or "Unknown"), width=18, placeholder="...") for row in rows]
+    primary_values = [float(row.get(primary_key) or 0) for row in rows]
+    secondary_values = [float(row.get(secondary_key) or 0) for row in rows]
+    positions = list(range(engineer_count))
+    width = 0.28
+    left_positions = [position - (width / 2) for position in positions]
+    right_positions = [position + (width / 2) for position in positions]
+
+    primary_bars = ax.bar(
+        left_positions,
+        primary_values,
+        width=width,
+        label=primary_label,
+        color=primary_color,
+    )
+    secondary_bars = ax.bar(
+        right_positions,
+        secondary_values,
+        width=width,
+        label=secondary_label,
+        color=secondary_color,
+    )
+
+    ax.set_xticks(positions)
+    ax.set_xticklabels(labels, rotation=0, ha="center", color=TEXT_COLOR, fontsize=8)
+    ax.tick_params(axis="x", colors=TEXT_COLOR, labelsize=8, pad=5)
+    ax.tick_params(axis="y", colors=TEXT_COLOR, labelsize=8)
+    ax.margins(x=0.07)
+    ax.grid(axis="y", color=GRID_COLOR, alpha=0.45, linestyle="--", linewidth=0.8)
+    ax.set_axisbelow(True)
+    for spine in ax.spines.values():
+        spine.set_color("#1f2937")
+
+    combined_values = primary_values + secondary_values
+    max_value = max(combined_values) if combined_values else 0
+    ax.set_ylim(0, max(max_value * 1.22, 3))
+
+    legend = ax.legend(loc="upper right", bbox_to_anchor=(1.0, 1.16), frameon=False, fontsize=8, ncol=2)
+    for text in legend.get_texts():
+        text.set_color(TEXT_COLOR)
+
+    label_offset = max(max_value * 0.03, 0.08)
+    for bar_set in (primary_bars, secondary_bars):
+        for bar in bar_set:
+            value = float(bar.get_height())
+            ax.text(
+                bar.get_x() + bar.get_width() / 2,
+                value + label_offset,
+                f"{value:.1f}" if not value.is_integer() else f"{int(value)}",
+                ha="center",
+                va="bottom",
+                fontsize=7.2,
+                color=TEXT_COLOR,
+            )
+
+    buffer = BytesIO()
+    fig.tight_layout(rect=(0.0, 0.02, 1.0, 0.95))
     fig.savefig(buffer, format="png", transparent=True)
     plt.close(fig)
     return buffer.getvalue()

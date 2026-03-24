@@ -2,7 +2,7 @@ import { createAgentClient } from '@/lib/apiClient';
 
 export const qbrClient = createAgentClient('agent-digital-qbr');
 
-export const PARTNERS = ['Milner', 'Acrisure'];
+export const PARTNERS = ['Milner', 'Blue Ink'];
 export const DEFAULT_START_DATE = '2026-01-01';
 export const DEFAULT_END_DATE = '2026-03-31';
 
@@ -16,7 +16,7 @@ export function partnerToSlug(partnerName) {
 export function partnerFromSlug(slug) {
   const normalized = String(slug || '').trim().toLowerCase();
   if (normalized === 'milner') return 'Milner';
-  if (normalized === 'acrisure') return 'Acrisure';
+  if (normalized === 'blue-ink' || normalized === 'blue ink' || normalized === 'acrisure') return 'Blue Ink';
   return null;
 }
 
@@ -60,6 +60,57 @@ export function normalizeCsatRating(rating) {
     return normalized;
   }
   return 'other';
+}
+
+export function normalizeCsatTeamMember(member, fallbackKey = 'unknown-engineer') {
+  const identifier = String(member?.identifier ?? '').trim();
+  const fullName = String(member?.full_name ?? '').trim();
+  const email = String(member?.email ?? '').trim().toLowerCase();
+  const engineerName = fullName || identifier || email || 'Unknown Engineer';
+  const key = (identifier || fullName || email || fallbackKey).trim().toLowerCase();
+
+  return {
+    key,
+    identifier,
+    fullName,
+    email,
+    engineerName,
+    managerName: String(member?.manager?.name ?? '').trim(),
+    managerEmail: String(member?.manager?.email ?? '').trim().toLowerCase(),
+  };
+}
+
+export function getUniqueCsatTeamMembers(review, { includeUnassigned = false } = {}) {
+  const rawMembers = Array.isArray(review?.team_members) ? review.team_members : [];
+  const uniqueMembers = new Map();
+  let duplicateAssignmentsRemoved = 0;
+
+  for (const member of rawMembers) {
+    const normalized = normalizeCsatTeamMember(member);
+    if (!normalized.key) continue;
+
+    if (uniqueMembers.has(normalized.key)) {
+      duplicateAssignmentsRemoved += 1;
+      continue;
+    }
+
+    uniqueMembers.set(normalized.key, normalized);
+  }
+
+  if (!uniqueMembers.size && includeUnassigned) {
+    uniqueMembers.set(
+      'unassigned',
+      normalizeCsatTeamMember(
+        { identifier: 'Unassigned', full_name: 'Unassigned', email: '' },
+        'unassigned'
+      )
+    );
+  }
+
+  return {
+    members: Array.from(uniqueMembers.values()),
+    duplicateAssignmentsRemoved,
+  };
 }
 
 export function toDateKey(isoDateTime) {
@@ -286,21 +337,109 @@ export function buildCsatCompanyReport(reviews) {
     .sort((a, b) => b.totalReviews - a.totalReviews);
 }
 
+function compareEngineerCsatRows(a, b) {
+  if (b.csatScore !== a.csatScore) return b.csatScore - a.csatScore;
+  if (b.totalSurveys !== a.totalSurveys) return b.totalSurveys - a.totalSurveys;
+  if (b.positiveCount !== a.positiveCount) return b.positiveCount - a.positiveCount;
+  return a.engineerName.localeCompare(b.engineerName);
+}
+
+export function buildCsatEngineerReport(reviews, { includeUnassigned = false } = {}) {
+  const grouped = new Map();
+  const meta = {
+    reviewCount: 0,
+    ratedReviewCount: 0,
+    engineerCount: 0,
+    ratedAssignmentCount: 0,
+    unassignedReviewCount: 0,
+    skippedRatingCount: 0,
+    duplicateAssignmentsRemoved: 0,
+  };
+
+  for (const review of reviews) {
+    meta.reviewCount += 1;
+
+    const rating = normalizeCsatRating(review?.rating);
+    const { members, duplicateAssignmentsRemoved } = getUniqueCsatTeamMembers(review, {
+      includeUnassigned,
+    });
+
+    meta.duplicateAssignmentsRemoved += duplicateAssignmentsRemoved;
+
+    if (!members.length) {
+      meta.unassignedReviewCount += 1;
+      continue;
+    }
+
+    if (rating === 'other') {
+      meta.skippedRatingCount += 1;
+      continue;
+    }
+
+    meta.ratedReviewCount += 1;
+
+    for (const member of members) {
+      if (!grouped.has(member.key)) {
+        grouped.set(member.key, {
+          engineerName: member.engineerName,
+          identifier: member.identifier || null,
+          fullName: member.fullName || null,
+          positiveCount: 0,
+          neutralCount: 0,
+          negativeCount: 0,
+          totalSurveys: 0,
+          csatScore: 0,
+        });
+      }
+
+      const row = grouped.get(member.key);
+      row.totalSurveys += 1;
+      if (rating === 'positive') row.positiveCount += 1;
+      if (rating === 'neutral') row.neutralCount += 1;
+      if (rating === 'negative') row.negativeCount += 1;
+      meta.ratedAssignmentCount += 1;
+    }
+  }
+
+  const rows = Array.from(grouped.values())
+    .map((row) => ({
+      ...row,
+      csatScore: row.totalSurveys > 0 ? (row.positiveCount / row.totalSurveys) * 100 : 0,
+    }))
+    .sort(compareEngineerCsatRows);
+
+  meta.engineerCount = rows.length;
+
+  return { rows, meta };
+}
+
+export function buildCsatEngineerChartData(rows, { limit } = {}) {
+  const safeRows = Array.isArray(rows) ? rows : [];
+  const normalizedLimit = Number.isFinite(limit) && limit > 0 ? limit : safeRows.length;
+
+  return safeRows.slice(0, normalizedLimit).map((row) => ({
+    engineerName: row.engineerName,
+    positive: row.positiveCount,
+    neutral: row.neutralCount,
+    negative: row.negativeCount,
+    total: row.totalSurveys,
+    csatPercent: Number(row.csatScore.toFixed(1)),
+  }));
+}
+
 export function buildCsatTeamMemberReport(reviews) {
   const grouped = new Map();
 
   for (const review of reviews) {
     const company = review?.company?.trim() || 'Unknown Company';
-    const members = Array.isArray(review?.team_members) && review.team_members.length
-      ? review.team_members
-      : [{ identifier: null, full_name: 'Unassigned', email: null, manager: null }];
+    const { members } = getUniqueCsatTeamMembers(review, { includeUnassigned: true });
 
     for (const member of members) {
-      const memberName = member?.full_name?.trim() || member?.identifier?.trim() || 'Unknown Team Member';
-      const memberEmail = member?.email?.trim() || '-';
-      const managerName = member?.manager?.name?.trim() || 'Unknown Manager';
-      const managerEmail = member?.manager?.email?.trim() || '-';
-      const key = (member?.email || member?.identifier || `${memberName}:${managerName}`).toLowerCase();
+      const memberName = member.fullName || member.identifier || 'Unknown Team Member';
+      const memberEmail = member.email || '-';
+      const managerName = member.managerName || 'Unknown Manager';
+      const managerEmail = member.managerEmail || '-';
+      const key = member.key;
 
       if (!grouped.has(key)) {
         grouped.set(key, {
@@ -341,4 +480,3 @@ export function buildCsatTeamMemberReport(reviews) {
     }))
     .sort((a, b) => b.totalReviews - a.totalReviews);
 }
-

@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { createAgentClient } from '@/lib/apiClient';
+import { useAuth } from '@/contexts/AuthContext';
 const hubClient = createAgentClient('automation-hub-service');
 import { UserCog, CheckCircle, XCircle, Shield, Edit2 } from 'lucide-react';
 
 export default function SettingsPage() {
+  const { user } = useAuth();
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -12,6 +14,9 @@ export default function SettingsPage() {
   // Form state for editing
   const [editStatus, setEditStatus] = useState('');
   const [editRoleIds, setEditRoleIds] = useState([]);
+  const canUpdateUsers = Boolean(user?.canUpdateUsers);
+  const canManageRoles = Boolean(user?.canManageRoles);
+  const canEditUsers = canUpdateUsers || canManageRoles;
 
   useEffect(() => {
     fetchData();
@@ -34,6 +39,7 @@ export default function SettingsPage() {
   };
 
   const openEditModal = (user) => {
+    if (!canEditUsers) return;
     setEditingUser(user);
     setEditStatus(user.status || 'active');
     setEditRoleIds(user.roles ? user.roles.map(r => r.id) : []);
@@ -55,17 +61,29 @@ export default function SettingsPage() {
 
   const saveUserChanges = async () => {
     if (!editingUser) return;
+
+    const payload = {};
+
+    if (canUpdateUsers) {
+      payload.status = editStatus;
+    }
+
+    if (canManageRoles) {
+      payload.role_ids = editRoleIds;
+    }
+
+    if (Object.keys(payload).length === 0) {
+      return;
+    }
+
     try {
-      await hubClient.put(`/api/hub/users/${editingUser.id}`, {
-        status: editStatus,
-        role_ids: editRoleIds
-      });
+      await hubClient.put(`/api/hub/users/${editingUser.id}`, payload);
       // Refresh data
       await fetchData();
       closeEditModal();
     } catch (err) {
       console.error('Error saving user:', err);
-      alert('Failed to save user changes');
+      alert(err.response?.data?.error || 'Failed to save user changes');
     }
   };
 
@@ -86,6 +104,9 @@ export default function SettingsPage() {
         <div>
           <h1 className="text-3xl font-bold">User Management</h1>
           <p className="text-text-secondary">Approve, suspend, and configure Global RBAC policies for users.</p>
+          {!canEditUsers && (
+            <p className="text-sm text-text-muted mt-2">Read-only access. User edits require user management permissions.</p>
+          )}
         </div>
       </div>
 
@@ -137,13 +158,17 @@ export default function SettingsPage() {
                     </div>
                   </td>
                   <td className="p-4">
-                    <button 
-                      onClick={() => openEditModal(u)}
-                      className="p-2 text-text-muted hover:text-brand hover:bg-brand/10 rounded-lg transition-colors"
-                      title="Edit User"
-                    >
-                      <Edit2 size={16} />
-                    </button>
+                    {canEditUsers ? (
+                      <button 
+                        onClick={() => openEditModal(u)}
+                        className="p-2 text-text-muted hover:text-brand hover:bg-brand/10 rounded-lg transition-colors"
+                        title={canManageRoles ? 'Edit User' : 'Update User Status'}
+                      >
+                        <Edit2 size={16} />
+                      </button>
+                    ) : (
+                      <span className="text-text-muted text-xs">Read only</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -181,6 +206,7 @@ export default function SettingsPage() {
                 <select 
                   value={editStatus}
                   onChange={(e) => setEditStatus(e.target.value)}
+                  disabled={!canUpdateUsers}
                   className="bg-background border border-glass-border text-text-primary rounded-md px-3 py-2 outline-none focus:border-brand transition-colors"
                 >
                   <option value="active">Active</option>
@@ -193,13 +219,17 @@ export default function SettingsPage() {
               {/* Roles Multi-Select */}
               <div className="flex flex-col gap-2">
                 <label className="text-sm font-medium text-text-secondary">Assigned Roles</label>
+                {!canManageRoles && (
+                  <p className="text-xs text-text-muted">Only users with role management permission can change assigned roles.</p>
+                )}
                 <div className="flex flex-col gap-2 max-h-48 overflow-y-auto p-2 bg-black/10 rounded-md border border-glass-border">
                   {roles.map(role => (
-                    <label key={role.id} className="flex items-center gap-3 p-2 rounded hover:bg-white/5 cursor-pointer transition-colors">
+                    <label key={role.id} className={`flex items-center gap-3 p-2 rounded transition-colors ${canManageRoles ? 'hover:bg-white/5 cursor-pointer' : 'cursor-not-allowed opacity-70'}`}>
                       <input 
                         type="checkbox" 
                         className="w-4 h-4 rounded border-glass-border text-brand focus:ring-brand focus:ring-offset-background"
                         checked={editRoleIds.includes(role.id)}
+                        disabled={!canManageRoles}
                         onChange={() => handleRoleToggle(role.id)}
                       />
                       <div className="flex flex-col">
@@ -214,7 +244,7 @@ export default function SettingsPage() {
 
             <div className="flex justify-end gap-3 pt-4 border-t border-glass-border">
               <button onClick={closeEditModal} className="btn btn-glass">Cancel</button>
-              <button onClick={saveUserChanges} className="btn btn-primary">Save Changes</button>
+              <button onClick={saveUserChanges} className="btn btn-primary" disabled={!canEditUsers}>Save Changes</button>
             </div>
           </div>
         </div>

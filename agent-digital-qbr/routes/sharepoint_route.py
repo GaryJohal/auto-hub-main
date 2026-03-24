@@ -8,12 +8,15 @@ from typing import Any
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 import httpx
 from pydantic import BaseModel, Field
 
 from routes.haloPSA_route import DateWindow, inventory_count, priority_sla_tickets, team_wise_tickets
+from routes.teamGPS_route import fetch_scorecard as fetch_teamgps_scorecard
+from routes.teamGPS_route import fetch_csat as fetch_teamgps_csat
 from services.qbr_deck.builder import OUTPUT_ROOT, build_qbr_ppt
+from services.qbr_deck.mde_phase1_builder import build_mde_phase1_ppt
 
 router = APIRouter()
 
@@ -863,6 +866,77 @@ async def generate_qbr_assets(body: SharePointGenerateRequest):
         },
         "deck": deck,
     }
+
+
+@router.post("/mde/generate-deck")
+async def generate_mde_deck(body: SharePointGenerateRequest):
+    period = _resolve_generation_period(body)
+    report_window: DateWindow = period["window"]
+    requested_partner = str(body.client_name or "").strip()
+    csat_reviews: list[dict[str, Any]] = []
+    csat_error = ""
+    teamgps_records: list[dict[str, Any]] = []
+    teamgps_error = ""
+
+    csat_result, teamgps_result = await asyncio.gather(
+        fetch_teamgps_csat(
+            page=1,
+            fetch_all=True,
+            from_submitted_date=report_window.current_start,
+            to_submitted_date=report_window.current_end_inclusive,
+        ),
+        fetch_teamgps_scorecard(
+            partner=requested_partner,
+            start_date=report_window.current_start,
+            end_date=report_window.current_end_inclusive,
+        ),
+        return_exceptions=True,
+    )
+
+    if isinstance(csat_result, HTTPException):
+        csat_error = str(csat_result.detail)
+    elif isinstance(csat_result, Exception):
+        csat_error = str(csat_result)
+    else:
+        csat_payload = csat_result
+        csat_reviews = list(((csat_payload or {}).get("data") or {}).get("results") or [])
+
+    if isinstance(teamgps_result, HTTPException):
+        teamgps_error = str(teamgps_result.detail)
+    elif isinstance(teamgps_result, Exception):
+        teamgps_error = str(teamgps_result)
+    else:
+        teamgps_payload = teamgps_result
+        teamgps_records = list((((teamgps_payload or {}).get("data") or {}).get("data")) or [])
+
+    deck = build_mde_phase1_ppt(
+        {
+            "client_name": body.client_name,
+            "deck_type": period["deck_type"],
+            "year": body.year,
+            "quarter": period["quarter"],
+            "month": period["month"],
+            "period_slug": period["period_slug"],
+            "review_period_label": period["review_period_label"],
+            "csat_reviews": csat_reviews,
+            "csat_scope_label": "All clients",
+            "csat_error": csat_error,
+            "teamgps_records": teamgps_records,
+            "teamgps_error": teamgps_error,
+        }
+    )
+
+    file_name = str(deck.get("file_name") or "mde-deck.pptx")
+    headers = {
+        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(file_name)}",
+        "X-Deck-File-Name": file_name,
+        "Access-Control-Expose-Headers": "Content-Disposition, X-Deck-File-Name",
+    }
+    return Response(
+        content=deck["content"],
+        media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        headers=headers,
+    )
 
 
 @router.get("/sharepoint/qbr-decks/{deck_type}/{client_slug}/{file_name}")
