@@ -4,7 +4,7 @@ export const IMS_CLIENT_OPTIONS = [
   'CPP Associates, Inc',
   'Databranch Inc',
   'Dependable Solutions Inc',
-  'Ecvent',
+  'Evernet',
   'GB Tech Inc',
   'Granite Networks Inc',
   'Gregory Technologies',

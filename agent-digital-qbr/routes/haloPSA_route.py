@@ -85,6 +85,19 @@ def _normalize_client_lookup_name(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", str(value or "").strip().lower())
 
 
+CLIENT_NAME_ALIASES = {
+    "ecvent": "Evernet",
+}
+
+
+def _canonicalize_client_name(value: str) -> str:
+    client_name = str(value or "").strip()
+    normalized_lookup = _normalize_client_lookup_name(client_name)
+    if not normalized_lookup:
+        return client_name
+    return CLIENT_NAME_ALIASES.get(normalized_lookup, client_name)
+
+
 def _load_client_mappings() -> list[dict[str, Any]]:
     try:
         raw = CLIENTS_JSON_PATH.read_text(encoding="utf-8")
@@ -109,7 +122,8 @@ def _load_client_mappings() -> list[dict[str, Any]]:
 
 
 def _resolve_halo_client(client_name: str) -> dict[str, Any]:
-    normalized_lookup = _normalize_client_lookup_name(client_name)
+    canonical_client_name = _canonicalize_client_name(client_name)
+    normalized_lookup = _normalize_client_lookup_name(canonical_client_name)
     if not normalized_lookup:
         raise HTTPException(status_code=400, detail="client_name is required")
 
@@ -245,7 +259,7 @@ def _resolve_windows(
 
 
 def _build_priority_sla_sql(client_name: str, window: DateWindow) -> str:
-    client = _escape_sql_literal(client_name)
+    client = _escape_sql_literal(_canonicalize_client_name(client_name))
     prev_start = window.previous_start.isoformat()
     prev_end_exclusive = window.previous_end_exclusive.isoformat()
     current_start = window.current_start.isoformat()
@@ -301,7 +315,7 @@ def _build_priority_sla_sql(client_name: str, window: DateWindow) -> str:
 
 
 def _build_team_wise_sql(client_name: str, window: DateWindow) -> str:
-    client = _escape_sql_literal(client_name)
+    client = _escape_sql_literal(_canonicalize_client_name(client_name))
     current_start_marker = (window.current_start - timedelta(days=1)).isoformat()
     current_end = window.current_end_inclusive.isoformat()
     previous_start_marker = (window.previous_start - timedelta(days=1)).isoformat()
@@ -325,7 +339,7 @@ def _build_team_wise_sql(client_name: str, window: DateWindow) -> str:
 
 
 def _build_backup_sql(client_name: str, window: DateWindow) -> str:
-    client = _escape_sql_literal(client_name)
+    client = _escape_sql_literal(_canonicalize_client_name(client_name))
     current_start_marker = (window.current_start - timedelta(days=1)).isoformat()
     current_end = window.current_end_inclusive.isoformat()
 
@@ -339,7 +353,16 @@ def _build_backup_sql(client_name: str, window: DateWindow) -> str:
     )
 
 
-def _build_inventory_sql(client_id: int) -> str:
+def _build_inventory_sql(*, client_id: int | None = None, client_name: str | None = None) -> str:
+    if client_id is None and not client_name:
+        raise ValueError("client_id or client_name is required")
+
+    client_filter = (
+        f"AND aarea = {int(client_id)} "
+        if client_id is not None
+        else f"AND [Asset Site].aareadesc = '{_escape_sql_literal(_canonicalize_client_name(str(client_name or '')))}' "
+    )
+
     return (
         "SELECT "
         "[MSP-Client], "
@@ -359,7 +382,7 @@ def _build_inventory_sql(client_id: int) -> str:
         "LEFT JOIN Area as [Asset Site] ON Device.darea = [Asset Site].aarea "
         "LEFT JOIN Lookup l on l.fcode = Device.dstatus and l.fid = 61 "
         "WHERE 1=1 "
-        f"AND aarea = {int(client_id)} "
+        f"{client_filter}"
         "AND dinactive = 'False' "
         ") q "
         "GROUP BY "
@@ -595,9 +618,19 @@ async def inventory_count(
     force_refresh_auth: bool = False,
     use_cache: bool = False,
 ) -> dict[str, Any]:
-    resolved_client = _resolve_halo_client(client_name)
+    canonical_client_name = _canonicalize_client_name(client_name)
+    resolved_client: dict[str, Any] | None = None
+    try:
+        resolved_client = _resolve_halo_client(canonical_client_name)
+    except HTTPException as exc:
+        if exc.status_code != 404:
+            raise
+
     report_url = _get_halo_report_url()
-    sql = _build_inventory_sql(resolved_client["id"])
+    sql = _build_inventory_sql(
+        client_id=resolved_client["id"] if resolved_client else None,
+        client_name=canonical_client_name,
+    )
     cache_key = f"{report_url}|inventory|{sql}"
     if use_cache and _cache_allowed(force_refresh_auth):
         cached = await _read_cache(_HALO_INVENTORY_CACHE, _HALO_INVENTORY_CACHE_LOCK, cache_key)
@@ -616,14 +649,15 @@ async def inventory_count(
         inventory_total += _to_float(_get_row_value(row, "Device Count"))
 
     result = {
-        "client_name": str(client_name),
-        "halo_client_name": resolved_client["name"],
-        "client_id": resolved_client["id"],
+        "client_name": canonical_client_name,
+        "halo_client_name": resolved_client["name"] if resolved_client else canonical_client_name,
+        "client_id": resolved_client["id"] if resolved_client else None,
         "inventory_count": int(inventory_total) if inventory_total.is_integer() else inventory_total,
         "row_count": len(rows),
         "rows": rows,
         "filters": {
-            "area_id": resolved_client["id"],
+            "area_id": resolved_client["id"] if resolved_client else None,
+            "client_name": canonical_client_name,
             "dinactive": "False",
             "sum_field": "Device Count",
         },
@@ -642,8 +676,9 @@ async def priority_sla_tickets(
     force_refresh_auth: bool = False,
     use_cache: bool = False,
 ) -> Any:
+    canonical_client_name = _canonicalize_client_name(client_name)
     report_url = _get_halo_report_url()
-    sql = _build_priority_sla_sql(client_name, window)
+    sql = _build_priority_sla_sql(canonical_client_name, window)
     return await _execute_halo_sql_report(
         report_url,
         sql,
@@ -659,15 +694,16 @@ async def team_wise_tickets(
     force_refresh_auth: bool = False,
     use_cache: bool = False,
 ) -> Any:
+    canonical_client_name = _canonicalize_client_name(client_name)
     report_url = _get_halo_report_url()
-    sql = _build_team_wise_sql(client_name, window)
+    sql = _build_team_wise_sql(canonical_client_name, window)
     payload = await _execute_halo_sql_report(
         report_url,
         sql,
         force_refresh_auth=force_refresh_auth,
         use_cache=use_cache,
     )
-    return _normalize_team_wise_payload(payload, client_name=client_name)
+    return _normalize_team_wise_payload(payload, client_name=canonical_client_name)
 
 
 async def backup_ticket(
@@ -677,8 +713,9 @@ async def backup_ticket(
     force_refresh_auth: bool = False,
     use_cache: bool = False,
 ) -> Any:
+    canonical_client_name = _canonicalize_client_name(client_name)
     report_url = _get_halo_report_url()
-    sql = _build_backup_sql(client_name, window)
+    sql = _build_backup_sql(canonical_client_name, window)
     return await _execute_halo_sql_report(
         report_url,
         sql,
