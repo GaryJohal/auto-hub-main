@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createAgentClient } from '@/lib/apiClient';
+import { useAuth } from '@/contexts/AuthContext';
 
 const qaClient = createAgentClient('agent-digital-qa');
 
@@ -20,8 +21,21 @@ function GradeTag({ grade }) {
 
 export default function QADashboardPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsRef = useRef(null);
+
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (settingsRef.current && !settingsRef.current.contains(e.target)) {
+        setSettingsOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const fetchDashboard = () => {
     setLoading(true);
@@ -53,9 +67,9 @@ export default function QADashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
         <div>
           <h1 className="text-4xl font-black tracking-tight text-text-primary">Digital QA</h1>
-          <p className="text-text-secondary mt-1">Quality assurance dashboard — call & ticket audits</p>
+          <p className="text-text-secondary mt-1">Quality assurance dashboard</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex items-center gap-3">
           <button
             onClick={() => navigate('/agents/agent-digital-qa/boards')}
             className="px-4 py-2 rounded-lg glass-panel text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors"
@@ -68,6 +82,38 @@ export default function QADashboardPage() {
           >
             All Audits
           </button>
+
+          {/* Settings */}
+          <div className="relative" ref={settingsRef}>
+            <button
+              onClick={() => setSettingsOpen(prev => !prev)}
+              className="p-2 rounded-lg glass-panel text-text-secondary hover:text-text-primary transition-colors"
+              aria-label="Settings"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+            </button>
+
+            {settingsOpen && (
+              <div className="absolute right-0 mt-2 w-52 glass-panel rounded-xl border border-white/10 shadow-xl z-50 py-1 overflow-hidden">
+                {user?.isSuperadmin ? (
+                  <button
+                    onClick={() => {
+                      setSettingsOpen(false);
+                      navigate('/agents/agent-digital-qa/settings/parameters');
+                    }}
+                    className="w-full text-left px-4 py-2.5 text-sm text-text-secondary hover:text-text-primary hover:bg-white/5 transition-colors"
+                  >
+                    Edit Parameters
+                  </button>
+                ) : (
+                  <p className="px-4 py-2.5 text-sm text-text-secondary/50 select-none">No settings available</p>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

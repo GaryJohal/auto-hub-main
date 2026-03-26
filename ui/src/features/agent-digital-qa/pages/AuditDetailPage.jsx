@@ -98,10 +98,36 @@ export default function AuditDetailPage() {
       </div>
 
       {/* AI Summary */}
-      {audit.summary && (
-        <div className="glass-panel p-5 mb-6 border-l-4 border-brand/60">
-          <p className="text-xs font-semibold text-brand uppercase tracking-wider mb-2">AI Audit Summary</p>
-          <p className="text-text-primary text-sm leading-relaxed">{audit.summary}</p>
+      {audit.summary && (Array.isArray(audit.summary) ? audit.summary.length > 0 : audit.summary) && (
+        <div className="glass-panel p-5 mb-4 border-l-4 border-brand/60">
+          <p className="text-xs font-semibold text-brand uppercase tracking-wider mb-3">AI Audit Summary</p>
+          {Array.isArray(audit.summary) ? (
+            <ul className="space-y-1.5">
+              {audit.summary.map((point, i) => (
+                <li key={i} className="flex items-start gap-2 text-sm text-text-primary leading-relaxed">
+                  <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-brand/70 shrink-0" />
+                  {point}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-text-primary text-sm leading-relaxed">{audit.summary}</p>
+          )}
+        </div>
+      )}
+
+      {/* AI Recommendations */}
+      {Array.isArray(audit.recommendations) && audit.recommendations.length > 0 && (
+        <div className="glass-panel p-5 mb-6 border-l-4 border-amber-500/60">
+          <p className="text-xs font-semibold text-amber-400 uppercase tracking-wider mb-3">AI Recommendations</p>
+          <ul className="space-y-1.5">
+            {audit.recommendations.map((rec, i) => (
+              <li key={i} className="flex items-start gap-2 text-sm text-text-primary leading-relaxed">
+                <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-400/70 shrink-0" />
+                {rec}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

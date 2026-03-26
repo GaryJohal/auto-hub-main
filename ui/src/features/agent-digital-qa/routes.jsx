@@ -6,6 +6,7 @@ import AuditDetailPage from './pages/AuditDetailPage';
 import AuditListPage from './pages/AuditListPage';
 import BoardsPage from './pages/BoardsPage';
 import BoardDetailPage from './pages/BoardDetailPage';
+import ParametersPage from './pages/ParametersPage';
 
 export default function QARoutes() {
   return (
@@ -16,6 +17,7 @@ export default function QARoutes() {
       <Route path="audits/:auditId" element={<AuditDetailPage />} />
       <Route path="boards" element={<BoardsPage />} />
       <Route path="boards/:boardName" element={<BoardDetailPage />} />
+      <Route path="settings/parameters" element={<ParametersPage />} />
     </Routes>
   );
 }
