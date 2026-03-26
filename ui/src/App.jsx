@@ -12,6 +12,7 @@ import SettingsPage from '@/features/settings/SettingsPage';
 import ClientAnalyzerRoutes from '@/features/agent-client-analyzer/routes';
 import QBRAnalyzerRoutes from './features/agent-digital-qbr/routes';
 import ProjectManagerRoutes from './features/agent-project-manager/routes';
+import QARoutes from './features/agent-digital-qa/routes';
 
 function App() {
   return (
@@ -34,6 +35,7 @@ function App() {
               <Route path="agents/agent-client-analyzer/*" element={<ClientAnalyzerRoutes />} />
               <Route path="agents/agent-digital-qbr/*" element={<QBRAnalyzerRoutes />} />
               <Route path="agents/agent-project-manager/*" element={<ProjectManagerRoutes />} />
+              <Route path="agents/agent-digital-qa/*" element={<QARoutes />} />
 
               {/* Generic Agent Settings */}
               <Route path="agents/:agentName/settings" element={<AgentSettingsPage />} />

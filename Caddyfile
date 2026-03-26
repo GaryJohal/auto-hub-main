@@ -1,16 +1,12 @@
-{
-    # Global options
-    auto_https off
-}
-
-:80 {
-    # Authentication layer & Agent Proxy - intercepts all other `/api` requests
+autohub.itbd.dev {
     handle /api/* {
         reverse_proxy agent-authentication:4000
     }
-
-    # Frontend catch-all - Route everything else to the UI service which acts as our BFF for UI rendering
     handle {
         reverse_proxy ui:3000
     }
+}
+
+itbd-autohub.eastus.cloudapp.azure.com {
+    redir https://autohub.itbd.dev{uri} permanent
 }

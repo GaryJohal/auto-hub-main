@@ -1,0 +1,209 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { createAgentClient } from '@/lib/apiClient';
+
+const qaClient = createAgentClient('agent-digital-qa');
+
+function GradeTag({ grade }) {
+  const styles = {
+    'Excellent': 'bg-green-500/20 text-green-400 border border-green-500/30',
+    'Good': 'bg-blue-500/20 text-blue-400 border border-blue-500/30',
+    'Needs Improvement': 'bg-amber-500/20 text-amber-400 border border-amber-500/30',
+    'Poor': 'bg-red-500/20 text-red-400 border border-red-500/30',
+  };
+  return (
+    <span className={`px-2 py-0.5 rounded text-xs font-semibold ${styles[grade] || 'bg-white/10 text-text-secondary'}`}>
+      {grade}
+    </span>
+  );
+}
+
+export default function QADashboardPage() {
+  const navigate = useNavigate();
+  const [dashboard, setDashboard] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const fetchDashboard = () => {
+    setLoading(true);
+    qaClient.get('/dashboard')
+      .then(res => setDashboard(res.data))
+      .catch(err => console.error('Failed to load dashboard:', err))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchDashboard();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-brand" />
+      </div>
+    );
+  }
+
+  const dist = dashboard?.score_distribution ?? {};
+  const total = dashboard?.total_audits ?? 0;
+
+  return (
+    <div className="p-8 pb-20 max-w-7xl mx-auto">
+
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+        <div>
+          <h1 className="text-4xl font-black tracking-tight text-text-primary">Digital QA</h1>
+          <p className="text-text-secondary mt-1">Quality assurance dashboard — call & ticket audits</p>
+        </div>
+        <div className="flex gap-3">
+          <button
+            onClick={() => navigate('/agents/agent-digital-qa/boards')}
+            className="px-4 py-2 rounded-lg glass-panel text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors"
+          >
+            Boards
+          </button>
+          <button
+            onClick={() => navigate('/agents/agent-digital-qa/audits')}
+            className="px-4 py-2 rounded-lg glass-panel text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors"
+          >
+            All Audits
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div className="glass-panel p-5">
+          <p className="text-text-secondary text-sm mb-1">Total Audits</p>
+          <p className="text-3xl font-black text-text-primary">{total}</p>
+        </div>
+        <div className="glass-panel p-5">
+          <p className="text-text-secondary text-sm mb-1">Average Score</p>
+          <p className="text-3xl font-black text-text-primary">{dashboard?.average_percentage ?? 0}%</p>
+        </div>
+        <div className="glass-panel p-5">
+          <p className="text-text-secondary text-sm mb-1">Excellent / Good</p>
+          <p className="text-3xl font-black text-green-400">{(dist.excellent ?? 0) + (dist.good ?? 0)}</p>
+        </div>
+        <div className="glass-panel p-5">
+          <p className="text-text-secondary text-sm mb-1">Needs Review</p>
+          <p className="text-3xl font-black text-amber-400">{(dist.needs_improvement ?? 0) + (dist.poor ?? 0)}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+        {/* Score Distribution */}
+        <div className="glass-panel p-6">
+          <h2 className="text-lg font-bold text-text-primary mb-4">Score Distribution</h2>
+          {total === 0 ? (
+            <p className="text-text-secondary text-sm">No audits yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {[
+                { label: 'Excellent (≥90%)', key: 'excellent', color: 'bg-green-500' },
+                { label: 'Good (75–89%)', key: 'good', color: 'bg-blue-500' },
+                { label: 'Needs Improvement (50–74%)', key: 'needs_improvement', color: 'bg-amber-500' },
+                { label: 'Poor (<50%)', key: 'poor', color: 'bg-red-500' },
+              ].map(({ label, key, color }) => {
+                const count = dist[key] ?? 0;
+                const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+                return (
+                  <div key={key}>
+                    <div className="flex justify-between text-sm mb-1">
+                      <span className="text-text-secondary">{label}</span>
+                      <span className="text-text-primary font-semibold">{count}</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-white/10">
+                      <div className={`h-2 rounded-full ${color}`} style={{ width: `${pct}%`, transition: 'width 0.6s ease' }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Top Technicians */}
+        <div className="glass-panel p-6">
+          <h2 className="text-lg font-bold text-text-primary mb-4">Top Technicians</h2>
+          {!dashboard?.top_technicians?.length ? (
+            <p className="text-text-secondary text-sm">No data yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {dashboard.top_technicians.map((t, i) => (
+                <div key={t.technician} className="flex items-center gap-3">
+                  <span className="text-text-secondary text-sm w-5 text-right">{i + 1}.</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-text-primary text-sm font-semibold truncate">{t.technician}</p>
+                    <p className="text-text-secondary text-xs">{t.total_audits} audit{t.total_audits !== 1 ? 's' : ''}</p>
+                  </div>
+                  <span className="text-sm font-bold text-brand">{t.average_score}%</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+      </div>
+
+      {/* Recent Audits */}
+      <div className="glass-panel p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-bold text-text-primary">Recent Audits</h2>
+          {total > 0 && (
+            <button
+              onClick={() => navigate('/agents/agent-digital-qa/audits')}
+              className="text-sm text-brand hover:opacity-80 transition-opacity"
+            >
+              View all →
+            </button>
+          )}
+        </div>
+        {!dashboard?.recent_audits?.length ? (
+          <div className="text-center py-10">
+            <p className="text-text-secondary">No audits yet.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-text-secondary border-b border-white/10">
+                  <th className="text-left pb-3 font-medium">Ticket</th>
+                  <th className="text-left pb-3 font-medium">Technician</th>
+                  <th className="text-left pb-3 font-medium">Score</th>
+                  <th className="text-left pb-3 font-medium">Grade</th>
+                  <th className="text-left pb-3 font-medium">Date</th>
+                  <th className="text-left pb-3 font-medium"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {dashboard.recent_audits.map(audit => (
+                  <tr key={audit.audit_id} className="border-b border-white/5 hover:bg-white/5 transition-colors">
+                    <td className="py-3 text-text-primary font-medium">
+                      <div>{audit.ticket_title}</div>
+                      <div className="text-xs text-text-secondary">{audit.ticket_id}</div>
+                    </td>
+                    <td className="py-3 text-text-secondary">{audit.technician}</td>
+                    <td className="py-3 text-text-primary font-bold">{audit.percentage}%</td>
+                    <td className="py-3"><GradeTag grade={audit.grade} /></td>
+                    <td className="py-3 text-text-secondary">
+                      {new Date(audit.audited_at).toLocaleDateString()}
+                    </td>
+                    <td className="py-3">
+                      <button
+                        onClick={() => navigate(`/agents/agent-digital-qa/audits/${audit.audit_id}`)}
+                        className="text-brand text-xs hover:opacity-80 transition-opacity"
+                      >
+                        View →
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

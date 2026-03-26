@@ -1,0 +1,231 @@
+{
+  "version": "1.1",
+  "description": "Universal ticket quality audit parameters applicable across all boards (In-Telecom, RCR Tech, Pritchard Industries, TTG). Total score = 100, including a consultative upsell-capture parameter aligned to ITBD service lines.",
+  "parameters": [
+    {
+      "id": "P1",
+      "name": "SLA First Response Compliance",
+      "max_score": 20,
+      "weight_rationale": "First response SLA is a contractual obligation and remains the highest-stakes quality metric for an MSP.",
+      "fields_evaluated": [
+        "responsedate",
+        "respondbydate",
+        "first_respond_by_date",
+        "sla_first_response_state",
+        "excludefromsla"
+      ],
+      "scoring_criteria": {
+        "20": "Response recorded (responsedate) before respondbydate or first_respond_by_date",
+        "10": "Response is within 10% overtime of the respond-by window (minor breach)",
+        "0": "No responsedate recorded or responsedate exceeds respondbydate significantly"
+      },
+      "special_cases": {
+        "excludefromsla_true": "Mark as N/A and exclude from scoring denominator",
+        "no_respondbydate": "Score 0 because the SLA deadline should always be set"
+      }
+    },
+    {
+      "id": "P2",
+      "name": "Ticket Categorization Completeness",
+      "max_score": 10,
+      "weight_rationale": "Proper categorization enables reporting, routing, and trend analysis. It matters, but it should not outweigh SLA, ownership, and documentation quality.",
+      "fields_evaluated": [
+        "category_1",
+        "category_2",
+        "category_3",
+        "category_4"
+      ],
+      "scoring_criteria": {
+        "10": "category_2 is populated with a meaningful value (for example, Backup>Failed or User>Workaround) and category_1 is also set",
+        "7": "Only category_2 is populated with a meaningful value and category_1 is empty",
+        "3": "category_1 is set but category_2 is empty or generic",
+        "0": "All category fields (category_1 through category_4) are empty strings"
+      },
+      "notes": "Nested categories like Backup>Failed count as a meaningful category_2 even without a separate category_1."
+    },
+    {
+      "id": "P3",
+      "name": "Agent and Team Assignment Quality",
+      "max_score": 15,
+      "weight_rationale": "Tickets must land with the right human agent quickly. Auto-assigned or unresolved ownership indicates no human has taken accountability.",
+      "fields_evaluated": [
+        "agent_id",
+        "team_id",
+        "team",
+        "dateassigned",
+        "dateoccurred"
+      ],
+      "scoring_criteria": {
+        "15": "Assigned to a real named agent (agent_id > 1 and agent_id != 1) within the SLA response window and a team is set",
+        "10": "Assigned to a real agent but team is missing or assignment happened after the respond-by window",
+        "5": "Team is set but agent_id = 1 (still bot or auto-assigned) or agent assigned very late",
+        "0": "agent_id = 1 and no meaningful team assignment, or ticket has no dateassigned"
+      },
+      "notes": "agent_id = 1 consistently appears to represent the Email Connector automation rather than a human agent."
+    },
+    {
+      "id": "P4",
+      "name": "Priority and Impact Assessment",
+      "max_score": 10,
+      "weight_rationale": "Correct prioritization ensures proper resource allocation. Leaving impact or urgency at 0 means the assessment is incomplete.",
+      "fields_evaluated": [
+        "priority_id",
+        "impact",
+        "urgency",
+        "impactlevel"
+      ],
+      "scoring_criteria": {
+        "10": "priority_id is explicitly set to a non-default meaningful value and at least one of impact, urgency, or impactlevel is non-zero",
+        "6": "priority_id is set but impact, urgency, and impactlevel are all 0 (no assessment done)",
+        "3": "Only the system default priority is present with no further assessment",
+        "0": "priority_id is missing or null"
+      },
+      "notes": "For automated alert tickets (RCR RMM, TTG NOC), the priority from the source system should be correctly mapped and preserved."
+    },
+    {
+      "id": "P5",
+      "name": "Ticket Summary and Documentation Quality",
+      "max_score": 15,
+      "weight_rationale": "The summary and details are the primary communication record. Vague or templated content reduces actionability and audit trail quality.",
+      "fields_evaluated": [
+        "summary",
+        "details"
+      ],
+      "scoring_criteria": {
+        "15": "Summary is specific (identifies client, issue type, and affected asset or user) and details contain actionable or diagnostic information beyond the raw alert template",
+        "10": "Summary is specific but details are only the raw inbound email or template with no added technician notes",
+        "5": "Summary is generic or truncated (for example, ends in ...) and details are purely templated",
+        "0": "Summary is empty or just an ID number, and details are absent or meaningless"
+      },
+      "notes": "Summaries that end in ... suggest auto-truncation. Check whether the core issue is still identifiable."
+    },
+    {
+      "id": "P6",
+      "name": "SLA Resolution / Fix-By Compliance",
+      "max_score": 10,
+      "weight_rationale": "Meeting the fix-by deadline is the second contractual pillar after first response.",
+      "fields_evaluated": [
+        "dateclosed",
+        "date_fully_closed",
+        "fixbydate",
+        "hasbeenclosed",
+        "excludefromsla"
+      ],
+      "scoring_criteria": {
+        "10": "Ticket is closed (hasbeenclosed = true or dateclosed is set) and dateclosed is before fixbydate",
+        "5": "Ticket is still open but fixbydate has not yet passed at audit time",
+        "0": "Ticket is open and fixbydate has already passed (SLA breach), or ticket closed after fixbydate"
+      },
+      "special_cases": {
+        "excludefromsla_true": "Mark as N/A and exclude from scoring denominator",
+        "fixbydate_1900": "Score 0 because a fixbydate of 1900-01-01 means it was never properly set"
+      }
+    },
+    {
+      "id": "P7",
+      "name": "Next Action / Follow-Up Scheduled",
+      "max_score": 5,
+      "weight_rationale": "Open tickets without a next scheduled action are at risk of falling through the cracks.",
+      "fields_evaluated": [
+        "nextactivityorappointmentdate",
+        "status_id",
+        "onhold",
+        "hasbeenclosed"
+      ],
+      "scoring_criteria": {
+        "5": "Ticket is open or active (not closed, not on hold without reason) and nextactivityorappointmentdate is set to a future datetime",
+        "3": "Ticket is on hold (onhold = true) with a scheduled activity date",
+        "0": "Ticket is open and nextactivityorappointmentdate is not set or is in the past"
+      },
+      "special_cases": {
+        "closed_tickets": "Mark as N/A because next action is not required for closed tickets"
+      }
+    },
+    {
+      "id": "P8",
+      "name": "Knowledge Base Linkage",
+      "max_score": 5,
+      "weight_rationale": "Linking tickets to KB articles improves resolution speed, enables self-service, and identifies recurring issues.",
+      "fields_evaluated": [
+        "matched_kb_id"
+      ],
+      "scoring_criteria": {
+        "5": "matched_kb_id is set to a non-zero value (a KB article is linked)",
+        "0": "matched_kb_id = 0 (no KB article linked)"
+      },
+      "notes": "This metric may require manual review for unique or novel issues where no KB article would reasonably exist."
+    },
+    {
+      "id": "P9",
+      "name": "Ticket Tagging",
+      "max_score": 5,
+      "weight_rationale": "Tags enable cross-board filtering, trend analysis, and automation triggers. Empty tags represent a missed metadata opportunity.",
+      "fields_evaluated": [
+        "ticket_tags"
+      ],
+      "scoring_criteria": {
+        "5": "ticket_tags is populated with at least one relevant tag",
+        "0": "ticket_tags is an empty string"
+      }
+    },
+    {
+      "id": "P10",
+      "name": "Upsell / Strategic Opportunity Capture",
+      "max_score": 5,
+      "weight_rationale": "Support tickets often expose deeper client pain. QA should reward technicians who recognize a genuine service gap and route it for follow-up without forcing a sales motion into every ticket.",
+      "fields_evaluated": [
+        "summary",
+        "details",
+        "category_2",
+        "team",
+        "priority_id",
+        "ticket_tags",
+        "oppcompanyname",
+        "oppvalueadjusted"
+      ],
+      "scoring_criteria": {
+        "5": "Ticket shows a credible service-gap signal and the agent documents the opportunity or tags it clearly with the mapped ITBD service line plus a next step or internal handoff",
+        "3": "Potential opportunity is noted, but the service mapping or follow-up path is vague",
+        "0": "Ticket shows a credible service-gap signal but no opportunity, tag, or recommendation is captured"
+      },
+      "special_cases": {
+        "no_credible_signal": "Mark as N/A and exclude from scoring denominator because not every ticket should contain an upsell angle",
+        "duplicate_or_noise_alert": "Mark as N/A unless the technician documents a larger recurring issue or platform gap"
+      },
+      "notes": "Do not require CRM opportunity value on the ticket itself. The quality check is about identifying and routing the opportunity, not about closing the sale inside PSA.",
+      "opportunity_examples": {
+        "Infrastructure Managed Services": "Recurring server offline, network instability, patching backlog, noisy alerting, or persistent remediation load",
+        "Helpdesk / NOC / RMM Administration": "High reactive volume, repeated end-user issues, alert fatigue, or poor RMM policy tuning",
+        "Backup and DR / Professional Services": "Backup failures, recovery gaps, migrations, infrastructure refreshes, or project work needing specialized engineering",
+        "Co-Managed Engineers / Self-Managed Engineers": "Workload spikes, slow ownership, after-hours gaps, or evidence the partner needs more delivery capacity",
+        "Team GPS / Build IT": "Patterns pointing to coaching, leadership, accountability, customer sentiment, or service management maturity gaps"
+      }
+    }
+  ],
+  "scoring_summary": {
+    "P1_SLA_First_Response": 20,
+    "P2_Categorization": 10,
+    "P3_Agent_Team_Assignment": 15,
+    "P4_Priority_Impact_Assessment": 10,
+    "P5_Summary_Documentation": 15,
+    "P6_SLA_Resolution": 10,
+    "P7_Next_Action_Scheduled": 5,
+    "P8_KB_Linkage": 5,
+    "P9_Ticket_Tagging": 5,
+    "P10_Upsell_Opportunity_Capture": 5,
+    "TOTAL": 100
+  },
+  "grade_bands": {
+    "90-100": "Excellent - Ticket is fully compliant, well-documented, and commercially aware when appropriate",
+    "75-89": "Good - Minor gaps; acceptable but improvable",
+    "60-74": "Fair - Notable quality gaps; coaching recommended",
+    "40-59": "Poor - Multiple SLA or documentation failures",
+    "0-39": "Critical - Significant non-compliance; escalation required"
+  },
+  "audit_notes": {
+    "excluded_tickets": "Tickets with excludefromsla = true should have P1 and P6 marked as N/A. Adjust the denominator accordingly so the final score remains normalized to 100.",
+    "closed_tickets": "For fully closed tickets, P7 (Next Action) should be marked N/A.",
+    "auto_generated_tickets": "Alert tickets from RMM or NOC sources (RCR Tech, TTG, In-Telecom) have templates in details. P5 should evaluate whether a technician added notes beyond the original template.",
+    "upsell_standard": "Use consistent internal tags such as upsell:ims, upsell:rmm-admin, upsell:backup-dr, upsell:pro-services, upsell:co-managed, upsell:self-managed, upsell:team-gps, or upsell:build-it when P10 is scored."
+  }
+}

@@ -90,6 +90,8 @@ services:
       context: ./agent-client-analyzer
       dockerfile: Dockerfile
     container_name: agent_client_analyzer_service
+    env_file:
+      - ./agent-client-analyzer/.env
     environment:
       - DB_HOST=db
       - DB_PORT=5432
@@ -130,6 +132,19 @@ services:
       - DB_USER=admin
       - DB_PASSWORD=password
       - DB_NAME=agent_rbac
+    networks:
+      - agent-net
+    depends_on:
+      db:
+        condition: service_healthy
+
+  agent-digital-qa:
+    build:
+      context: ./agent-digital-qa
+      dockerfile: Dockerfile
+    container_name: agent_digital_qa_service
+    env_file:
+      - ./agent-digital-qa/.env
     networks:
       - agent-net
     depends_on:

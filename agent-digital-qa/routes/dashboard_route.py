@@ -1,0 +1,59 @@
+from fastapi import APIRouter
+
+from services.storage_service import load_audits
+
+router = APIRouter(prefix="/dashboard")
+
+
+@router.get("")
+def get_dashboard():
+    audits = load_audits()
+    total = len(audits)
+
+    if total == 0:
+        return {
+            "total_audits": 0,
+            "average_score": 0,
+            "average_percentage": 0,
+            "recent_audits": [],
+            "score_distribution": {"excellent": 0, "good": 0, "needs_improvement": 0, "poor": 0},
+            "top_technicians": [],
+        }
+
+    scores = [a["percentage"] for a in audits]
+    average_percentage = round(sum(scores) / total, 1)
+
+    distribution = {"excellent": 0, "good": 0, "needs_improvement": 0, "poor": 0}
+    for s in scores:
+        if s >= 90:
+            distribution["excellent"] += 1
+        elif s >= 75:
+            distribution["good"] += 1
+        elif s >= 50:
+            distribution["needs_improvement"] += 1
+        else:
+            distribution["poor"] += 1
+
+    # Technician leaderboard
+    tech_scores: dict = {}
+    for a in audits:
+        tech = a.get("technician", "Unknown")
+        if tech not in tech_scores:
+            tech_scores[tech] = []
+        tech_scores[tech].append(a["percentage"])
+
+    top_technicians = sorted(
+        [{"technician": t, "average_score": round(sum(s) / len(s), 1), "total_audits": len(s)} for t, s in tech_scores.items()],
+        key=lambda x: x["average_score"],
+        reverse=True,
+    )[:5]
+
+    recent_audits = sorted(audits, key=lambda x: x.get("audited_at", ""), reverse=True)[:10]
+
+    return {
+        "total_audits": total,
+        "average_percentage": average_percentage,
+        "recent_audits": recent_audits,
+        "score_distribution": distribution,
+        "top_technicians": top_technicians,
+    }

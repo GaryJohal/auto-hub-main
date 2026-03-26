@@ -9,6 +9,9 @@ require('dotenv').config();
 const app = express();
 const PORT = process.env.PORT || 4000;
 
+// Trust the reverse proxy (Caddy) so secure cookies and redirects work behind HTTPS
+app.set('trust proxy', 1);
+
 // Body parser must be applied BEFORE the proxy, but http-proxy-middleware 
 // requires the raw body to proxy correctly. We apply express.json() only globally mapping to non-proxy routes if needed.
 // For safety, we only parse URL encoded and sessions here globally. 
@@ -16,7 +19,10 @@ app.use(session({
   secret: process.env.SESSION_SECRET || 'secret',
   resave: false,
   saveUninitialized: false,
-  cookie: { secure: false } // Set true in prod with HTTPS
+  cookie: {
+    secure: true,
+    sameSite: 'lax'
+  }
 }));
 
 // Initialize Passport
