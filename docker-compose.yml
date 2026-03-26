@@ -102,6 +102,19 @@ services:
       db:
         condition: service_healthy
 
+  agent-project-manager:
+    build:
+      context: ./agent-project-manager
+      dockerfile: Dockerfile
+    container_name: agent_project_manager_service
+    env_file:
+      - ./agent-project-manager/.env
+    networks:
+      - agent-net
+    depends_on:
+      db:
+        condition: service_healthy
+
   agent-digital-qbr:
     build:
       context: ./agent-digital-qbr
