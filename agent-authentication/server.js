@@ -20,8 +20,9 @@ app.use(session({
   resave: false,
   saveUninitialized: false,
   cookie: {
-    secure: true,
-    sameSite: 'lax'
+    secure: 'auto',
+    sameSite: 'lax',
+    httpOnly: true
   }
 }));
 
