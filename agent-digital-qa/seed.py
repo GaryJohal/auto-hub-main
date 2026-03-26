@@ -9,6 +9,7 @@ to data/audits.json.  Run from the agent-digital-qa directory:
 Requires OPENAI_API_KEY — loaded automatically from .env if present.
 """
 
+import argparse
 import json
 import os
 import sys
@@ -77,7 +78,16 @@ QA PARAMETERS:
 
 Required output format:
 {{
-  "summary": "<2-3 sentence audit summary: what the ticket was about, the key quality strengths and the main gaps found>",
+  "summary": [
+    "<bullet point 1: what the ticket was about and overall quality level>",
+    "<bullet point 2: key quality strength observed in this ticket>",
+    "<bullet point 3: main quality gap or concern found>"
+  ],
+  "recommendations": [
+    "<actionable recommendation 1 to improve quality for this ticket/technician>",
+    "<actionable recommendation 2>",
+    "<actionable recommendation 3>"
+  ],
   "P1": {{"score": <int|null>, "notes": "<string>", "na": <bool>}},
   "P2": {{"score": <int|null>, "notes": "<string>", "na": <bool>}},
   "P3": {{"score": <int|null>, "notes": "<string>", "na": <bool>}},
@@ -124,7 +134,8 @@ def audit_ticket(ticket: dict, parameters: dict, param_map: dict, client: OpenAI
         response_format={"type": "json_object"},
     )
     payload = json.loads(response.choices[0].message.content)
-    audit_summary = payload.pop("summary", "")
+    audit_summary = payload.pop("summary", [])
+    audit_recommendations = payload.pop("recommendations", [])
     raw_scores = {k: v for k, v in payload.items() if k.startswith("P")}
 
     earned, possible, pct = calculate_totals(raw_scores, param_map)
@@ -151,8 +162,9 @@ def audit_ticket(ticket: dict, parameters: dict, param_map: dict, client: OpenAI
         "team":        ticket.get("team", ""),
         "agent_id":    ticket.get("agent_id"),
         "audited_at":  datetime.now(timezone.utc).isoformat(),
-        "summary":     audit_summary,
-        "scores":      scores,
+        "summary":        audit_summary,
+        "recommendations": audit_recommendations,
+        "scores":         scores,
         "total_score": earned,
         "max_score":   possible,
         "percentage":  pct,
@@ -161,6 +173,10 @@ def audit_ticket(ticket: dict, parameters: dict, param_map: dict, client: OpenAI
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Audit tickets via OpenAI and write results to audits.json")
+    parser.add_argument("--force", action="store_true", help="Re-audit all tickets, ignoring existing results")
+    args = parser.parse_args()
+
     api_key = os.environ.get("OPENAI_API_KEY", "")
     if not api_key:
         sys.exit("OPENAI_API_KEY is not set. Add it to .env or export it.")
@@ -170,10 +186,10 @@ def main():
     param_map  = {p["id"]: p for p in parameters["parameters"]}
     tickets    = load_json(TICKET_FILE).get("tickets", [])
 
-    # Load existing audits and skip already-done tickets
-    existing      = load_json(AUDITS_FILE) if AUDITS_FILE.exists() else []
-    already_done  = {a["ticket_id"] for a in existing}
-    to_audit      = [t for t in tickets if str(t.get("id", "")) not in already_done]
+    # Load existing audits and skip already-done tickets (unless --force)
+    existing     = [] if args.force else (load_json(AUDITS_FILE) if AUDITS_FILE.exists() else [])
+    already_done = {a["ticket_id"] for a in existing}
+    to_audit     = [t for t in tickets if str(t.get("id", "")) not in already_done]
 
     print(f"Tickets total: {len(tickets)} | Already audited: {len(already_done)} | To audit: {len(to_audit)}\n")
 

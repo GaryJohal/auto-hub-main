@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from services.agents_service import get_agent_name
 from services.storage_service import load_audits
 
 router = APIRouter(prefix="/dashboard")
@@ -37,7 +38,11 @@ def get_dashboard():
     # Technician leaderboard
     tech_scores: dict = {}
     for a in audits:
-        tech = a.get("technician", "Unknown")
+        technician = a.get("technician")
+        if technician and technician not in ("Unknown", "", None):
+            tech = technician
+        else:
+            tech = get_agent_name(a.get("agent_id"))
         if tech not in tech_scores:
             tech_scores[tech] = []
         tech_scores[tech].append(a["percentage"])
@@ -48,7 +53,15 @@ def get_dashboard():
         reverse=True,
     )[:5]
 
-    recent_audits = sorted(audits, key=lambda x: x.get("audited_at", ""), reverse=True)[:10]
+    raw_recent = sorted(audits, key=lambda x: x.get("audited_at", ""), reverse=True)[:10]
+    recent_audits = []
+    for a in raw_recent:
+        technician = a.get("technician")
+        resolved = (
+            technician if technician and technician not in ("Unknown", "", None)
+            else get_agent_name(a.get("agent_id"))
+        )
+        recent_audits.append({**a, "technician": resolved})
 
     return {
         "total_audits": total,

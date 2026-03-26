@@ -1,6 +1,6 @@
 [
   {
-    "audit_id": "983fbc78-9818-4dde-a3a2-a40da35afc2e",
+    "audit_id": "95ecd696-f79d-46d8-b3bd-c22d9d19e670",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691777",
@@ -8,14 +8,23 @@
     "client_name": "In-Telecom",
     "team": "Backups",
     "agent_id": 405,
-    "audited_at": "2026-03-26T09:30:43.877868+00:00",
-    "summary": "The ticket addresses a high-priority issue with multiple VSS Writers failing at Sterling Surgical Hospital. Key strengths include timely first response and specific documentation. Main gaps are in ticket tagging and knowledge base linkage.",
+    "audited_at": "2026-03-26T18:21:19.452255+00:00",
+    "summary": [
+      "The ticket was about multiple VSS Writers in a failed state at Sterling Surgical Hospital's Slidell Main Campus, categorized as a P2 - High priority issue.",
+      "The ticket was assigned to a real agent within the SLA response window and had a specific summary with actionable details.",
+      "The ticket lacked proper categorization completeness and did not have any knowledge base linkage or ticket tags."
+    ],
+    "recommendations": [
+      "Ensure that category_1 is populated to improve categorization completeness.",
+      "Link tickets to relevant knowledge base articles to enhance resolution speed and enable self-service.",
+      "Utilize ticket tags to enable better filtering, trend analysis, and automation triggers."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": 20,
         "max_score": 20,
-        "notes": "Response recorded at 2026-03-25T19:38:49.487, before respondbydate 2026-03-25T19:52:15.353.",
+        "notes": "Response recorded at 2026-03-25T19:38:49.487 before respondbydate 2026-03-25T19:52:15.353.",
         "na": false
       },
       "P2": {
@@ -78,18 +87,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present.",
+        "notes": "No credible upsell signal identified in the ticket.",
         "na": true
       }
     },
     "total_score": 73,
     "max_score": 95,
     "percentage": 76.8,
-    "grade": "Good",
-    "technician": "Sergio Sharma"
+    "grade": "Good"
   },
   {
-    "audit_id": "0ea13624-e180-455f-8de8-0b6892449a70",
+    "audit_id": "0577f6b1-d1ab-4e2c-b273-857f4514bb8d",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691775",
@@ -97,14 +105,23 @@
     "client_name": "RCR Technologies Inc",
     "team": "NOC RMM Urgent",
     "agent_id": 1,
-    "audited_at": "2026-03-26T09:30:48.893770+00:00",
-    "summary": "The ticket involves an error report for RCR Technology Group's MACU-FILESERVER. Key strengths include a specific summary and closed status. Main gaps are in categorization and agent assignment.",
+    "audited_at": "2026-03-26T18:21:29.441159+00:00",
+    "summary": [
+      "The ticket was about an error report for Millstream Area Credit Union's MACU-FILESERVER with a disk space issue. Overall, the ticket quality was mixed with some areas needing improvement.",
+      "The ticket was closed, indicating resolution, and the summary was specific, identifying the client and issue.",
+      "The ticket lacked categorization and tagging, and there was no linkage to a knowledge base article."
+    ],
+    "recommendations": [
+      "Ensure all tickets are categorized properly to aid in reporting and trend analysis.",
+      "Utilize ticket tags to enhance metadata opportunities and improve filtering and automation.",
+      "Link tickets to relevant knowledge base articles to improve resolution speed and enable self-service."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": null,
         "max_score": 20,
-        "notes": "excludefromsla is true, so SLA compliance is not applicable.",
+        "notes": "excludefromsla is true, so this parameter is marked as N/A.",
         "na": true
       },
       "P2": {
@@ -132,14 +149,14 @@
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific, but details are only the raw inbound email with no added technician notes.",
+        "notes": "Summary is specific but details are only the raw inbound email or template with no added technician notes.",
         "na": false
       },
       "P6": {
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": null,
         "max_score": 10,
-        "notes": "excludefromsla is true, so SLA resolution compliance is not applicable.",
+        "notes": "excludefromsla is true, so this parameter is marked as N/A.",
         "na": true
       },
       "P7": {
@@ -167,18 +184,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal is present in the ticket.",
+        "notes": "No credible upsell signal present, so this parameter is marked as N/A.",
         "na": true
       }
     },
     "total_score": 21,
     "max_score": 60,
     "percentage": 35.0,
-    "grade": "Critical",
-    "technician": "Unassigned"
+    "grade": "Critical"
   },
   {
-    "audit_id": "4612262a-63c1-4b1d-842b-5d43af520a40",
+    "audit_id": "c0fac5d6-20c1-4913-bdfa-002dfc44c698",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691773",
@@ -186,8 +202,17 @@
     "client_name": "RCR Technologies Inc",
     "team": "NOC RMM Urgent",
     "agent_id": 1,
-    "audited_at": "2026-03-26T09:30:54.603367+00:00",
-    "summary": "The ticket for RCR Technology Group involved an error report related to a memory issue on the MACU-FILESERVER. Key strengths include a specific summary and closed status, while gaps were found in categorization, agent assignment, and lack of KB linkage.",
+    "audited_at": "2026-03-26T18:21:40.970874+00:00",
+    "summary": [
+      "The ticket was about an error report for Millstream Area Credit Union's MACU-FILESERVER, with a focus on memory performance monitoring.",
+      "The ticket was closed, indicating resolution, and the summary was specific, identifying the client and issue.",
+      "The ticket lacked categorization and tagging, and there was no knowledge base linkage."
+    ],
+    "recommendations": [
+      "Ensure all tickets are categorized properly to improve reporting and trend analysis.",
+      "Encourage linking tickets to relevant knowledge base articles to enhance resolution speed.",
+      "Implement a tagging system to capture metadata for better filtering and analysis."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -207,14 +232,14 @@
         "parameter_name": "Agent and Team Assignment Quality",
         "score": 0,
         "max_score": 15,
-        "notes": "agent_id is 1 and no meaningful team assignment, or ticket has no dateassigned.",
+        "notes": "agent_id = 1 and no meaningful team assignment, or ticket has no dateassigned.",
         "na": false
       },
       "P4": {
         "parameter_name": "Priority and Impact Assessment",
         "score": 6,
         "max_score": 10,
-        "notes": "priority_id is set but impact, urgency, and impactlevel are all 0 (no assessment done).",
+        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0 (no assessment done).",
         "na": false
       },
       "P5": {
@@ -256,18 +281,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal, so not applicable.",
+        "notes": "No credible upsell signal present in the ticket.",
         "na": true
       }
     },
     "total_score": 16,
     "max_score": 60,
     "percentage": 26.7,
-    "grade": "Critical",
-    "technician": "Unassigned"
+    "grade": "Critical"
   },
   {
-    "audit_id": "8ca97916-cdb6-4b07-83d9-228eb815be2b",
+    "audit_id": "2e49b478-590a-4dad-a3b7-cbdf0983c5e3",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691772",
@@ -275,14 +299,23 @@
     "client_name": "RCR Technologies Inc",
     "team": "NOC RMM Urgent",
     "agent_id": 1,
-    "audited_at": "2026-03-26T09:30:58.492810+00:00",
-    "summary": "The ticket involves an error report for RCR Technology Group's MACU-FILESERVER. Key strengths include a specific summary and timely response. Main gaps are in categorization and lack of KB linkage.",
+    "audited_at": "2026-03-26T18:21:48.972645+00:00",
+    "summary": [
+      "The ticket was about an error report for Millstream Area Credit Union's MACU-FILESERVER, with a focus on disk performance issues.",
+      "The ticket was closed, indicating resolution, and the summary was specific and detailed.",
+      "The ticket lacked categorization and tagging, which are important for trend analysis and metadata opportunities."
+    ],
+    "recommendations": [
+      "Ensure all tickets are categorized properly to improve reporting and trend analysis.",
+      "Utilize ticket tags to enhance filtering and automation capabilities.",
+      "Consider linking relevant knowledge base articles to tickets to improve resolution speed."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": null,
         "max_score": 20,
-        "notes": "excludefromsla is true, so SLA compliance is not applicable.",
+        "notes": "excludefromsla is true, so this parameter is not applicable.",
         "na": true
       },
       "P2": {
@@ -303,21 +336,21 @@
         "parameter_name": "Priority and Impact Assessment",
         "score": 6,
         "max_score": 10,
-        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
+        "notes": "priority_id is set to 2, but impact, urgency, and impactlevel are all 0.",
         "na": false
       },
       "P5": {
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific, but details are primarily the raw inbound email without additional technician notes.",
+        "notes": "Summary is specific, but details are primarily the raw inbound email with no added technician notes.",
         "na": false
       },
       "P6": {
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": null,
         "max_score": 10,
-        "notes": "excludefromsla is true, so SLA resolution compliance is not applicable.",
+        "notes": "excludefromsla is true, so this parameter is not applicable.",
         "na": true
       },
       "P7": {
@@ -331,7 +364,7 @@
         "parameter_name": "Knowledge Base Linkage",
         "score": 0,
         "max_score": 5,
-        "notes": "matched_kb_id is 0, indicating no KB article is linked.",
+        "notes": "matched_kb_id = 0, indicating no KB article linked.",
         "na": false
       },
       "P9": {
@@ -345,18 +378,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal is present, so this parameter is not applicable.",
+        "notes": "No credible upsell signal identified, so this parameter is not applicable.",
         "na": true
       }
     },
     "total_score": 21,
     "max_score": 60,
     "percentage": 35.0,
-    "grade": "Critical",
-    "technician": "Unassigned"
+    "grade": "Critical"
   },
   {
-    "audit_id": "aea54a9f-2419-44d8-b9da-94c06354ba88",
+    "audit_id": "8b49aded-1ba1-43e1-be8a-7eda95063df6",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691771",
@@ -364,28 +396,37 @@
     "client_name": "Pritchard Industries Inc",
     "team": "MSP Business Helpdesk",
     "agent_id": 422,
-    "audited_at": "2026-03-26T09:31:03.640676+00:00",
-    "summary": "The ticket involves a laptop issue at Pritchard Industries, assigned to Anil Sharma. Key strengths include timely first response and proper agent assignment. Main gaps are in ticket categorization and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:22:00.634903+00:00",
+    "summary": [
+      "The ticket was about a laptop not working or turning on, categorized under User>Workaround with a priority of 5 - Planning.",
+      "The ticket was assigned to a real agent within the SLA response window, ensuring accountability.",
+      "The ticket lacks a knowledge base linkage and ticket tags, missing opportunities for metadata enrichment and trend analysis."
+    ],
+    "recommendations": [
+      "Ensure that tickets are linked to relevant knowledge base articles to improve resolution speed and enable self-service.",
+      "Encourage the use of ticket tags to enhance filtering, trend analysis, and automation triggers.",
+      "Improve documentation quality by adding technician notes to the ticket details beyond the raw inbound email."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": 20,
         "max_score": 20,
-        "notes": "Response recorded at 2026-03-25T19:35:40.773 before respondbydate 2026-03-25T19:49:26.753.",
+        "notes": "Response recorded on 2026-03-25T19:35:40.773 before respondbydate 2026-03-25T19:49:26.753.",
         "na": false
       },
       "P2": {
         "parameter_name": "Ticket Categorization Completeness",
         "score": 7,
         "max_score": 10,
-        "notes": "Only category_2 is populated with 'User>Workaround' and category_1 is empty.",
+        "notes": "Only category_2 is populated with a meaningful value 'User>Workaround' and category_1 is empty.",
         "na": false
       },
       "P3": {
         "parameter_name": "Agent and Team Assignment Quality",
         "score": 15,
         "max_score": 15,
-        "notes": "Assigned to agent Anil Sharma (agent_id 422) within the SLA response window and team 'MSP Business Helpdesk' is set.",
+        "notes": "Assigned to a real named agent (agent_id = 422) within the SLA response window and a team 'MSP Business Helpdesk' is set.",
         "na": false
       },
       "P4": {
@@ -399,14 +440,14 @@
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific but details are only the raw inbound email with no added technician notes.",
+        "notes": "Summary is specific but details are only the raw inbound email or template with no added technician notes.",
         "na": false
       },
       "P6": {
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": 5,
         "max_score": 10,
-        "notes": "Ticket is still open but fixbydate 2026-03-26T19:34:26.753 has not yet passed.",
+        "notes": "Ticket is still open but fixbydate 2026-03-26T19:34:26.753 has not yet passed at audit time.",
         "na": false
       },
       "P7": {
@@ -420,7 +461,7 @@
         "parameter_name": "Knowledge Base Linkage",
         "score": 0,
         "max_score": 5,
-        "notes": "matched_kb_id is 0, indicating no KB article linked.",
+        "notes": "matched_kb_id = 0 (no KB article linked).",
         "na": false
       },
       "P9": {
@@ -434,18 +475,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present.",
+        "notes": "No credible service-gap signal identified in the ticket.",
         "na": true
       }
     },
     "total_score": 68,
     "max_score": 95,
     "percentage": 71.6,
-    "grade": "Fair",
-    "technician": "Anil Sharma"
+    "grade": "Fair"
   },
   {
-    "audit_id": "df103d83-c62f-468a-ac96-fee6bc7e4a6a",
+    "audit_id": "badfa674-654a-44c0-ac12-621f0dd95ef9",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691770",
@@ -453,14 +493,23 @@
     "client_name": "KRS IT Consulting",
     "team": "NOC RMM Urgent",
     "agent_id": 1,
-    "audited_at": "2026-03-26T09:31:18.052021+00:00",
-    "summary": "The ticket concerns a CPU failure alert for Mercedes-Benz of Nanuet. Key strengths include a specific summary and closed status. Main gaps are in categorization, agent assignment, and lack of KB linkage.",
+    "audited_at": "2026-03-26T18:22:12.647994+00:00",
+    "summary": [
+      "The ticket was about a CPU failure alert for Mercedes-Benz of Nanuet, categorized as Priority 2 - High. Overall, the ticket quality was mixed with some areas needing improvement.",
+      "The ticket had a specific summary and detailed information about the CPU usage and processes, which is a key strength.",
+      "The main quality gap was the lack of categorization and the absence of ticket tags, which are crucial for proper tracking and analysis."
+    ],
+    "recommendations": [
+      "Ensure that all category fields are populated to improve reporting and trend analysis.",
+      "Assign tickets to a real agent promptly to ensure accountability and timely resolution.",
+      "Utilize ticket tags to enhance metadata opportunities and enable better filtering and analysis."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": null,
         "max_score": 20,
-        "notes": "excludefromsla is true, so SLA compliance is not applicable.",
+        "notes": "excludefromsla is true, so this parameter is not applicable.",
         "na": true
       },
       "P2": {
@@ -472,30 +521,30 @@
       },
       "P3": {
         "parameter_name": "Agent and Team Assignment Quality",
-        "score": 0,
+        "score": 5,
         "max_score": 15,
-        "notes": "agent_id = 1 and no meaningful team assignment, or ticket has no dateassigned.",
+        "notes": "Team is set to 'NOC RMM Urgent' but agent_id = 1, indicating it is still bot or auto-assigned.",
         "na": false
       },
       "P4": {
         "parameter_name": "Priority and Impact Assessment",
         "score": 6,
         "max_score": 10,
-        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
+        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0 (no assessment done).",
         "na": false
       },
       "P5": {
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 15,
         "max_score": 15,
-        "notes": "Summary is specific and details contain actionable information beyond the raw alert template.",
+        "notes": "Summary is specific and details contain actionable information about CPU usage and processes.",
         "na": false
       },
       "P6": {
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": null,
         "max_score": 10,
-        "notes": "excludefromsla is true, so SLA compliance is not applicable.",
+        "notes": "excludefromsla is true, so this parameter is not applicable.",
         "na": true
       },
       "P7": {
@@ -523,18 +572,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal is present, so this parameter is not applicable.",
+        "notes": "No credible upsell signal present, so this parameter is not applicable.",
         "na": true
       }
     },
-    "total_score": 21,
+    "total_score": 26,
     "max_score": 60,
-    "percentage": 35.0,
-    "grade": "Critical",
-    "technician": "Unassigned"
+    "percentage": 43.3,
+    "grade": "Poor"
   },
   {
-    "audit_id": "97f15fe3-b46d-4dc4-870d-815174ace208",
+    "audit_id": "6bb8101d-8683-4396-a47d-41f766fc381f",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691769",
@@ -542,14 +590,23 @@
     "client_name": "Telecommunication Technologies Group",
     "team": "NOC RMM Critical",
     "agent_id": 405,
-    "audited_at": "2026-03-26T09:31:23.724106+00:00",
-    "summary": "The ticket involves a critical network element offline issue at Wedgewood Golf & Country Club. Key strengths include timely first response and proper team assignment. Main gaps are in ticket categorization and documentation quality.",
+    "audited_at": "2026-03-26T18:22:25.407623+00:00",
+    "summary": [
+      "The ticket was about a critical network element offline issue at Wedgewood Golf & Country Club, with a focus on SLA compliance and categorization.",
+      "Key strength observed was the timely first response within the SLA window.",
+      "Main quality gap was the lack of ticket tagging and knowledge base linkage."
+    ],
+    "recommendations": [
+      "Ensure all tickets are tagged appropriately to enhance filtering and trend analysis.",
+      "Link tickets to relevant knowledge base articles to improve resolution speed.",
+      "Improve ticket categorization by ensuring category_1 is also populated for better reporting and analysis."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": 20,
         "max_score": 20,
-        "notes": "Response recorded at 2026-03-25T19:34:49.027 before respondbydate 2026-03-25T19:46:37.397.",
+        "notes": "Response recorded at 2026-03-25T19:34:49.027, which is before the respondbydate of 2026-03-25T19:46:37.397.",
         "na": false
       },
       "P2": {
@@ -584,21 +641,21 @@
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": 5,
         "max_score": 10,
-        "notes": "Ticket is still open but fixbydate 2026-03-25T23:31:37.397 has not yet passed.",
+        "notes": "Ticket is still open but fixbydate has not yet passed at audit time.",
         "na": false
       },
       "P7": {
         "parameter_name": "Next Action / Follow-Up Scheduled",
         "score": 0,
         "max_score": 5,
-        "notes": "Ticket is open and nextactivityorappointmentdate 2026-03-25T19:30:00 is in the past.",
+        "notes": "Ticket is open and nextactivityorappointmentdate is set to a past datetime 2026-03-25T19:30:00.",
         "na": false
       },
       "P8": {
         "parameter_name": "Knowledge Base Linkage",
         "score": 0,
         "max_score": 5,
-        "notes": "matched_kb_id is 0, no KB article linked.",
+        "notes": "matched_kb_id is 0, indicating no KB article linked.",
         "na": false
       },
       "P9": {
@@ -612,18 +669,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present.",
+        "notes": "No credible upsell signal present in the ticket.",
         "na": true
       }
     },
     "total_score": 63,
     "max_score": 95,
     "percentage": 66.3,
-    "grade": "Fair",
-    "technician": "Sergio Sharma"
+    "grade": "Fair"
   },
   {
-    "audit_id": "9a5551fc-246e-4ad0-9176-9882b8f9ab1c",
+    "audit_id": "fae71bb1-236e-4bd2-9e11-bbae663171d8",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691766",
@@ -631,8 +687,17 @@
     "client_name": "Atlas Professional Services, Inc.",
     "team": "NOC RMM Urgent",
     "agent_id": 22,
-    "audited_at": "2026-03-26T09:31:31.156180+00:00",
-    "summary": "The ticket addresses a high-priority issue regarding low server system volume free space for Maggi Tax Advisory and Financial Group. Key strengths include timely first response and specific ticket summary. Main gaps are in ticket categorization and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:22:37.989274+00:00",
+    "summary": [
+      "The ticket was about a server system volume free space issue for Maggi Tax Advisory and Financial Group, with a high priority level.",
+      "The ticket was assigned to a real agent and a team within the SLA response window, ensuring accountability.",
+      "The ticket lacks proper categorization completeness and knowledge base linkage, which could hinder resolution efficiency."
+    ],
+    "recommendations": [
+      "Ensure all category fields are properly filled to improve reporting and trend analysis.",
+      "Link relevant knowledge base articles to tickets to enhance resolution speed and self-service.",
+      "Encourage agents to document potential upsell opportunities when credible signals are present."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -652,7 +717,7 @@
         "parameter_name": "Agent and Team Assignment Quality",
         "score": 15,
         "max_score": 15,
-        "notes": "Assigned to agent_id 22 within the SLA response window and team 'NOC RMM Urgent' is set.",
+        "notes": "Assigned to agent_id 22 and team 'NOC RMM Urgent' within the SLA response window.",
         "na": false
       },
       "P4": {
@@ -673,14 +738,14 @@
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": 5,
         "max_score": 10,
-        "notes": "Ticket is still open and fixbydate of 2026-03-26T03:29:34.277 has not yet passed.",
+        "notes": "Ticket is still open but fixbydate of 2026-03-26T03:29:34.277 has not yet passed.",
         "na": false
       },
       "P7": {
         "parameter_name": "Next Action / Follow-Up Scheduled",
         "score": 5,
         "max_score": 5,
-        "notes": "Ticket is open and nextactivityorappointmentdate is set to 2026-03-25T20:00:00, which is in the future.",
+        "notes": "Ticket is open and nextactivityorappointmentdate is set to 2026-03-25T20:00:00, a future datetime.",
         "na": false
       },
       "P8": {
@@ -708,11 +773,10 @@
     "total_score": 68,
     "max_score": 95,
     "percentage": 71.6,
-    "grade": "Fair",
-    "technician": "Simran Tikoo"
+    "grade": "Fair"
   },
   {
-    "audit_id": "fab202f5-d1c0-442f-9385-778341a11bd0",
+    "audit_id": "91d565f4-18ed-44df-bcd6-c374c72c2212",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691764",
@@ -720,14 +784,23 @@
     "client_name": "ITCM",
     "team": "NOC RMM Urgent",
     "agent_id": 405,
-    "audited_at": "2026-03-26T09:31:38.328162+00:00",
-    "summary": "The ticket addresses a stopped service for Preman Roofing, with a focus on ensuring SLA compliance and proper categorization. Key strengths include timely first response and specific documentation, while gaps are noted in categorization completeness and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:22:47.522609+00:00",
+    "summary": [
+      "The ticket was about a service DPS stopped alert for Preman Roofing, with a low priority set.",
+      "The ticket was assigned to a real agent within the SLA response window and had a team set.",
+      "The ticket lacked proper categorization completeness and did not have any knowledge base linkage."
+    ],
+    "recommendations": [
+      "Ensure that category_1 is populated to improve categorization completeness.",
+      "Link relevant knowledge base articles to tickets to enhance resolution speed and self-service.",
+      "Consider adding relevant tags to tickets to enable better filtering and trend analysis."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": 20,
         "max_score": 20,
-        "notes": "Response recorded at 2026-03-25T19:31:31.893, before respondbydate 2026-03-25T19:39:17.307.",
+        "notes": "Response recorded at 2026-03-25T19:31:31.893 before respondbydate 2026-03-25T19:39:17.307.",
         "na": false
       },
       "P2": {
@@ -753,9 +826,9 @@
       },
       "P5": {
         "parameter_name": "Ticket Summary and Documentation Quality",
-        "score": 15,
+        "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific and details contain actionable information beyond the raw alert template.",
+        "notes": "Summary is specific but details are only the raw inbound email with no added technician notes.",
         "na": false
       },
       "P6": {
@@ -769,7 +842,7 @@
         "parameter_name": "Next Action / Follow-Up Scheduled",
         "score": 5,
         "max_score": 5,
-        "notes": "Ticket is open and nextactivityorappointmentdate is set to 2026-03-25T20:30:00, a future datetime.",
+        "notes": "Ticket is open and nextactivityorappointmentdate is set to a future datetime 2026-03-25T20:30:00.",
         "na": false
       },
       "P8": {
@@ -790,18 +863,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present.",
+        "notes": "No credible upsell signal present in the ticket.",
         "na": true
       }
     },
-    "total_score": 73,
+    "total_score": 68,
     "max_score": 95,
-    "percentage": 76.8,
-    "grade": "Good",
-    "technician": "Sergio Sharma"
+    "percentage": 71.6,
+    "grade": "Fair"
   },
   {
-    "audit_id": "8960b3d8-725b-4465-8963-98f7cee5ac16",
+    "audit_id": "e3638d1a-588a-4f03-bda5-51d664b58fc0",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691763",
@@ -809,8 +881,17 @@
     "client_name": "ITCM",
     "team": "NOC RMM Urgent",
     "agent_id": 405,
-    "audited_at": "2026-03-26T09:31:44.778797+00:00",
-    "summary": "The ticket addresses a stopped QuickBooks service for Preman Roofing. Key strengths include timely first response and specific summary documentation. Main gaps are in ticket categorization and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:22:57.800645+00:00",
+    "summary": [
+      "The ticket was about a stopped QuickBooksDB33 service for Preman Roofing, with a low priority assigned.",
+      "The ticket was assigned to a real agent within the SLA response window, ensuring accountability.",
+      "The ticket lacks proper categorization and knowledge base linkage, which could hinder resolution efficiency."
+    ],
+    "recommendations": [
+      "Ensure all category fields are appropriately filled to improve reporting and trend analysis.",
+      "Link tickets to relevant knowledge base articles to enhance resolution speed and self-service capabilities.",
+      "Encourage technicians to add more detailed notes to the ticket details for better documentation quality."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -823,14 +904,14 @@
         "parameter_name": "Ticket Categorization Completeness",
         "score": 7,
         "max_score": 10,
-        "notes": "Only category_2 is populated with 'Server>DC-DIAG', category_1 is empty.",
+        "notes": "Only category_2 is populated with 'Server>DC-DIAG', while category_1 is empty.",
         "na": false
       },
       "P3": {
         "parameter_name": "Agent and Team Assignment Quality",
         "score": 15,
         "max_score": 15,
-        "notes": "Assigned to agent_id 405 and team 'NOC RMM Urgent' within the SLA response window.",
+        "notes": "Assigned to agent_id 405 within the SLA response window and team 'NOC RMM Urgent' is set.",
         "na": false
       },
       "P4": {
@@ -844,7 +925,7 @@
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific, but details are primarily the raw inbound email with no added technician notes.",
+        "notes": "Summary is specific, but details are mostly the raw inbound email with no added technician notes.",
         "na": false
       },
       "P6": {
@@ -865,7 +946,7 @@
         "parameter_name": "Knowledge Base Linkage",
         "score": 0,
         "max_score": 5,
-        "notes": "matched_kb_id is 0, indicating no KB article linked.",
+        "notes": "matched_kb_id is 0, indicating no KB article is linked.",
         "na": false
       },
       "P9": {
@@ -879,18 +960,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal identified.",
+        "notes": "No credible upsell signal present in the ticket.",
         "na": true
       }
     },
     "total_score": 68,
     "max_score": 95,
     "percentage": 71.6,
-    "grade": "Fair",
-    "technician": "Sergio Sharma"
+    "grade": "Fair"
   },
   {
-    "audit_id": "0361d7f9-444f-4e07-a82e-54b82968fa36",
+    "audit_id": "31718771-7de2-4944-9742-28448adb9fd6",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691762",
@@ -898,14 +978,23 @@
     "client_name": "Pritchard Industries Inc",
     "team": "MSP Business Helpdesk",
     "agent_id": 314,
-    "audited_at": "2026-03-26T09:31:51.594272+00:00",
-    "summary": "The ticket addresses a security threat detected by Microsoft 365 Defender for Pritchard Industries. Key strengths include timely first response and proper agent assignment. Main gaps are in ticket categorization and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:23:07.978064+00:00",
+    "summary": [
+      "The ticket was about a security threat detected by Microsoft 365 Defender with moderate priority. Overall, the ticket had a mix of strengths and weaknesses in quality.",
+      "Key strength observed was the assignment to a real agent and a team within the SLA response window.",
+      "Main quality gap was the lack of ticket tagging and knowledge base linkage, which are important for trend analysis and resolution speed."
+    ],
+    "recommendations": [
+      "Ensure ticket tags are populated to enable better filtering and trend analysis.",
+      "Link tickets to relevant knowledge base articles to improve resolution speed and self-service.",
+      "Improve documentation quality by adding technician notes to the details section beyond the raw alert template."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": 20,
         "max_score": 20,
-        "notes": "Response recorded at 2026-03-25T19:28:57.56, before respondbydate 2026-03-25T19:39:13.193.",
+        "notes": "Response recorded at 2026-03-25T19:28:57.56 before respondbydate 2026-03-25T19:39:13.193.",
         "na": false
       },
       "P2": {
@@ -968,18 +1057,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present.",
+        "notes": "No credible upsell signal detected in the ticket.",
         "na": true
       }
     },
     "total_score": 66,
     "max_score": 95,
     "percentage": 69.5,
-    "grade": "Fair",
-    "technician": "Mohit Kumar"
+    "grade": "Fair"
   },
   {
-    "audit_id": "ea05a2d4-9331-4f56-a36c-88e881da98dc",
+    "audit_id": "d93c9bc5-f3c9-4b22-8ee5-03a625923b8a",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691761",
@@ -987,14 +1075,23 @@
     "client_name": "Pritchard Industries Inc",
     "team": "MSP Business Helpdesk",
     "agent_id": 380,
-    "audited_at": "2026-03-26T09:31:58.296576+00:00",
-    "summary": "The ticket involves granting full access to the utilities inbox for Pritchard Industries Inc. Key strengths include timely first response and proper agent assignment. Main gaps are in ticket categorization and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:23:16.694480+00:00",
+    "summary": [
+      "The ticket was about providing full access to the utilities inbox for Shana Williams at Pritchard Industries Inc, with a priority of 5 - Planning.",
+      "The ticket was assigned to a real agent, Salem Das, within the SLA response window, ensuring accountability.",
+      "The ticket lacks proper categorization in category_1 and has no knowledge base linkage or ticket tags."
+    ],
+    "recommendations": [
+      "Ensure that category_1 is populated to improve ticket categorization completeness.",
+      "Link relevant knowledge base articles to tickets to enhance resolution speed and self-service.",
+      "Utilize ticket tags to enable better filtering and trend analysis."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": 20,
         "max_score": 20,
-        "notes": "Response recorded at 2026-03-25T19:28:25.267 before respondbydate 2026-03-25T19:39:12.523.",
+        "notes": "Response recorded on 2026-03-25T19:28:25.267 before respondbydate 2026-03-25T19:39:12.523.",
         "na": false
       },
       "P2": {
@@ -1057,18 +1154,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present.",
+        "notes": "No credible upsell signal present in the ticket.",
         "na": true
       }
     },
     "total_score": 63,
     "max_score": 95,
     "percentage": 66.3,
-    "grade": "Fair",
-    "technician": "Salem Das"
+    "grade": "Fair"
   },
   {
-    "audit_id": "fd8f0ac2-5a89-4858-b212-6994322adc5b",
+    "audit_id": "7724c006-33ca-450b-baac-c74cc6ff21ef",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691759",
@@ -1076,275 +1172,17 @@
     "client_name": "In-Telecom",
     "team": "NOC RMM Urgent",
     "agent_id": 1,
-    "audited_at": "2026-03-26T09:32:04.926996+00:00",
-    "summary": "The ticket involves multiple monitoring services down at Azure for Point Eight Power Company. Key strengths include timely response and closure, while gaps are evident in categorization and lack of knowledge base linkage.",
-    "scores": {
-      "P1": {
-        "parameter_name": "SLA First Response Compliance",
-        "score": null,
-        "max_score": 20,
-        "notes": "excludefromsla is true, so this parameter is marked as N/A.",
-        "na": true
-      },
-      "P2": {
-        "parameter_name": "Ticket Categorization Completeness",
-        "score": 0,
-        "max_score": 10,
-        "notes": "All category fields (category_1 through category_4) are empty strings.",
-        "na": false
-      },
-      "P3": {
-        "parameter_name": "Agent and Team Assignment Quality",
-        "score": 0,
-        "max_score": 15,
-        "notes": "agent_id = 1 and no meaningful team assignment, or ticket has no dateassigned.",
-        "na": false
-      },
-      "P4": {
-        "parameter_name": "Priority and Impact Assessment",
-        "score": 6,
-        "max_score": 10,
-        "notes": "priority_id is set but impact, urgency, and impactlevel are all 0 (no assessment done).",
-        "na": false
-      },
-      "P5": {
-        "parameter_name": "Ticket Summary and Documentation Quality",
-        "score": 10,
-        "max_score": 15,
-        "notes": "Summary is specific but details are only the raw inbound email or template with no added technician notes.",
-        "na": false
-      },
-      "P6": {
-        "parameter_name": "SLA Resolution / Fix-By Compliance",
-        "score": null,
-        "max_score": 10,
-        "notes": "excludefromsla is true, so this parameter is marked as N/A.",
-        "na": true
-      },
-      "P7": {
-        "parameter_name": "Next Action / Follow-Up Scheduled",
-        "score": null,
-        "max_score": 5,
-        "notes": "Ticket is closed, so next action is not required.",
-        "na": true
-      },
-      "P8": {
-        "parameter_name": "Knowledge Base Linkage",
-        "score": 0,
-        "max_score": 5,
-        "notes": "matched_kb_id = 0 (no KB article linked).",
-        "na": false
-      },
-      "P9": {
-        "parameter_name": "Ticket Tagging",
-        "score": 0,
-        "max_score": 5,
-        "notes": "ticket_tags is an empty string.",
-        "na": false
-      },
-      "P10": {
-        "parameter_name": "Upsell / Strategic Opportunity Capture",
-        "score": null,
-        "max_score": 5,
-        "notes": "No credible upsell signal is present, so this parameter is marked as N/A.",
-        "na": true
-      }
-    },
-    "total_score": 16,
-    "max_score": 60,
-    "percentage": 26.7,
-    "grade": "Critical",
-    "technician": "Unassigned"
-  },
-  {
-    "audit_id": "a725b615-ad72-4df3-998f-3ad6fc9ada89",
-    "source": "ai",
-    "audit_type": "ticket",
-    "ticket_id": "691758",
-    "ticket_title": "RCR Tech | Ticket # 40454 | Normal | RCR Technology Group | Error report - Millstream Area Credit Union, Western Ave, MA",
-    "client_name": "RCR Technologies Inc",
-    "team": "NOC RMM Urgent",
-    "agent_id": 1,
-    "audited_at": "2026-03-26T09:32:11.140667+00:00",
-    "summary": "The ticket addresses an error report for RCR Technology Group's MACU-FILESERVER. Key strengths include timely response and closure, while gaps are evident in categorization and tagging.",
-    "scores": {
-      "P1": {
-        "parameter_name": "SLA First Response Compliance",
-        "score": null,
-        "max_score": 20,
-        "notes": "excludefromsla is true, marking this parameter as N/A.",
-        "na": true
-      },
-      "P2": {
-        "parameter_name": "Ticket Categorization Completeness",
-        "score": 0,
-        "max_score": 10,
-        "notes": "All category fields (category_1 through category_4) are empty strings.",
-        "na": false
-      },
-      "P3": {
-        "parameter_name": "Agent and Team Assignment Quality",
-        "score": 5,
-        "max_score": 15,
-        "notes": "Team is set to 'NOC RMM Urgent' but agent_id = 1, indicating auto-assignment.",
-        "na": false
-      },
-      "P4": {
-        "parameter_name": "Priority and Impact Assessment",
-        "score": 6,
-        "max_score": 10,
-        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
-        "na": false
-      },
-      "P5": {
-        "parameter_name": "Ticket Summary and Documentation Quality",
-        "score": 10,
-        "max_score": 15,
-        "notes": "Summary is specific but details are only the raw inbound email or template with no added technician notes.",
-        "na": false
-      },
-      "P6": {
-        "parameter_name": "SLA Resolution / Fix-By Compliance",
-        "score": null,
-        "max_score": 10,
-        "notes": "excludefromsla is true, marking this parameter as N/A.",
-        "na": true
-      },
-      "P7": {
-        "parameter_name": "Next Action / Follow-Up Scheduled",
-        "score": null,
-        "max_score": 5,
-        "notes": "Ticket is closed, marking this parameter as N/A.",
-        "na": true
-      },
-      "P8": {
-        "parameter_name": "Knowledge Base Linkage",
-        "score": 0,
-        "max_score": 5,
-        "notes": "matched_kb_id = 0, indicating no KB article linked.",
-        "na": false
-      },
-      "P9": {
-        "parameter_name": "Ticket Tagging",
-        "score": 0,
-        "max_score": 5,
-        "notes": "ticket_tags is an empty string.",
-        "na": false
-      },
-      "P10": {
-        "parameter_name": "Upsell / Strategic Opportunity Capture",
-        "score": null,
-        "max_score": 5,
-        "notes": "No credible upsell signal present, marking this parameter as N/A.",
-        "na": true
-      }
-    },
-    "total_score": 21,
-    "max_score": 60,
-    "percentage": 35.0,
-    "grade": "Critical",
-    "technician": "Unassigned"
-  },
-  {
-    "audit_id": "e798ffb1-fa82-4f3d-b6bb-029adf0848f3",
-    "source": "ai",
-    "audit_type": "ticket",
-    "ticket_id": "691757",
-    "ticket_title": "RCR Tech | Ticket # 40452 | Normal | RCR Technology Group | Error report - Millstream Area Credit Union, Western Ave, MA",
-    "client_name": "RCR Technologies Inc",
-    "team": "NOC RMM Urgent",
-    "agent_id": 1,
-    "audited_at": "2026-03-26T09:32:18.075052+00:00",
-    "summary": "The ticket involves an error report for RCR Technology Group's MACU-FILESERVER. Key strengths include a specific summary and closed status. Main gaps are in categorization, agent assignment, and lack of KB linkage.",
-    "scores": {
-      "P1": {
-        "parameter_name": "SLA First Response Compliance",
-        "score": null,
-        "max_score": 20,
-        "notes": "excludefromsla is true, marking as N/A.",
-        "na": true
-      },
-      "P2": {
-        "parameter_name": "Ticket Categorization Completeness",
-        "score": 0,
-        "max_score": 10,
-        "notes": "All category fields (category_1 through category_4) are empty strings.",
-        "na": false
-      },
-      "P3": {
-        "parameter_name": "Agent and Team Assignment Quality",
-        "score": 5,
-        "max_score": 15,
-        "notes": "Team is set to 'NOC RMM Urgent' but agent_id = 1, indicating auto-assignment.",
-        "na": false
-      },
-      "P4": {
-        "parameter_name": "Priority and Impact Assessment",
-        "score": 6,
-        "max_score": 10,
-        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
-        "na": false
-      },
-      "P5": {
-        "parameter_name": "Ticket Summary and Documentation Quality",
-        "score": 10,
-        "max_score": 15,
-        "notes": "Summary is specific but details are only the raw inbound email or template.",
-        "na": false
-      },
-      "P6": {
-        "parameter_name": "SLA Resolution / Fix-By Compliance",
-        "score": null,
-        "max_score": 10,
-        "notes": "excludefromsla is true, marking as N/A.",
-        "na": true
-      },
-      "P7": {
-        "parameter_name": "Next Action / Follow-Up Scheduled",
-        "score": null,
-        "max_score": 5,
-        "notes": "Ticket is closed, marking as N/A.",
-        "na": true
-      },
-      "P8": {
-        "parameter_name": "Knowledge Base Linkage",
-        "score": 0,
-        "max_score": 5,
-        "notes": "matched_kb_id = 0, no KB article linked.",
-        "na": false
-      },
-      "P9": {
-        "parameter_name": "Ticket Tagging",
-        "score": 0,
-        "max_score": 5,
-        "notes": "ticket_tags is an empty string.",
-        "na": false
-      },
-      "P10": {
-        "parameter_name": "Upsell / Strategic Opportunity Capture",
-        "score": null,
-        "max_score": 5,
-        "notes": "No credible upsell signal, marking as N/A.",
-        "na": true
-      }
-    },
-    "total_score": 21,
-    "max_score": 60,
-    "percentage": 35.0,
-    "grade": "Critical",
-    "technician": "Unassigned"
-  },
-  {
-    "audit_id": "5296ea7e-f321-4ed1-a3e7-f7d376e7c4a0",
-    "source": "ai",
-    "audit_type": "ticket",
-    "ticket_id": "691756",
-    "ticket_title": "RCR Tech | Ticket # 40453 | Normal | RCR Technology Group | Error report - Millstream Area Credit Union, Western Ave, MA",
-    "client_name": "RCR Technologies Inc",
-    "team": "NOC RMM Urgent",
-    "agent_id": 1,
-    "audited_at": "2026-03-26T09:32:23.959831+00:00",
-    "summary": "The ticket involves an error report for RCR Technology Group's MACU-FILESERVER. Key strengths include a specific summary and closed status. Main gaps are in categorization, agent assignment, and lack of KB linkage.",
+    "audited_at": "2026-03-26T18:23:26.878506+00:00",
+    "summary": [
+      "The ticket was about multiple monitoring services being down at Azure for Point Eight Power Company, with a priority of P2 - High.",
+      "The ticket was closed, indicating resolution, and the priority was correctly set to P2.",
+      "The ticket lacked categorization and tagging, and no knowledge base article was linked."
+    ],
+    "recommendations": [
+      "Ensure that all tickets have appropriate categories set to improve reporting and trend analysis.",
+      "Encourage linking relevant knowledge base articles to tickets to aid in faster resolution.",
+      "Implement a process to ensure tickets are tagged appropriately for better filtering and analysis."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -1364,21 +1202,21 @@
         "parameter_name": "Agent and Team Assignment Quality",
         "score": 5,
         "max_score": 15,
-        "notes": "Team is set to 'NOC RMM Urgent' but agent_id = 1, indicating auto-assignment.",
+        "notes": "Team is set to 'NOC RMM Urgent' but agent_id is 1, indicating auto-assignment.",
         "na": false
       },
       "P4": {
         "parameter_name": "Priority and Impact Assessment",
         "score": 6,
         "max_score": 10,
-        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
+        "notes": "priority_id is set to 2, but impact, urgency, and impactlevel are all 0.",
         "na": false
       },
       "P5": {
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific, but details are only the raw inbound email with no added technician notes.",
+        "notes": "Summary is specific but details are mostly the raw inbound email with no added technician notes.",
         "na": false
       },
       "P6": {
@@ -1413,27 +1251,229 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal is present, so Upsell / Strategic Opportunity Capture is not applicable.",
+        "notes": "No credible upsell signal, so Upsell / Strategic Opportunity Capture is not applicable.",
         "na": true
       }
     },
     "total_score": 21,
     "max_score": 60,
     "percentage": 35.0,
-    "grade": "Critical",
-    "technician": "Unassigned"
+    "grade": "Critical"
   },
   {
-    "audit_id": "4f983f5d-a9e6-40d0-8f88-adef7a0a9904",
+    "audit_id": "7fb1c14d-4a15-4d0f-b5e6-aa9e1a1059db",
     "source": "ai",
     "audit_type": "ticket",
-    "ticket_id": "691755",
-    "ticket_title": "KRS IT | Ticket # 396299 | Priority 2 - High | Mercedes-Benz of Nanuet | Alert: CPU on MBNNANDC01 is Failed",
-    "client_name": "KRS IT Consulting",
+    "ticket_id": "691758",
+    "ticket_title": "RCR Tech | Ticket # 40454 | Normal | RCR Technology Group | Error report - Millstream Area Credit Union, Western Ave, MA",
+    "client_name": "RCR Technologies Inc",
     "team": "NOC RMM Urgent",
     "agent_id": 1,
-    "audited_at": "2026-03-26T09:32:36.813139+00:00",
-    "summary": "The ticket addresses a CPU failure alert for Mercedes-Benz of Nanuet. Key strengths include a specific summary and closed status. Main gaps are in categorization and agent assignment.",
+    "audited_at": "2026-03-26T18:23:39.102841+00:00",
+    "summary": [
+      "The ticket was about an error report for Millstream Area Credit Union's MACU-FILESERVER, with a focus on disk performance issues.",
+      "The ticket was closed, indicating resolution, and the summary was specific and detailed.",
+      "The ticket lacked proper categorization and tagging, and there was no knowledge base linkage."
+    ],
+    "recommendations": [
+      "Ensure that all tickets have meaningful categories set to improve reporting and trend analysis.",
+      "Encourage linking tickets to relevant knowledge base articles to enhance resolution speed and self-service.",
+      "Implement a process to consistently apply relevant tags to tickets for better filtering and analysis."
+    ],
+    "scores": {
+      "P1": {
+        "parameter_name": "SLA First Response Compliance",
+        "score": null,
+        "max_score": 20,
+        "notes": "excludefromsla is true, so this parameter is not applicable.",
+        "na": true
+      },
+      "P2": {
+        "parameter_name": "Ticket Categorization Completeness",
+        "score": 0,
+        "max_score": 10,
+        "notes": "All category fields (category_1 through category_4) are empty strings.",
+        "na": false
+      },
+      "P3": {
+        "parameter_name": "Agent and Team Assignment Quality",
+        "score": 5,
+        "max_score": 15,
+        "notes": "Team is set to 'NOC RMM Urgent' but agent_id = 1, indicating auto-assignment.",
+        "na": false
+      },
+      "P4": {
+        "parameter_name": "Priority and Impact Assessment",
+        "score": 6,
+        "max_score": 10,
+        "notes": "priority_id is set to 2, but impact, urgency, and impactlevel are all 0.",
+        "na": false
+      },
+      "P5": {
+        "parameter_name": "Ticket Summary and Documentation Quality",
+        "score": 10,
+        "max_score": 15,
+        "notes": "Summary is specific, but details are primarily the raw inbound email with no added technician notes.",
+        "na": false
+      },
+      "P6": {
+        "parameter_name": "SLA Resolution / Fix-By Compliance",
+        "score": null,
+        "max_score": 10,
+        "notes": "excludefromsla is true, so this parameter is not applicable.",
+        "na": true
+      },
+      "P7": {
+        "parameter_name": "Next Action / Follow-Up Scheduled",
+        "score": null,
+        "max_score": 5,
+        "notes": "Ticket is closed, so next action is not required.",
+        "na": true
+      },
+      "P8": {
+        "parameter_name": "Knowledge Base Linkage",
+        "score": 0,
+        "max_score": 5,
+        "notes": "matched_kb_id = 0, indicating no KB article linked.",
+        "na": false
+      },
+      "P9": {
+        "parameter_name": "Ticket Tagging",
+        "score": 0,
+        "max_score": 5,
+        "notes": "ticket_tags is an empty string.",
+        "na": false
+      },
+      "P10": {
+        "parameter_name": "Upsell / Strategic Opportunity Capture",
+        "score": null,
+        "max_score": 5,
+        "notes": "No credible upsell signal present in the ticket.",
+        "na": true
+      }
+    },
+    "total_score": 21,
+    "max_score": 60,
+    "percentage": 35.0,
+    "grade": "Critical"
+  },
+  {
+    "audit_id": "b825e7e2-4f48-43e3-b0b6-90bf600d23ca",
+    "source": "ai",
+    "audit_type": "ticket",
+    "ticket_id": "691757",
+    "ticket_title": "RCR Tech | Ticket # 40452 | Normal | RCR Technology Group | Error report - Millstream Area Credit Union, Western Ave, MA",
+    "client_name": "RCR Technologies Inc",
+    "team": "NOC RMM Urgent",
+    "agent_id": 1,
+    "audited_at": "2026-03-26T18:24:00.203119+00:00",
+    "summary": [
+      "The ticket was about an error report for Millstream Area Credit Union's MACU-FILESERVER, with a focus on memory performance monitoring.",
+      "The ticket was closed, indicating resolution, and the summary was specific, identifying the client and issue.",
+      "The ticket lacked categorization and tagging, which are important for trend analysis and metadata."
+    ],
+    "recommendations": [
+      "Ensure that all tickets are categorized properly to aid in reporting and analysis.",
+      "Encourage agents to add relevant tags to tickets for better filtering and automation.",
+      "Consider linking tickets to knowledge base articles to improve resolution speed and self-service."
+    ],
+    "scores": {
+      "P1": {
+        "parameter_name": "SLA First Response Compliance",
+        "score": null,
+        "max_score": 20,
+        "notes": "excludefromsla is true, so SLA First Response Compliance is not applicable.",
+        "na": true
+      },
+      "P2": {
+        "parameter_name": "Ticket Categorization Completeness",
+        "score": 0,
+        "max_score": 10,
+        "notes": "All category fields (category_1 through category_4) are empty strings.",
+        "na": false
+      },
+      "P3": {
+        "parameter_name": "Agent and Team Assignment Quality",
+        "score": 5,
+        "max_score": 15,
+        "notes": "Team is set to 'NOC RMM Urgent' but agent_id is 1, indicating auto-assignment.",
+        "na": false
+      },
+      "P4": {
+        "parameter_name": "Priority and Impact Assessment",
+        "score": 6,
+        "max_score": 10,
+        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
+        "na": false
+      },
+      "P5": {
+        "parameter_name": "Ticket Summary and Documentation Quality",
+        "score": 10,
+        "max_score": 15,
+        "notes": "Summary is specific but details are primarily the raw inbound email with no added technician notes.",
+        "na": false
+      },
+      "P6": {
+        "parameter_name": "SLA Resolution / Fix-By Compliance",
+        "score": null,
+        "max_score": 10,
+        "notes": "excludefromsla is true, so SLA Resolution / Fix-By Compliance is not applicable.",
+        "na": true
+      },
+      "P7": {
+        "parameter_name": "Next Action / Follow-Up Scheduled",
+        "score": null,
+        "max_score": 5,
+        "notes": "Ticket is closed, so Next Action / Follow-Up Scheduled is not applicable.",
+        "na": true
+      },
+      "P8": {
+        "parameter_name": "Knowledge Base Linkage",
+        "score": 0,
+        "max_score": 5,
+        "notes": "matched_kb_id is 0, indicating no KB article linked.",
+        "na": false
+      },
+      "P9": {
+        "parameter_name": "Ticket Tagging",
+        "score": 0,
+        "max_score": 5,
+        "notes": "ticket_tags is an empty string.",
+        "na": false
+      },
+      "P10": {
+        "parameter_name": "Upsell / Strategic Opportunity Capture",
+        "score": null,
+        "max_score": 5,
+        "notes": "No credible upsell signal present, so Upsell / Strategic Opportunity Capture is not applicable.",
+        "na": true
+      }
+    },
+    "total_score": 21,
+    "max_score": 60,
+    "percentage": 35.0,
+    "grade": "Critical"
+  },
+  {
+    "audit_id": "b1999c57-121a-4476-9f62-54b022dcf15f",
+    "source": "ai",
+    "audit_type": "ticket",
+    "ticket_id": "691756",
+    "ticket_title": "RCR Tech | Ticket # 40453 | Normal | RCR Technology Group | Error report - Millstream Area Credit Union, Western Ave, MA",
+    "client_name": "RCR Technologies Inc",
+    "team": "NOC RMM Urgent",
+    "agent_id": 1,
+    "audited_at": "2026-03-26T18:24:08.435969+00:00",
+    "summary": [
+      "The ticket was about an error report for Millstream Area Credit Union's MACU-FILESERVER, with a focus on processor queue issues.",
+      "The ticket was closed, indicating resolution, and the summary was specific and detailed.",
+      "The ticket lacked proper categorization and tagging, and there was no knowledge base linkage."
+    ],
+    "recommendations": [
+      "Ensure all category fields are populated to improve reporting and trend analysis.",
+      "Encourage linking tickets to relevant knowledge base articles to enhance resolution speed.",
+      "Implement a tagging system to capture metadata and enable better filtering and analysis."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -1465,276 +1505,9 @@
       },
       "P5": {
         "parameter_name": "Ticket Summary and Documentation Quality",
-        "score": 15,
-        "max_score": 15,
-        "notes": "Summary is specific and details contain actionable information about the CPU failure.",
-        "na": false
-      },
-      "P6": {
-        "parameter_name": "SLA Resolution / Fix-By Compliance",
-        "score": null,
-        "max_score": 10,
-        "notes": "excludefromsla is true, so SLA resolution compliance is not applicable.",
-        "na": true
-      },
-      "P7": {
-        "parameter_name": "Next Action / Follow-Up Scheduled",
-        "score": null,
-        "max_score": 5,
-        "notes": "Ticket is closed, so next action scheduling is not applicable.",
-        "na": true
-      },
-      "P8": {
-        "parameter_name": "Knowledge Base Linkage",
-        "score": 0,
-        "max_score": 5,
-        "notes": "matched_kb_id is 0, indicating no KB article is linked.",
-        "na": false
-      },
-      "P9": {
-        "parameter_name": "Ticket Tagging",
-        "score": 0,
-        "max_score": 5,
-        "notes": "ticket_tags is an empty string.",
-        "na": false
-      },
-      "P10": {
-        "parameter_name": "Upsell / Strategic Opportunity Capture",
-        "score": null,
-        "max_score": 5,
-        "notes": "No credible upsell signal is present in the ticket.",
-        "na": true
-      }
-    },
-    "total_score": 26,
-    "max_score": 60,
-    "percentage": 43.3,
-    "grade": "Poor",
-    "technician": "Unassigned"
-  },
-  {
-    "audit_id": "d95a0e9e-4ae0-41fe-b918-22f853d70d1a",
-    "source": "ai",
-    "audit_type": "ticket",
-    "ticket_id": "691753",
-    "ticket_title": "Worked on Quests Tickets- Kept Under Monitor",
-    "client_name": "IT by Design",
-    "team": "MSP Business Helpdesk",
-    "agent_id": 330,
-    "audited_at": "2026-03-26T09:32:44.431473+00:00",
-    "summary": "The ticket involves monitoring Quest tickets for IT by Design. Key strengths include timely first response and proper team assignment. Main gaps are in documentation quality and lack of categorization.",
-    "scores": {
-      "P1": {
-        "parameter_name": "SLA First Response Compliance",
-        "score": 20,
-        "max_score": 20,
-        "notes": "Response recorded at 2026-03-25T19:18:03.93, which is before the respondbydate of 2026-03-25T19:32:41.517.",
-        "na": false
-      },
-      "P2": {
-        "parameter_name": "Ticket Categorization Completeness",
-        "score": 7,
-        "max_score": 10,
-        "notes": "Only category_2 is populated with 'Reports>Documentation' and category_1 is empty.",
-        "na": false
-      },
-      "P3": {
-        "parameter_name": "Agent and Team Assignment Quality",
-        "score": 15,
-        "max_score": 15,
-        "notes": "Assigned to agent_id 330 within the SLA response window and team 'MSP Business Helpdesk' is set.",
-        "na": false
-      },
-      "P4": {
-        "parameter_name": "Priority and Impact Assessment",
-        "score": 6,
-        "max_score": 10,
-        "notes": "priority_id is set to 3 but impact, urgency, and impactlevel are all 0.",
-        "na": false
-      },
-      "P5": {
-        "parameter_name": "Ticket Summary and Documentation Quality",
-        "score": 5,
-        "max_score": 15,
-        "notes": "Summary and details are identical and generic: 'Worked on Quests Tickets- Kept Under Monitor'.",
-        "na": false
-      },
-      "P6": {
-        "parameter_name": "SLA Resolution / Fix-By Compliance",
-        "score": 5,
-        "max_score": 10,
-        "notes": "Ticket is still open and fixbydate of 2026-03-26T19:17:42.737 has not yet passed.",
-        "na": false
-      },
-      "P7": {
-        "parameter_name": "Next Action / Follow-Up Scheduled",
-        "score": 0,
-        "max_score": 5,
-        "notes": "Ticket is on hold and nextactivityorappointmentdate is not set.",
-        "na": false
-      },
-      "P8": {
-        "parameter_name": "Knowledge Base Linkage",
-        "score": 0,
-        "max_score": 5,
-        "notes": "matched_kb_id is 0, indicating no KB article linked.",
-        "na": false
-      },
-      "P9": {
-        "parameter_name": "Ticket Tagging",
-        "score": 0,
-        "max_score": 5,
-        "notes": "ticket_tags is an empty string.",
-        "na": false
-      },
-      "P10": {
-        "parameter_name": "Upsell / Strategic Opportunity Capture",
-        "score": null,
-        "max_score": 5,
-        "notes": "No credible upsell signal present in the ticket.",
-        "na": true
-      }
-    },
-    "total_score": 58,
-    "max_score": 95,
-    "percentage": 61.1,
-    "grade": "Fair",
-    "technician": "Samara Chawla"
-  },
-  {
-    "audit_id": "abe085c8-6062-4109-a73a-a5bf922769f1",
-    "source": "ai",
-    "audit_type": "ticket",
-    "ticket_id": "691752",
-    "ticket_title": "Incident INC0091430 | Priority: 4 - Low | Re: Laptop not working or turning on again",
-    "client_name": "Pritchard Industries Inc",
-    "team": "MSP Business Helpdesk",
-    "agent_id": 330,
-    "audited_at": "2026-03-26T09:32:49.803121+00:00",
-    "summary": "The ticket involves a low-priority incident regarding a laptop not working, assigned to Samara Chawla. Key strengths include timely first response and proper agent assignment. Main gaps are in ticket categorization and lack of knowledge base linkage.",
-    "scores": {
-      "P1": {
-        "parameter_name": "SLA First Response Compliance",
-        "score": 20,
-        "max_score": 20,
-        "notes": "Response recorded at 2026-03-25T19:18:45.487 before respondbydate 2026-03-25T19:30:36.16.",
-        "na": false
-      },
-      "P2": {
-        "parameter_name": "Ticket Categorization Completeness",
-        "score": 7,
-        "max_score": 10,
-        "notes": "Only category_2 is populated with 'User>Workaround' and category_1 is empty.",
-        "na": false
-      },
-      "P3": {
-        "parameter_name": "Agent and Team Assignment Quality",
-        "score": 15,
-        "max_score": 15,
-        "notes": "Assigned to agent Samara Chawla (agent_id 330) within the SLA response window and team 'MSP Business Helpdesk' is set.",
-        "na": false
-      },
-      "P4": {
-        "parameter_name": "Priority and Impact Assessment",
-        "score": 6,
-        "max_score": 10,
-        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
-        "na": false
-      },
-      "P5": {
-        "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific but details are only the raw inbound email with no added technician notes.",
-        "na": false
-      },
-      "P6": {
-        "parameter_name": "SLA Resolution / Fix-By Compliance",
-        "score": 5,
-        "max_score": 10,
-        "notes": "Ticket is still open but fixbydate 2026-03-26T03:15:37.317 has not yet passed.",
-        "na": false
-      },
-      "P7": {
-        "parameter_name": "Next Action / Follow-Up Scheduled",
-        "score": 3,
-        "max_score": 5,
-        "notes": "Ticket is on hold (onhold = true) but no next activity date is set.",
-        "na": false
-      },
-      "P8": {
-        "parameter_name": "Knowledge Base Linkage",
-        "score": 0,
-        "max_score": 5,
-        "notes": "matched_kb_id is 0, indicating no KB article linked.",
-        "na": false
-      },
-      "P9": {
-        "parameter_name": "Ticket Tagging",
-        "score": 0,
-        "max_score": 5,
-        "notes": "ticket_tags is an empty string.",
-        "na": false
-      },
-      "P10": {
-        "parameter_name": "Upsell / Strategic Opportunity Capture",
-        "score": null,
-        "max_score": 5,
-        "notes": "No credible upsell signal present.",
-        "na": true
-      }
-    },
-    "total_score": 66,
-    "max_score": 95,
-    "percentage": 69.5,
-    "grade": "Fair",
-    "technician": "Samara Chawla"
-  },
-  {
-    "audit_id": "99c45b01-a0af-4ce2-a703-98931be625c9",
-    "source": "ai",
-    "audit_type": "ticket",
-    "ticket_id": "691750",
-    "ticket_title": "TTG | New Ticket Alert - T20260325.0132 - Ashton Grove - Critical-Network Element Offline: enetap178-ILUnit104B:",
-    "client_name": "Telecommunication Technologies Group",
-    "team": "NOC RMM Critical",
-    "agent_id": 1,
-    "audited_at": "2026-03-26T09:32:56.049085+00:00",
-    "summary": "The ticket involves a critical network element offline alert for Ashton Grove, handled by the NOC RMM Critical team. Key strengths include proper categorization and closure within SLA. Main gaps are the lack of agent assignment and missing knowledge base linkage.",
-    "scores": {
-      "P1": {
-        "parameter_name": "SLA First Response Compliance",
-        "score": null,
-        "max_score": 20,
-        "notes": "excludefromsla is true, so SLA compliance is not applicable.",
-        "na": true
-      },
-      "P2": {
-        "parameter_name": "Ticket Categorization Completeness",
-        "score": 7,
-        "max_score": 10,
-        "notes": "category_2 is populated with 'Server>Offline', but category_1 is empty.",
-        "na": false
-      },
-      "P3": {
-        "parameter_name": "Agent and Team Assignment Quality",
-        "score": 5,
-        "max_score": 15,
-        "notes": "Team is set to 'NOC RMM Critical', but agent_id is 1, indicating auto-assignment.",
-        "na": false
-      },
-      "P4": {
-        "parameter_name": "Priority and Impact Assessment",
-        "score": 6,
-        "max_score": 10,
-        "notes": "priority_id is set to 1, but impact, urgency, and impactlevel are all 0.",
-        "na": false
-      },
-      "P5": {
-        "parameter_name": "Ticket Summary and Documentation Quality",
-        "score": 10,
-        "max_score": 15,
-        "notes": "Summary is specific, but details are only the raw inbound email with no added notes.",
+        "notes": "Summary is specific, but details are primarily the raw inbound email with no added technician notes.",
         "na": false
       },
       "P6": {
@@ -1769,18 +1542,405 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal is present in the ticket.",
+        "notes": "No credible upsell signal identified, so this parameter is not applicable.",
+        "na": true
+      }
+    },
+    "total_score": 21,
+    "max_score": 60,
+    "percentage": 35.0,
+    "grade": "Critical"
+  },
+  {
+    "audit_id": "c9fe56c5-4ade-4b7d-9a34-c5dddd52766e",
+    "source": "ai",
+    "audit_type": "ticket",
+    "ticket_id": "691755",
+    "ticket_title": "KRS IT | Ticket # 396299 | Priority 2 - High | Mercedes-Benz of Nanuet | Alert: CPU on MBNNANDC01 is Failed",
+    "client_name": "KRS IT Consulting",
+    "team": "NOC RMM Urgent",
+    "agent_id": 1,
+    "audited_at": "2026-03-26T18:24:18.935425+00:00",
+    "summary": [
+      "The ticket was about a CPU failure alert for Mercedes-Benz of Nanuet, categorized as Priority 2 - High.",
+      "The ticket was closed, indicating resolution, and the summary was specific and detailed.",
+      "The ticket lacked categorization and knowledge base linkage, and there was no agent assignment beyond the automation."
+    ],
+    "recommendations": [
+      "Ensure proper categorization is applied to all tickets to improve reporting and trend analysis.",
+      "Assign tickets to a specific agent promptly to ensure accountability and timely resolution.",
+      "Link tickets to relevant knowledge base articles to facilitate quicker resolutions and self-service opportunities."
+    ],
+    "scores": {
+      "P1": {
+        "parameter_name": "SLA First Response Compliance",
+        "score": null,
+        "max_score": 20,
+        "notes": "excludefromsla is true, so SLA compliance is not applicable.",
+        "na": true
+      },
+      "P2": {
+        "parameter_name": "Ticket Categorization Completeness",
+        "score": 0,
+        "max_score": 10,
+        "notes": "All category fields (category_1 through category_4) are empty strings.",
+        "na": false
+      },
+      "P3": {
+        "parameter_name": "Agent and Team Assignment Quality",
+        "score": 5,
+        "max_score": 15,
+        "notes": "Team is set to 'NOC RMM Urgent' but agent_id = 1, indicating automation assignment.",
+        "na": false
+      },
+      "P4": {
+        "parameter_name": "Priority and Impact Assessment",
+        "score": 6,
+        "max_score": 10,
+        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
+        "na": false
+      },
+      "P5": {
+        "parameter_name": "Ticket Summary and Documentation Quality",
+        "score": 15,
+        "max_score": 15,
+        "notes": "Summary is specific and details contain actionable information beyond the raw alert template.",
+        "na": false
+      },
+      "P6": {
+        "parameter_name": "SLA Resolution / Fix-By Compliance",
+        "score": null,
+        "max_score": 10,
+        "notes": "excludefromsla is true, so SLA compliance is not applicable.",
+        "na": true
+      },
+      "P7": {
+        "parameter_name": "Next Action / Follow-Up Scheduled",
+        "score": null,
+        "max_score": 5,
+        "notes": "Ticket is closed, so next action is not required.",
+        "na": true
+      },
+      "P8": {
+        "parameter_name": "Knowledge Base Linkage",
+        "score": 0,
+        "max_score": 5,
+        "notes": "matched_kb_id = 0, indicating no KB article linked.",
+        "na": false
+      },
+      "P9": {
+        "parameter_name": "Ticket Tagging",
+        "score": 0,
+        "max_score": 5,
+        "notes": "ticket_tags is an empty string.",
+        "na": false
+      },
+      "P10": {
+        "parameter_name": "Upsell / Strategic Opportunity Capture",
+        "score": null,
+        "max_score": 5,
+        "notes": "No credible upsell signal identified, so this parameter is not applicable.",
+        "na": true
+      }
+    },
+    "total_score": 26,
+    "max_score": 60,
+    "percentage": 43.3,
+    "grade": "Poor"
+  },
+  {
+    "audit_id": "ee3ea61c-a550-48ec-acc1-2085c5b7c77a",
+    "source": "ai",
+    "audit_type": "ticket",
+    "ticket_id": "691753",
+    "ticket_title": "Worked on Quests Tickets- Kept Under Monitor",
+    "client_name": "IT by Design",
+    "team": "MSP Business Helpdesk",
+    "agent_id": 330,
+    "audited_at": "2026-03-26T18:24:28.348531+00:00",
+    "summary": [
+      "The ticket was about monitoring Quests Tickets and keeping them under observation. Overall, the quality level is moderate with room for improvement.",
+      "The ticket was assigned to a real agent within the SLA response window, which is a key strength.",
+      "The main quality gap is the lack of meaningful documentation and categorization, as well as the absence of a next scheduled action."
+    ],
+    "recommendations": [
+      "Ensure that ticket summaries and details are specific and contain actionable information.",
+      "Improve ticket categorization by populating both category_1 and category_2 with meaningful values.",
+      "Set a next activity or appointment date for open tickets to prevent them from falling through the cracks."
+    ],
+    "scores": {
+      "P1": {
+        "parameter_name": "SLA First Response Compliance",
+        "score": 20,
+        "max_score": 20,
+        "notes": "Response recorded on 2026-03-25T19:18:03.93 before respondbydate 2026-03-25T19:32:41.517.",
+        "na": false
+      },
+      "P2": {
+        "parameter_name": "Ticket Categorization Completeness",
+        "score": 7,
+        "max_score": 10,
+        "notes": "Only category_2 is populated with 'Reports>Documentation' and category_1 is empty.",
+        "na": false
+      },
+      "P3": {
+        "parameter_name": "Agent and Team Assignment Quality",
+        "score": 15,
+        "max_score": 15,
+        "notes": "Assigned to agent_id 330 within the SLA response window and team 'MSP Business Helpdesk' is set.",
+        "na": false
+      },
+      "P4": {
+        "parameter_name": "Priority and Impact Assessment",
+        "score": 6,
+        "max_score": 10,
+        "notes": "priority_id is set to 3 but impact, urgency, and impactlevel are all 0.",
+        "na": false
+      },
+      "P5": {
+        "parameter_name": "Ticket Summary and Documentation Quality",
+        "score": 5,
+        "max_score": 15,
+        "notes": "Summary and details are generic and repetitive: 'Worked on Quests Tickets- Kept Under Monitor'.",
+        "na": false
+      },
+      "P6": {
+        "parameter_name": "SLA Resolution / Fix-By Compliance",
+        "score": 5,
+        "max_score": 10,
+        "notes": "Ticket is still open but fixbydate 2026-03-26T19:17:42.737 has not yet passed.",
+        "na": false
+      },
+      "P7": {
+        "parameter_name": "Next Action / Follow-Up Scheduled",
+        "score": 0,
+        "max_score": 5,
+        "notes": "Ticket is on hold and nextactivityorappointmentdate is not set.",
+        "na": false
+      },
+      "P8": {
+        "parameter_name": "Knowledge Base Linkage",
+        "score": 0,
+        "max_score": 5,
+        "notes": "matched_kb_id is 0, indicating no KB article linked.",
+        "na": false
+      },
+      "P9": {
+        "parameter_name": "Ticket Tagging",
+        "score": 0,
+        "max_score": 5,
+        "notes": "ticket_tags is an empty string.",
+        "na": false
+      },
+      "P10": {
+        "parameter_name": "Upsell / Strategic Opportunity Capture",
+        "score": null,
+        "max_score": 5,
+        "notes": "No credible upsell signal present in the ticket.",
+        "na": true
+      }
+    },
+    "total_score": 58,
+    "max_score": 95,
+    "percentage": 61.1,
+    "grade": "Fair"
+  },
+  {
+    "audit_id": "6bbec6a5-729c-4a2b-aaff-a1e68beec62b",
+    "source": "ai",
+    "audit_type": "ticket",
+    "ticket_id": "691752",
+    "ticket_title": "Incident INC0091430 | Priority: 4 - Low | Re: Laptop not working or turning on again",
+    "client_name": "Pritchard Industries Inc",
+    "team": "MSP Business Helpdesk",
+    "agent_id": 330,
+    "audited_at": "2026-03-26T18:24:37.602131+00:00",
+    "summary": [
+      "The ticket was about a laptop not working or turning on, with a low priority assigned.",
+      "The ticket was assigned to a real agent and a team promptly, ensuring accountability.",
+      "The ticket lacks proper categorization and knowledge base linkage, which could hinder resolution efficiency."
+    ],
+    "recommendations": [
+      "Ensure all category fields are properly filled to improve reporting and trend analysis.",
+      "Link tickets to relevant knowledge base articles to enhance resolution speed and self-service.",
+      "Consider setting a next activity date for open tickets to prevent them from being overlooked."
+    ],
+    "scores": {
+      "P1": {
+        "parameter_name": "SLA First Response Compliance",
+        "score": 20,
+        "max_score": 20,
+        "notes": "Response recorded at 2026-03-25T19:18:45.487 before respondbydate 2026-03-25T19:30:36.16.",
+        "na": false
+      },
+      "P2": {
+        "parameter_name": "Ticket Categorization Completeness",
+        "score": 7,
+        "max_score": 10,
+        "notes": "Only category_2 is populated with 'User>Workaround' and category_1 is empty.",
+        "na": false
+      },
+      "P3": {
+        "parameter_name": "Agent and Team Assignment Quality",
+        "score": 15,
+        "max_score": 15,
+        "notes": "Assigned to agent_id 330 and team 'MSP Business Helpdesk' within the SLA response window.",
+        "na": false
+      },
+      "P4": {
+        "parameter_name": "Priority and Impact Assessment",
+        "score": 6,
+        "max_score": 10,
+        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
+        "na": false
+      },
+      "P5": {
+        "parameter_name": "Ticket Summary and Documentation Quality",
+        "score": 10,
+        "max_score": 15,
+        "notes": "Summary is specific but details are only the raw inbound email with no added technician notes.",
+        "na": false
+      },
+      "P6": {
+        "parameter_name": "SLA Resolution / Fix-By Compliance",
+        "score": 5,
+        "max_score": 10,
+        "notes": "Ticket is still open but fixbydate 2026-03-26T03:15:37.317 has not yet passed.",
+        "na": false
+      },
+      "P7": {
+        "parameter_name": "Next Action / Follow-Up Scheduled",
+        "score": 0,
+        "max_score": 5,
+        "notes": "Ticket is on hold and nextactivityorappointmentdate is not set.",
+        "na": false
+      },
+      "P8": {
+        "parameter_name": "Knowledge Base Linkage",
+        "score": 0,
+        "max_score": 5,
+        "notes": "matched_kb_id is 0, indicating no KB article linked.",
+        "na": false
+      },
+      "P9": {
+        "parameter_name": "Ticket Tagging",
+        "score": 0,
+        "max_score": 5,
+        "notes": "ticket_tags is an empty string.",
+        "na": false
+      },
+      "P10": {
+        "parameter_name": "Upsell / Strategic Opportunity Capture",
+        "score": null,
+        "max_score": 5,
+        "notes": "No credible upsell signal present in the ticket.",
+        "na": true
+      }
+    },
+    "total_score": 63,
+    "max_score": 95,
+    "percentage": 66.3,
+    "grade": "Fair"
+  },
+  {
+    "audit_id": "8fdc0af4-ad64-4066-9cba-9318f0540871",
+    "source": "ai",
+    "audit_type": "ticket",
+    "ticket_id": "691750",
+    "ticket_title": "TTG | New Ticket Alert - T20260325.0132 - Ashton Grove - Critical-Network Element Offline: enetap178-ILUnit104B:",
+    "client_name": "Telecommunication Technologies Group",
+    "team": "NOC RMM Critical",
+    "agent_id": 1,
+    "audited_at": "2026-03-26T18:24:46.304155+00:00",
+    "summary": [
+      "The ticket was about a critical network element offline issue at Ashton Grove, categorized under Server>Offline.",
+      "The ticket was closed, indicating resolution, and was excluded from SLA, which was correctly noted.",
+      "The ticket lacked proper agent assignment and knowledge base linkage, which are critical for efficient resolution."
+    ],
+    "recommendations": [
+      "Ensure that tickets are assigned to a specific agent promptly to improve accountability and resolution speed.",
+      "Encourage linking tickets to relevant knowledge base articles to facilitate faster resolutions and knowledge sharing.",
+      "Improve ticket documentation by adding technician notes to provide more context and diagnostic information."
+    ],
+    "scores": {
+      "P1": {
+        "parameter_name": "SLA First Response Compliance",
+        "score": null,
+        "max_score": 20,
+        "notes": "excludefromsla is true, so SLA compliance is not applicable.",
+        "na": true
+      },
+      "P2": {
+        "parameter_name": "Ticket Categorization Completeness",
+        "score": 7,
+        "max_score": 10,
+        "notes": "category_2 is populated with 'Server>Offline', but category_1 is empty.",
+        "na": false
+      },
+      "P3": {
+        "parameter_name": "Agent and Team Assignment Quality",
+        "score": 5,
+        "max_score": 15,
+        "notes": "Team is set to 'NOC RMM Critical', but agent_id is 1, indicating auto-assignment.",
+        "na": false
+      },
+      "P4": {
+        "parameter_name": "Priority and Impact Assessment",
+        "score": 6,
+        "max_score": 10,
+        "notes": "priority_id is set to 1, but impact, urgency, and impactlevel are all 0.",
+        "na": false
+      },
+      "P5": {
+        "parameter_name": "Ticket Summary and Documentation Quality",
+        "score": 10,
+        "max_score": 15,
+        "notes": "Summary is specific, but details are only the raw inbound email without additional technician notes.",
+        "na": false
+      },
+      "P6": {
+        "parameter_name": "SLA Resolution / Fix-By Compliance",
+        "score": null,
+        "max_score": 10,
+        "notes": "excludefromsla is true, so fix-by compliance is not applicable.",
+        "na": true
+      },
+      "P7": {
+        "parameter_name": "Next Action / Follow-Up Scheduled",
+        "score": null,
+        "max_score": 5,
+        "notes": "Ticket is closed, so next action scheduling is not applicable.",
+        "na": true
+      },
+      "P8": {
+        "parameter_name": "Knowledge Base Linkage",
+        "score": 0,
+        "max_score": 5,
+        "notes": "matched_kb_id is 0, indicating no KB article linked.",
+        "na": false
+      },
+      "P9": {
+        "parameter_name": "Ticket Tagging",
+        "score": 0,
+        "max_score": 5,
+        "notes": "ticket_tags is an empty string.",
+        "na": false
+      },
+      "P10": {
+        "parameter_name": "Upsell / Strategic Opportunity Capture",
+        "score": null,
+        "max_score": 5,
+        "notes": "No credible upsell signal present in the ticket.",
         "na": true
       }
     },
     "total_score": 28,
     "max_score": 60,
     "percentage": 46.7,
-    "grade": "Poor",
-    "technician": "Unassigned"
+    "grade": "Poor"
   },
   {
-    "audit_id": "8d4af2f1-add1-4434-a633-ec06c69cc4b6",
+    "audit_id": "10c64f94-65d9-4faf-a0bb-c93565e12497",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691749",
@@ -1788,8 +1948,17 @@
     "client_name": "Telecommunication Technologies Group",
     "team": "NOC RMM Critical",
     "agent_id": 1,
-    "audited_at": "2026-03-26T09:33:01.775878+00:00",
-    "summary": "The ticket for Ashton Grove involved a critical network element offline issue. Key strengths include specific ticket summary and proper categorization. Main gaps are in agent assignment and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:24:56.730060+00:00",
+    "summary": [
+      "The ticket was about a critical network element offline issue at Ashton Grove, handled by the NOC RMM Critical team.",
+      "The ticket was closed, indicating resolution, and the summary was specific, identifying the client and issue.",
+      "The ticket lacked proper categorization and tagging, and there was no linkage to a knowledge base article."
+    ],
+    "recommendations": [
+      "Ensure all category fields are appropriately filled to improve reporting and trend analysis.",
+      "Encourage linking tickets to relevant knowledge base articles to enhance resolution speed.",
+      "Implement a tagging system to capture metadata and enable better filtering and analysis."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -1823,14 +1992,14 @@
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific and details contain the raw inbound email without additional notes.",
+        "notes": "Summary is specific but details are only the raw inbound email with no added technician notes.",
         "na": false
       },
       "P6": {
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": null,
         "max_score": 10,
-        "notes": "excludefromsla is true, so resolution compliance is not applicable.",
+        "notes": "excludefromsla is true, so fix-by compliance is not applicable.",
         "na": true
       },
       "P7": {
@@ -1858,18 +2027,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present in the ticket.",
+        "notes": "No credible upsell signal present, so upsell opportunity capture is not applicable.",
         "na": true
       }
     },
     "total_score": 28,
     "max_score": 60,
     "percentage": 46.7,
-    "grade": "Poor",
-    "technician": "Unassigned"
+    "grade": "Poor"
   },
   {
-    "audit_id": "bd689d4a-c1ff-4cbe-81f6-729d15afca10",
+    "audit_id": "67e06e3f-f4ed-4347-9e02-a8884527f0c7",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691748",
@@ -1877,8 +2045,17 @@
     "client_name": "Pritchard Industries Inc",
     "team": "MSP Business Helpdesk",
     "agent_id": 314,
-    "audited_at": "2026-03-26T09:33:10.514322+00:00",
-    "summary": "The ticket addresses a security threat detected by Microsoft 365 Defender for Pritchard Industries Inc. Key strengths include timely first response and proper agent assignment. Main gaps are in documentation quality and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:25:11.093291+00:00",
+    "summary": [
+      "The ticket was about a security threat detected by Microsoft 365 Defender with a priority of 5 - Planning.",
+      "The ticket was assigned to a real agent and a team promptly.",
+      "The ticket lacks proper categorization and documentation quality."
+    ],
+    "recommendations": [
+      "Ensure that all category fields are properly populated to improve reporting and trend analysis.",
+      "Enhance the ticket documentation by adding technician notes to the details section.",
+      "Consider linking relevant knowledge base articles to improve resolution speed."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -1898,7 +2075,7 @@
         "parameter_name": "Agent and Team Assignment Quality",
         "score": 15,
         "max_score": 15,
-        "notes": "Assigned to agent 314 within the SLA response window and team 'MSP Business Helpdesk' is set.",
+        "notes": "Assigned to agent_id 314 and team 'MSP Business Helpdesk' within the SLA response window.",
         "na": false
       },
       "P4": {
@@ -1912,7 +2089,7 @@
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific but details are only the raw inbound email with no added technician notes.",
+        "notes": "Summary is specific but details are only the raw inbound email or template with no added technician notes.",
         "na": false
       },
       "P6": {
@@ -1947,18 +2124,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present.",
+        "notes": "No credible upsell signal present in the ticket.",
         "na": true
       }
     },
     "total_score": 66,
     "max_score": 95,
     "percentage": 69.5,
-    "grade": "Fair",
-    "technician": "Mohit Kumar"
+    "grade": "Fair"
   },
   {
-    "audit_id": "079b0371-2a57-4797-aa66-1a0594d0b027",
+    "audit_id": "41c2853e-6a32-4094-aa56-eacafde0ec05",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691747",
@@ -1966,21 +2142,30 @@
     "client_name": "Telecommunication Technologies Group",
     "team": "NOC RMM Critical",
     "agent_id": 1,
-    "audited_at": "2026-03-26T09:33:19.907905+00:00",
-    "summary": "The ticket for Ashton Grove involved a critical network element offline issue. Key strengths included a specific summary and proper team assignment. Main gaps were in ticket categorization and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:25:32.346853+00:00",
+    "summary": [
+      "The ticket was about a critical network element offline issue at Ashton Grove, with a focus on SLA compliance and documentation quality.",
+      "The ticket was closed, indicating resolution, and the summary was specific, identifying the client and issue.",
+      "The ticket lacked proper categorization and tagging, and there was no knowledge base linkage."
+    ],
+    "recommendations": [
+      "Ensure all category fields are properly filled to improve reporting and trend analysis.",
+      "Link tickets to relevant knowledge base articles to enhance resolution speed and self-service.",
+      "Utilize ticket tags to enable better filtering and trend analysis."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": null,
         "max_score": 20,
-        "notes": "excludefromsla is true, so SLA compliance is not applicable.",
+        "notes": "excludefromsla is true, so this parameter is marked as N/A.",
         "na": true
       },
       "P2": {
         "parameter_name": "Ticket Categorization Completeness",
         "score": 7,
         "max_score": 10,
-        "notes": "Only category_2 is populated with 'Server>Offline' and category_1 is empty.",
+        "notes": "Only category_2 is populated with 'Server>Offline', and category_1 is empty.",
         "na": false
       },
       "P3": {
@@ -1994,7 +2179,7 @@
         "parameter_name": "Priority and Impact Assessment",
         "score": 6,
         "max_score": 10,
-        "notes": "priority_id is set to 1 but impact, urgency, and impactlevel are all 0.",
+        "notes": "priority_id is set to 1, but impact, urgency, and impactlevel are all 0.",
         "na": false
       },
       "P5": {
@@ -2008,7 +2193,7 @@
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": null,
         "max_score": 10,
-        "notes": "excludefromsla is true, so resolution compliance is not applicable.",
+        "notes": "excludefromsla is true, so this parameter is marked as N/A.",
         "na": true
       },
       "P7": {
@@ -2036,18 +2221,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present in the ticket.",
+        "notes": "No credible upsell signal present, so this parameter is marked as N/A.",
         "na": true
       }
     },
     "total_score": 28,
     "max_score": 60,
     "percentage": 46.7,
-    "grade": "Poor",
-    "technician": "Unassigned"
+    "grade": "Poor"
   },
   {
-    "audit_id": "3e11bcaf-4755-45d1-8dba-ce82f4f425ae",
+    "audit_id": "cd2e6ede-b5f2-49ff-8bf3-42499d3b8329",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691746",
@@ -2055,14 +2239,23 @@
     "client_name": "Telecommunication Technologies Group",
     "team": "NOC RMM Critical",
     "agent_id": 23,
-    "audited_at": "2026-03-26T09:33:26.266854+00:00",
-    "summary": "The ticket involves a critical network element offline issue for Ashton Grove, categorized under Server>Offline. Key strengths include timely first response and proper team assignment. Main gaps are in ticket tagging and knowledge base linkage.",
+    "audited_at": "2026-03-26T18:25:47.185500+00:00",
+    "summary": [
+      "The ticket was about a critical network element offline issue for Ashton Grove, categorized as a P1 priority.",
+      "The ticket was assigned to a real agent within the SLA response window, ensuring accountability.",
+      "The ticket lacks proper categorization and documentation quality, impacting trend analysis and actionability."
+    ],
+    "recommendations": [
+      "Ensure all category fields are properly populated to improve reporting and trend analysis.",
+      "Enhance ticket documentation by adding technician notes to provide actionable information beyond the raw alert.",
+      "Consider linking relevant KB articles to tickets to improve resolution speed and enable self-service."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": 20,
         "max_score": 20,
-        "notes": "Response recorded at 2026-03-25T19:15:17.567, which is before the respondbydate of 2026-03-25T19:26:05.58.",
+        "notes": "Response recorded at 2026-03-25T19:15:17.567 before respondbydate 2026-03-25T19:26:05.58.",
         "na": false
       },
       "P2": {
@@ -2090,21 +2283,21 @@
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific, but details are only the raw inbound email with no added technician notes.",
+        "notes": "Summary is specific but details are only the raw inbound email with no added technician notes.",
         "na": false
       },
       "P6": {
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": 5,
         "max_score": 10,
-        "notes": "Ticket is still open but fixbydate of 2026-03-25T23:11:05.58 has not yet passed.",
+        "notes": "Ticket is still open but fixbydate 2026-03-25T23:11:05.58 has not yet passed.",
         "na": false
       },
       "P7": {
         "parameter_name": "Next Action / Follow-Up Scheduled",
-        "score": 0,
+        "score": 5,
         "max_score": 5,
-        "notes": "Ticket is open and nextactivityorappointmentdate is set to 2026-03-25T19:15:00, which is in the past.",
+        "notes": "Ticket is open and nextactivityorappointmentdate is set to 2026-03-25T19:15:00.",
         "na": false
       },
       "P8": {
@@ -2125,18 +2318,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present.",
+        "notes": "No credible upsell signal identified in the ticket.",
         "na": true
       }
     },
-    "total_score": 63,
+    "total_score": 68,
     "max_score": 95,
-    "percentage": 66.3,
-    "grade": "Fair",
-    "technician": "Vishal Kashyap"
+    "percentage": 71.6,
+    "grade": "Fair"
   },
   {
-    "audit_id": "a28f5f47-a02a-4faf-8e96-e56a00a253e8",
+    "audit_id": "391811ac-c605-42ef-b8f1-58cdcdd712fc",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691745",
@@ -2144,8 +2336,17 @@
     "client_name": "Secure Future Tech Solutions",
     "team": "NOC RMM Critical",
     "agent_id": 365,
-    "audited_at": "2026-03-26T09:33:34.960107+00:00",
-    "summary": "The ticket for Secure Future Tech Solutions involved a critical memory usage alert. Key strengths include timely first response and specific documentation. Main gaps are in categorization and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:25:56.198058+00:00",
+    "summary": [
+      "The ticket was about a critical memory usage alert for ALSD & Co. PC, with a focus on SLA compliance and documentation quality.",
+      "Key strength observed was the timely assignment to a real agent and team within the SLA response window.",
+      "Main quality gap found was the lack of ticket categorization completeness and absence of knowledge base linkage."
+    ],
+    "recommendations": [
+      "Ensure all category fields are appropriately filled to improve categorization completeness.",
+      "Link tickets to relevant knowledge base articles to enhance resolution speed and documentation quality.",
+      "Consider adding relevant tags to tickets to improve metadata opportunities and trend analysis."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -2165,7 +2366,7 @@
         "parameter_name": "Agent and Team Assignment Quality",
         "score": 15,
         "max_score": 15,
-        "notes": "Assigned to agent_id 365 within the SLA response window and team 'NOC RMM Critical' is set.",
+        "notes": "Assigned to agent_id 365 and team 'NOC RMM Critical' within the SLA response window.",
         "na": false
       },
       "P4": {
@@ -2179,7 +2380,7 @@
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific, but details are primarily the raw inbound email with no added technician notes.",
+        "notes": "Summary is specific but details are only the raw inbound email with no added technician notes.",
         "na": false
       },
       "P6": {
@@ -2214,18 +2415,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present.",
+        "notes": "No credible upsell signal identified in the ticket.",
         "na": true
       }
     },
     "total_score": 66,
     "max_score": 95,
     "percentage": 69.5,
-    "grade": "Fair",
-    "technician": "Vince Pandita"
+    "grade": "Fair"
   },
   {
-    "audit_id": "88fc4f9d-209b-45aa-aa79-c03c35a00428",
+    "audit_id": "bab77c9f-003a-426a-b53e-9fae8c14de82",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691744",
@@ -2233,14 +2433,23 @@
     "client_name": "Telecommunication Technologies Group",
     "team": "NOC RMM Urgent",
     "agent_id": 298,
-    "audited_at": "2026-03-26T09:33:42.994959+00:00",
-    "summary": "The ticket involves a warning about an interface status mismatch on a network switch for Ashton Grove. Key strengths include timely first response and proper team assignment. Main gaps are in ticket categorization and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:26:05.702289+00:00",
+    "summary": [
+      "The ticket was about a warning for interface status mismatch on a network switch at Ashton Grove, categorized under Server>Network.",
+      "The ticket was assigned to a real agent within the SLA response window, ensuring accountability.",
+      "The ticket lacks proper categorization completeness and knowledge base linkage, which could hinder resolution efficiency."
+    ],
+    "recommendations": [
+      "Ensure all category fields are populated to improve reporting and trend analysis.",
+      "Link tickets to relevant knowledge base articles to enhance resolution speed and enable self-service.",
+      "Consider adding relevant tags to tickets for better filtering and trend analysis."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": 20,
         "max_score": 20,
-        "notes": "Response recorded at 2026-03-25T19:12:59.5, which is before the respondbydate of 2026-03-25T19:25:10.65.",
+        "notes": "Response recorded at 2026-03-25T19:12:59.5 before respondbydate 2026-03-25T19:25:10.65.",
         "na": false
       },
       "P2": {
@@ -2275,21 +2484,21 @@
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": 5,
         "max_score": 10,
-        "notes": "Ticket is still open but fixbydate of 2026-03-26T03:10:10.65 has not yet passed.",
+        "notes": "Ticket is still open but fixbydate 2026-03-26T03:10:10.65 has not yet passed.",
         "na": false
       },
       "P7": {
         "parameter_name": "Next Action / Follow-Up Scheduled",
         "score": 5,
         "max_score": 5,
-        "notes": "Ticket is open and nextactivityorappointmentdate is set to a future datetime of 2026-03-25T21:15:00.",
+        "notes": "Ticket is open and nextactivityorappointmentdate is set to a future datetime 2026-03-25T21:15:00.",
         "na": false
       },
       "P8": {
         "parameter_name": "Knowledge Base Linkage",
         "score": 0,
         "max_score": 5,
-        "notes": "matched_kb_id is 0, indicating no KB article is linked.",
+        "notes": "matched_kb_id is 0, indicating no KB article linked.",
         "na": false
       },
       "P9": {
@@ -2310,11 +2519,10 @@
     "total_score": 68,
     "max_score": 95,
     "percentage": 71.6,
-    "grade": "Fair",
-    "technician": "Mohit Sharma"
+    "grade": "Fair"
   },
   {
-    "audit_id": "f678505c-8686-4022-b568-f4f33730dbc1",
+    "audit_id": "fb07ba07-4d1e-43bb-b3e0-1cdae8a1c4ae",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691743",
@@ -2322,14 +2530,23 @@
     "client_name": "Pritchard Industries Inc",
     "team": "MSP Business Helpdesk",
     "agent_id": 314,
-    "audited_at": "2026-03-26T09:33:49.312913+00:00",
-    "summary": "The ticket involves a security threat detected by Microsoft 365 Defender for Pritchard Industries Inc. Key strengths include timely first response and proper agent assignment. Main gaps are in ticket categorization and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:26:13.172421+00:00",
+    "summary": [
+      "The ticket was about a security threat detected by Microsoft 365 Defender with a priority of 5 - Planning.",
+      "The ticket was assigned to a real agent and a team promptly, ensuring accountability.",
+      "The ticket lacks a knowledge base linkage and ticket tags, missing opportunities for metadata enrichment."
+    ],
+    "recommendations": [
+      "Ensure that all tickets are linked to relevant knowledge base articles to improve resolution speed.",
+      "Populate ticket tags to enable better filtering and trend analysis.",
+      "Enhance ticket documentation by adding technician notes to the details section."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": 20,
         "max_score": 20,
-        "notes": "Response recorded at 2026-03-25T19:11:16.373, which is before the respondbydate of 2026-03-25T19:23:18.477.",
+        "notes": "Response recorded on 2026-03-25T19:11:16.373 before respondbydate 2026-03-25T19:23:18.477.",
         "na": false
       },
       "P2": {
@@ -2343,7 +2560,7 @@
         "parameter_name": "Agent and Team Assignment Quality",
         "score": 15,
         "max_score": 15,
-        "notes": "Assigned to agent Anil Sharma (agent_id 314) within the SLA response window and team 'MSP Business Helpdesk' is set.",
+        "notes": "Assigned to agent_id 314 and team 'MSP Business Helpdesk' within the SLA response window.",
         "na": false
       },
       "P4": {
@@ -2357,21 +2574,21 @@
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific, but details are only the raw inbound email with no added technician notes.",
+        "notes": "Summary is specific but details are only the raw inbound email with no added technician notes.",
         "na": false
       },
       "P6": {
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": 5,
         "max_score": 10,
-        "notes": "Ticket is still open but fixbydate of 2026-04-01T19:08:20.38 has not yet passed.",
+        "notes": "Ticket is still open but fixbydate 2026-04-01T19:08:20.38 has not yet passed.",
         "na": false
       },
       "P7": {
         "parameter_name": "Next Action / Follow-Up Scheduled",
-        "score": 0,
+        "score": 3,
         "max_score": 5,
-        "notes": "Ticket is on hold and nextactivityorappointmentdate is not set.",
+        "notes": "Ticket is on hold (onhold = true) but nextactivityorappointmentdate is not set.",
         "na": false
       },
       "P8": {
@@ -2392,18 +2609,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present.",
+        "notes": "No credible upsell signal present in the ticket.",
         "na": true
       }
     },
-    "total_score": 63,
+    "total_score": 66,
     "max_score": 95,
-    "percentage": 66.3,
-    "grade": "Fair",
-    "technician": "Mohit Kumar"
+    "percentage": 69.5,
+    "grade": "Fair"
   },
   {
-    "audit_id": "55b4727d-d373-4116-b437-08dc6f367608",
+    "audit_id": "d39e7df7-dcc9-4362-bef6-99340774c123",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691742",
@@ -2411,14 +2627,23 @@
     "client_name": "RCR Technologies Inc",
     "team": "NOC RMM Urgent",
     "agent_id": 1,
-    "audited_at": "2026-03-26T09:33:55.541452+00:00",
-    "summary": "The ticket addresses an error report for RCR Technology Group's MACU-FILESERVER. Key strengths include a specific summary and closed status. Main gaps are in categorization and agent assignment.",
+    "audited_at": "2026-03-26T18:26:21.467003+00:00",
+    "summary": [
+      "The ticket was about an error report for Millstream Area Credit Union's MACU-FILESERVER, indicating a disk performance issue.",
+      "The ticket was closed, indicating resolution, and the summary was specific and detailed.",
+      "The ticket lacked categorization and tagging, which are essential for proper routing and analysis."
+    ],
+    "recommendations": [
+      "Ensure all tickets are categorized properly to improve routing and reporting.",
+      "Encourage agents to use tags for better metadata management and trend analysis.",
+      "Link tickets to relevant knowledge base articles to enhance resolution speed and self-service options."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": null,
         "max_score": 20,
-        "notes": "excludefromsla is true, marking this parameter as N/A.",
+        "notes": "excludefromsla is true, so this parameter is not applicable.",
         "na": true
       },
       "P2": {
@@ -2432,7 +2657,7 @@
         "parameter_name": "Agent and Team Assignment Quality",
         "score": 5,
         "max_score": 15,
-        "notes": "Team is set to 'NOC RMM Urgent' but agent_id = 1, indicating auto-assignment.",
+        "notes": "Team is set to 'NOC RMM Urgent' but agent_id is 1, indicating auto-assignment.",
         "na": false
       },
       "P4": {
@@ -2446,28 +2671,28 @@
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific, but details are primarily the raw inbound email with no added technician notes.",
+        "notes": "Summary is specific but details are only the raw inbound email or template with no added technician notes.",
         "na": false
       },
       "P6": {
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": null,
         "max_score": 10,
-        "notes": "excludefromsla is true, marking this parameter as N/A.",
+        "notes": "excludefromsla is true, so this parameter is not applicable.",
         "na": true
       },
       "P7": {
         "parameter_name": "Next Action / Follow-Up Scheduled",
         "score": null,
         "max_score": 5,
-        "notes": "Ticket is closed, marking this parameter as N/A.",
+        "notes": "Ticket is closed, so next action is not required.",
         "na": true
       },
       "P8": {
         "parameter_name": "Knowledge Base Linkage",
         "score": 0,
         "max_score": 5,
-        "notes": "matched_kb_id = 0, indicating no KB article linked.",
+        "notes": "matched_kb_id is 0, indicating no KB article linked.",
         "na": false
       },
       "P9": {
@@ -2481,18 +2706,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present, marking this parameter as N/A.",
+        "notes": "No credible upsell signal present, so this parameter is not applicable.",
         "na": true
       }
     },
     "total_score": 21,
     "max_score": 60,
     "percentage": 35.0,
-    "grade": "Critical",
-    "technician": "Unassigned"
+    "grade": "Critical"
   },
   {
-    "audit_id": "0a611a34-16b9-42f7-95ee-5d844d7d5048",
+    "audit_id": "9676b1d1-247d-4854-8326-4da53e49b2d6",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691738",
@@ -2500,14 +2724,23 @@
     "client_name": "KRS IT Consulting",
     "team": "NOC RMM Urgent",
     "agent_id": 1,
-    "audited_at": "2026-03-26T09:34:03.631963+00:00",
-    "summary": "The ticket addresses a CPU failure alert for Mercedes-Benz of Nanuet. Key strengths include a specific summary and closure within SLA. Main gaps are in categorization and agent assignment.",
+    "audited_at": "2026-03-26T18:26:27.404842+00:00",
+    "summary": [
+      "The ticket was about a CPU failure alert for Mercedes-Benz of Nanuet, categorized as Priority 2 - High. Overall, the ticket had gaps in categorization and agent assignment.",
+      "The ticket summary was specific, identifying the client, issue type, and affected asset.",
+      "The main quality gap was the lack of ticket categorization and agent assignment, as well as no knowledge base linkage."
+    ],
+    "recommendations": [
+      "Ensure ticket categories are populated to improve reporting and trend analysis.",
+      "Assign tickets to a specific agent promptly to ensure accountability.",
+      "Link tickets to relevant knowledge base articles to improve resolution speed."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": null,
         "max_score": 20,
-        "notes": "excludefromsla=true, so SLA First Response Compliance is not applicable.",
+        "notes": "excludefromsla is true, so SLA compliance is not applicable.",
         "na": true
       },
       "P2": {
@@ -2519,9 +2752,9 @@
       },
       "P3": {
         "parameter_name": "Agent and Team Assignment Quality",
-        "score": 5,
+        "score": 0,
         "max_score": 15,
-        "notes": "Team is set to 'NOC RMM Urgent' but agent_id = 1, indicating auto-assignment.",
+        "notes": "agent_id is 1 and no meaningful team assignment, or ticket has no dateassigned.",
         "na": false
       },
       "P4": {
@@ -2542,21 +2775,21 @@
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": null,
         "max_score": 10,
-        "notes": "excludefromsla=true, so SLA Resolution / Fix-By Compliance is not applicable.",
+        "notes": "excludefromsla is true, so SLA compliance is not applicable.",
         "na": true
       },
       "P7": {
         "parameter_name": "Next Action / Follow-Up Scheduled",
         "score": null,
         "max_score": 5,
-        "notes": "Ticket is closed, so Next Action / Follow-Up Scheduled is not applicable.",
+        "notes": "Ticket is closed, so next action is not required.",
         "na": true
       },
       "P8": {
         "parameter_name": "Knowledge Base Linkage",
         "score": 0,
         "max_score": 5,
-        "notes": "matched_kb_id = 0, indicating no KB article linked.",
+        "notes": "matched_kb_id is 0 (no KB article linked).",
         "na": false
       },
       "P9": {
@@ -2570,18 +2803,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present, so Upsell / Strategic Opportunity Capture is not applicable.",
+        "notes": "No credible upsell signal, so this parameter is not applicable.",
         "na": true
       }
     },
-    "total_score": 26,
+    "total_score": 21,
     "max_score": 60,
-    "percentage": 43.3,
-    "grade": "Poor",
-    "technician": "Unassigned"
+    "percentage": 35.0,
+    "grade": "Critical"
   },
   {
-    "audit_id": "ec868f4f-25e7-41e7-b0d8-4d490e763ebb",
+    "audit_id": "2b1601a5-8a05-4f27-b911-b7fd4d32e550",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691736",
@@ -2589,8 +2821,17 @@
     "client_name": "Atlas Professional Services, Inc.",
     "team": "NOC RMM Critical",
     "agent_id": 365,
-    "audited_at": "2026-03-26T09:34:10.380987+00:00",
-    "summary": "The ticket concerns a critical issue with the HuntressAgent service stopped on a client's server. Key strengths include timely first response and specific summary details. Main gaps are in ticket categorization and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:26:35.468412+00:00",
+    "summary": [
+      "The ticket was about a critical issue where the HuntressAgent service stopped on a server for Cast-Crete USA, Inc. The overall quality level is moderate.",
+      "Key quality strength observed is the specific summary provided, identifying the client, issue type, and affected asset.",
+      "Main quality gap is the lack of a next scheduled action, which could lead to the ticket falling through the cracks."
+    ],
+    "recommendations": [
+      "Ensure that a next activity or appointment date is set for open tickets to prevent them from being overlooked.",
+      "Improve ticket categorization by ensuring category_1 is populated for better reporting and trend analysis.",
+      "Consider linking relevant knowledge base articles to tickets to improve resolution speed and enable self-service."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -2610,28 +2851,28 @@
         "parameter_name": "Agent and Team Assignment Quality",
         "score": 15,
         "max_score": 15,
-        "notes": "Assigned to agent_id 365 within the SLA response window and team 'NOC RMM Critical' is set.",
+        "notes": "Assigned to a real named agent (agent_id = 365) within the SLA response window and a team 'NOC RMM Critical' is set.",
         "na": false
       },
       "P4": {
         "parameter_name": "Priority and Impact Assessment",
         "score": 6,
         "max_score": 10,
-        "notes": "priority_id is set to 1, but impact, urgency, and impactlevel are all 0.",
+        "notes": "priority_id is set to 1 but impact, urgency, and impactlevel are all 0.",
         "na": false
       },
       "P5": {
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific, but details are only the raw inbound email or template with no added technician notes.",
+        "notes": "Summary is specific but details are only the raw inbound email or template with no added technician notes.",
         "na": false
       },
       "P6": {
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": 5,
         "max_score": 10,
-        "notes": "Ticket is still open but fixbydate of 2026-03-25T22:58:49.177 has not yet passed.",
+        "notes": "Ticket is still open but fixbydate has not yet passed at audit time.",
         "na": false
       },
       "P7": {
@@ -2645,7 +2886,7 @@
         "parameter_name": "Knowledge Base Linkage",
         "score": 0,
         "max_score": 5,
-        "notes": "matched_kb_id is 0, indicating no KB article linked.",
+        "notes": "matched_kb_id = 0 (no KB article linked).",
         "na": false
       },
       "P9": {
@@ -2659,18 +2900,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present.",
+        "notes": "No credible upsell signal present in the ticket.",
         "na": true
       }
     },
     "total_score": 63,
     "max_score": 95,
     "percentage": 66.3,
-    "grade": "Fair",
-    "technician": "Vince Pandita"
+    "grade": "Fair"
   },
   {
-    "audit_id": "127e8399-ffed-4d99-af98-e108f65a6ce4",
+    "audit_id": "c8717710-53f7-431a-a735-ea2c7072e78c",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691735",
@@ -2678,8 +2918,17 @@
     "client_name": "IT by Design",
     "team": "MSP Business Helpdesk",
     "agent_id": 314,
-    "audited_at": "2026-03-26T09:34:16.943489+00:00",
-    "summary": "The ticket is a reminder for employees to update their details on PeopleStrong (HRIS) by March 31, 2026. The ticket was well-assigned and categorized, but lacked a knowledge base linkage and tagging.",
+    "audited_at": "2026-03-26T18:26:43.618798+00:00",
+    "summary": [
+      "The ticket was a reminder for employees to update their details on PeopleStrong (HRIS) by March 31, 2026. Overall, the ticket was informational and lacked technical complexity.",
+      "The ticket was assigned to a real agent within the SLA response window, ensuring accountability.",
+      "The ticket lacked proper categorization and tagging, which are essential for reporting and trend analysis."
+    ],
+    "recommendations": [
+      "Ensure that all category fields are appropriately filled to improve reporting and routing.",
+      "Encourage the use of ticket tags to enhance metadata opportunities and trend analysis.",
+      "Consider linking relevant knowledge base articles to tickets to improve resolution speed and self-service."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -2725,16 +2974,16 @@
       },
       "P7": {
         "parameter_name": "Next Action / Follow-Up Scheduled",
-        "score": 3,
+        "score": 0,
         "max_score": 5,
-        "notes": "Ticket is on hold (onhold = true) but nextactivityorappointmentdate is not set.",
+        "notes": "Ticket is on hold and nextactivityorappointmentdate is not set.",
         "na": false
       },
       "P8": {
         "parameter_name": "Knowledge Base Linkage",
         "score": 0,
         "max_score": 5,
-        "notes": "matched_kb_id = 0 (no KB article linked).",
+        "notes": "matched_kb_id is 0, indicating no KB article linked.",
         "na": false
       },
       "P9": {
@@ -2752,14 +3001,13 @@
         "na": true
       }
     },
-    "total_score": 66,
+    "total_score": 63,
     "max_score": 95,
-    "percentage": 69.5,
-    "grade": "Fair",
-    "technician": "Mohit Kumar"
+    "percentage": 66.3,
+    "grade": "Fair"
   },
   {
-    "audit_id": "aed71946-78ab-47d0-94f0-2bf555e1c4a2",
+    "audit_id": "53e38e69-a0cd-4d23-82c8-7fee4c19f1d2",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691734",
@@ -2767,8 +3015,17 @@
     "client_name": "IT by Design",
     "team": "Backups",
     "agent_id": 64,
-    "audited_at": "2026-03-26T09:34:23.541779+00:00",
-    "summary": "The ticket for IT by Design regarding 'out of office' was evaluated. Key strengths include timely first response and proper agent assignment. Main gaps were found in documentation quality and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:26:52.750073+00:00",
+    "summary": [
+      "The ticket was about an 'out of office' issue related to backups, with overall quality gaps in documentation and categorization.",
+      "The ticket was assigned to a real agent within the SLA response window, ensuring accountability.",
+      "The main quality gap is the lack of detailed documentation and categorization, which affects the ticket's actionability and reporting."
+    ],
+    "recommendations": [
+      "Ensure that ticket summaries and details are specific and contain actionable information.",
+      "Improve ticket categorization by populating all relevant category fields to enhance reporting and trend analysis.",
+      "Link tickets to relevant knowledge base articles to improve resolution speed and enable self-service."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -2802,14 +3059,14 @@
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 0,
         "max_score": 15,
-        "notes": "Summary is 'out of office' and details are empty.",
+        "notes": "Summary is 'out of office' and details are empty, lacking specificity and actionable information.",
         "na": false
       },
       "P6": {
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": 5,
         "max_score": 10,
-        "notes": "Ticket is open and fixbydate 2026-03-26T02:54:15.72 has not yet passed.",
+        "notes": "Ticket is on hold and fixbydate 2026-03-26T02:54:15.72 has not yet passed.",
         "na": false
       },
       "P7": {
@@ -2837,18 +3094,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present.",
+        "notes": "No credible upsell signal present in the ticket.",
         "na": true
       }
     },
     "total_score": 53,
     "max_score": 95,
     "percentage": 55.8,
-    "grade": "Poor",
-    "technician": "Kate Kaur"
+    "grade": "Poor"
   },
   {
-    "audit_id": "5994be5d-ec65-4152-af52-a792d733428d",
+    "audit_id": "4707368f-1c6a-4a6c-a0c4-2c66270c6177",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691733",
@@ -2856,14 +3112,23 @@
     "client_name": "RCR Technologies Inc",
     "team": "NOC RMM Urgent",
     "agent_id": 1,
-    "audited_at": "2026-03-26T09:34:29.582299+00:00",
-    "summary": "The ticket involves an error report for Hancock Federal Credit Union with a focus on memory usage. Key strengths include timely response and closure, while gaps are evident in categorization and agent assignment.",
+    "audited_at": "2026-03-26T18:27:01.525333+00:00",
+    "summary": [
+      "The ticket was about an error report at Hancock Federal Credit Union with a focus on memory usage issues. Overall, the ticket quality was mixed with some areas needing improvement.",
+      "A key quality strength observed was the specific summary that identified the client and issue type.",
+      "The main quality gap was the lack of ticket categorization and agent assignment, which were both incomplete."
+    ],
+    "recommendations": [
+      "Ensure that all category fields are populated to improve reporting and trend analysis.",
+      "Assign tickets to a specific agent promptly to ensure accountability and timely resolution.",
+      "Link tickets to relevant knowledge base articles to improve resolution speed and enable self-service."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": null,
         "max_score": 20,
-        "notes": "excludefromsla is true, so SLA compliance is not applicable.",
+        "notes": "excludefromsla is true, so this parameter is marked as N/A.",
         "na": true
       },
       "P2": {
@@ -2877,28 +3142,28 @@
         "parameter_name": "Agent and Team Assignment Quality",
         "score": 5,
         "max_score": 15,
-        "notes": "Team is set to 'NOC RMM Urgent' but agent_id is 1, indicating auto-assignment.",
+        "notes": "Team is set to 'NOC RMM Urgent' but agent_id = 1, indicating auto-assignment.",
         "na": false
       },
       "P4": {
         "parameter_name": "Priority and Impact Assessment",
         "score": 6,
         "max_score": 10,
-        "notes": "priority_id is set to 2, but impact, urgency, and impactlevel are all 0.",
+        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
         "na": false
       },
       "P5": {
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific, but details are only the raw inbound email with no added technician notes.",
+        "notes": "Summary is specific but details are only the raw inbound email or template with no added technician notes.",
         "na": false
       },
       "P6": {
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": null,
         "max_score": 10,
-        "notes": "excludefromsla is true, so fix-by compliance is not applicable.",
+        "notes": "excludefromsla is true, so this parameter is marked as N/A.",
         "na": true
       },
       "P7": {
@@ -2912,7 +3177,7 @@
         "parameter_name": "Knowledge Base Linkage",
         "score": 0,
         "max_score": 5,
-        "notes": "matched_kb_id is 0, indicating no KB article linked.",
+        "notes": "matched_kb_id = 0 (no KB article linked).",
         "na": false
       },
       "P9": {
@@ -2926,18 +3191,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal is present in the ticket.",
+        "notes": "No credible upsell signal present, so this parameter is marked as N/A.",
         "na": true
       }
     },
     "total_score": 21,
     "max_score": 60,
     "percentage": 35.0,
-    "grade": "Critical",
-    "technician": "Unassigned"
+    "grade": "Critical"
   },
   {
-    "audit_id": "c474e654-a1a4-4b15-8db4-7e6a0731f3dd",
+    "audit_id": "ee9c23d3-e3fb-4d53-93de-c8b3bbface8a",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691732",
@@ -2945,8 +3209,17 @@
     "client_name": "RCR Technologies Inc",
     "team": "NOC RMM Urgent",
     "agent_id": 1,
-    "audited_at": "2026-03-26T09:34:36.572987+00:00",
-    "summary": "The ticket involves an error report for RCR Technology Group's MACU-FILESERVER. Key strengths include timely response and closure, while gaps are evident in categorization and agent assignment.",
+    "audited_at": "2026-03-26T18:27:09.002836+00:00",
+    "summary": [
+      "The ticket was about an error report for Millstream Area Credit Union's MACU-FILESERVER, with a focus on memory performance monitoring.",
+      "The ticket was closed, indicating resolution, and the summary was specific, identifying the client and issue.",
+      "The ticket lacked categorization and tagging, and there was no knowledge base linkage."
+    ],
+    "recommendations": [
+      "Ensure all tickets are categorized properly to aid in reporting and trend analysis.",
+      "Encourage linking tickets to relevant knowledge base articles to improve resolution speed.",
+      "Implement a tagging system to enhance metadata opportunities and trend analysis."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -2973,14 +3246,14 @@
         "parameter_name": "Priority and Impact Assessment",
         "score": 6,
         "max_score": 10,
-        "notes": "priority_id is set to 2, but impact, urgency, and impactlevel are all 0.",
+        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
         "na": false
       },
       "P5": {
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific, but details are only the raw inbound email with no added technician notes.",
+        "notes": "Summary is specific but details are only the raw inbound email or template with no added technician notes.",
         "na": false
       },
       "P6": {
@@ -2994,14 +3267,14 @@
         "parameter_name": "Next Action / Follow-Up Scheduled",
         "score": null,
         "max_score": 5,
-        "notes": "Ticket is closed, so next action scheduling is not applicable.",
+        "notes": "Ticket is closed, so next action is not required.",
         "na": true
       },
       "P8": {
         "parameter_name": "Knowledge Base Linkage",
         "score": 0,
         "max_score": 5,
-        "notes": "matched_kb_id is 0, indicating no KB article linked.",
+        "notes": "matched_kb_id = 0, indicating no KB article linked.",
         "na": false
       },
       "P9": {
@@ -3015,18 +3288,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal is present in the ticket.",
+        "notes": "No credible upsell signal identified, so this parameter is not applicable.",
         "na": true
       }
     },
     "total_score": 21,
     "max_score": 60,
     "percentage": 35.0,
-    "grade": "Critical",
-    "technician": "Unassigned"
+    "grade": "Critical"
   },
   {
-    "audit_id": "18e9bfd6-fb71-4dae-b6c8-82afbfcbb2cb",
+    "audit_id": "51b191af-c02c-4569-90bb-5611ddaae258",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691731",
@@ -3034,21 +3306,30 @@
     "client_name": "KRS IT Consulting",
     "team": "NOC RMM Urgent",
     "agent_id": 365,
-    "audited_at": "2026-03-26T09:34:45.411807+00:00",
-    "summary": "The ticket addresses a high-priority CPU failure alert for Mercedes-Benz of Nanuet. Key strengths include timely first response and specific documentation. Main gaps are in categorization and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:27:19.677688+00:00",
+    "summary": [
+      "The ticket was about a CPU failure alert for Mercedes-Benz of Nanuet, categorized as Priority 2 - High.",
+      "The ticket was assigned to a real agent within the SLA response window, ensuring accountability.",
+      "The ticket lacks proper categorization and knowledge base linkage, which could hinder resolution efficiency."
+    ],
+    "recommendations": [
+      "Ensure all category fields are properly populated to improve reporting and trend analysis.",
+      "Link tickets to relevant knowledge base articles to enhance resolution speed and self-service capabilities.",
+      "Encourage technicians to add more detailed notes to the ticket details beyond the raw alert template."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": 20,
         "max_score": 20,
-        "notes": "Response recorded at 2026-03-25T18:53:59.56, before respondbydate 2026-03-25T19:06:03.037.",
+        "notes": "Response recorded at 2026-03-25T18:53:59.56, which is before the respondbydate of 2026-03-25T19:06:03.037.",
         "na": false
       },
       "P2": {
         "parameter_name": "Ticket Categorization Completeness",
         "score": 7,
         "max_score": 10,
-        "notes": "Only category_2 is populated with 'Performance>CPU', category_1 is empty.",
+        "notes": "Only category_2 is populated with 'Performance>CPU' and category_1 is empty.",
         "na": false
       },
       "P3": {
@@ -3062,35 +3343,35 @@
         "parameter_name": "Priority and Impact Assessment",
         "score": 6,
         "max_score": 10,
-        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
+        "notes": "priority_id is set to 2, but impact, urgency, and impactlevel are all 0.",
         "na": false
       },
       "P5": {
         "parameter_name": "Ticket Summary and Documentation Quality",
-        "score": 15,
+        "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific and details contain actionable information beyond the raw alert template.",
+        "notes": "Summary is specific, but details are only the raw inbound email with no added technician notes.",
         "na": false
       },
       "P6": {
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": 5,
         "max_score": 10,
-        "notes": "Ticket is still open but fixbydate 2026-03-26T02:51:03.037 has not yet passed.",
+        "notes": "Ticket is still open but fixbydate of 2026-03-26T02:51:03.037 has not yet passed.",
         "na": false
       },
       "P7": {
         "parameter_name": "Next Action / Follow-Up Scheduled",
         "score": 5,
         "max_score": 5,
-        "notes": "Ticket is open and nextactivityorappointmentdate is set to a future datetime 2026-03-25T19:30:00.",
+        "notes": "Ticket is open and nextactivityorappointmentdate is set to a future datetime of 2026-03-25T19:30:00.",
         "na": false
       },
       "P8": {
         "parameter_name": "Knowledge Base Linkage",
         "score": 0,
         "max_score": 5,
-        "notes": "matched_kb_id is 0, no KB article linked.",
+        "notes": "matched_kb_id is 0, indicating no KB article is linked.",
         "na": false
       },
       "P9": {
@@ -3104,18 +3385,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present.",
+        "notes": "No credible upsell signal present in the ticket.",
         "na": true
       }
     },
-    "total_score": 73,
+    "total_score": 68,
     "max_score": 95,
-    "percentage": 76.8,
-    "grade": "Good",
-    "technician": "Vince Pandita"
+    "percentage": 71.6,
+    "grade": "Fair"
   },
   {
-    "audit_id": "c0f3b1fb-f1b3-401c-9c7d-21b4581eeae9",
+    "audit_id": "a6378df3-b7c1-4e97-be36-971eb80caa9a",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691726",
@@ -3123,8 +3403,17 @@
     "client_name": "Quest International Inc",
     "team": "MSP Business Helpdesk",
     "agent_id": 378,
-    "audited_at": "2026-03-26T09:34:51.763815+00:00",
-    "summary": "The ticket involves a medium-priority threat mitigation alert from Barracuda XDR for Quest International Inc. Key strengths include timely first response and proper team assignment. Main gaps are in ticket categorization and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:27:26.515023+00:00",
+    "summary": [
+      "The ticket was about a new threat mitigated by SentinelOne for Quest International Inc, with a medium priority level.",
+      "The ticket was assigned to a real agent within the SLA response window, ensuring accountability.",
+      "The ticket lacks proper categorization and knowledge base linkage, which could hinder reporting and resolution speed."
+    ],
+    "recommendations": [
+      "Ensure that all category fields are properly filled to improve reporting and trend analysis.",
+      "Link tickets to relevant knowledge base articles to enhance resolution speed and self-service capabilities.",
+      "Encourage agents to document potential upsell opportunities or service gaps when they arise."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -3172,7 +3461,7 @@
         "parameter_name": "Next Action / Follow-Up Scheduled",
         "score": 5,
         "max_score": 5,
-        "notes": "Ticket is open and nextactivityorappointmentdate is set to a future datetime 2026-03-25T19:30:00.",
+        "notes": "Ticket is open and nextactivityorappointmentdate is set to a future datetime of 2026-03-25T19:30:00.",
         "na": false
       },
       "P8": {
@@ -3200,11 +3489,10 @@
     "total_score": 68,
     "max_score": 95,
     "percentage": 71.6,
-    "grade": "Fair",
-    "technician": "Ace Kumar"
+    "grade": "Fair"
   },
   {
-    "audit_id": "f293cba2-5fed-4d9b-ae8b-1b06fb10b8cb",
+    "audit_id": "440e82df-3743-4158-8194-4995e2b70607",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691724",
@@ -3212,8 +3500,17 @@
     "client_name": "Logic Technology Consulting Group",
     "team": "NOC RMM Urgent",
     "agent_id": 299,
-    "audited_at": "2026-03-26T09:35:04.581771+00:00",
-    "summary": "The ticket addresses a memory usage alert for SEIU Local 2015, with a focus on SLA compliance and categorization. Key strengths include timely first response and specific summary, while gaps are noted in categorization and lack of KB linkage.",
+    "audited_at": "2026-03-26T18:27:36.257795+00:00",
+    "summary": [
+      "The ticket was about a memory usage alert for SEIU Local 2015, with a focus on SLA compliance and documentation quality.",
+      "The ticket was assigned to a real agent within the SLA response window, ensuring accountability.",
+      "The ticket lacked proper categorization and knowledge base linkage, which could hinder resolution efficiency."
+    ],
+    "recommendations": [
+      "Ensure all category fields are populated to improve reporting and trend analysis.",
+      "Link tickets to relevant knowledge base articles to enhance resolution speed and self-service.",
+      "Review and update ticket summaries and details to include more actionable information beyond the raw alert template."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -3226,7 +3523,7 @@
         "parameter_name": "Ticket Categorization Completeness",
         "score": 7,
         "max_score": 10,
-        "notes": "Only category_2 is populated with 'Performance>Memory' and category_1 is empty.",
+        "notes": "Only category_2 is populated with 'Performance>Memory', while category_1 is empty.",
         "na": false
       },
       "P3": {
@@ -3240,7 +3537,7 @@
         "parameter_name": "Priority and Impact Assessment",
         "score": 6,
         "max_score": 10,
-        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
+        "notes": "priority_id is set to 2, but impact, urgency, and impactlevel are all 0.",
         "na": false
       },
       "P5": {
@@ -3254,7 +3551,7 @@
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": 5,
         "max_score": 10,
-        "notes": "Ticket is still open but fixbydate of 2026-03-26T02:39:53.767 has not yet passed.",
+        "notes": "Ticket is still open and fixbydate of 2026-03-26T02:39:53.767 has not yet passed.",
         "na": false
       },
       "P7": {
@@ -3268,7 +3565,7 @@
         "parameter_name": "Knowledge Base Linkage",
         "score": 0,
         "max_score": 5,
-        "notes": "matched_kb_id is 0, indicating no KB article linked.",
+        "notes": "matched_kb_id is 0, indicating no KB article is linked.",
         "na": false
       },
       "P9": {
@@ -3282,18 +3579,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present in the ticket.",
+        "notes": "No credible upsell signal identified in the ticket.",
         "na": true
       }
     },
     "total_score": 68,
     "max_score": 95,
     "percentage": 71.6,
-    "grade": "Fair",
-    "technician": "Pankaj Sharma"
+    "grade": "Fair"
   },
   {
-    "audit_id": "55bc912a-8038-4f37-b1be-228106596ce5",
+    "audit_id": "9f493e70-eb84-4be4-a6c5-74ebb9741f83",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691722",
@@ -3301,8 +3597,17 @@
     "client_name": "In-Telecom",
     "team": "NOC RMM Urgent",
     "agent_id": 299,
-    "audited_at": "2026-03-26T09:35:13.143113+00:00",
-    "summary": "The ticket involves multiple monitoring services down at Azure for Point Eight Power Company, with a P2 priority. Key strengths include timely first response and proper team assignment. Main gaps are in ticket categorization and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:27:44.600003+00:00",
+    "summary": [
+      "The ticket was about multiple monitoring services being down at Azure for Point Eight Power Company, with a P2 priority level.",
+      "The ticket was assigned to a real agent within the SLA response window and had a team set.",
+      "The ticket lacked proper categorization and documentation quality, with empty category fields and a truncated summary."
+    ],
+    "recommendations": [
+      "Ensure all category fields are properly filled to improve reporting and trend analysis.",
+      "Provide more detailed documentation in the ticket summary and details to enhance communication and actionability.",
+      "Consider linking relevant knowledge base articles to improve resolution speed and enable self-service."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -3334,23 +3639,23 @@
       },
       "P5": {
         "parameter_name": "Ticket Summary and Documentation Quality",
-        "score": 10,
+        "score": 5,
         "max_score": 15,
-        "notes": "Summary is specific but details are mostly the raw inbound email with no added technician notes.",
+        "notes": "Summary is truncated and details are primarily templated with no added technician notes.",
         "na": false
       },
       "P6": {
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": 5,
         "max_score": 10,
-        "notes": "Ticket is still open and fixbydate of 2026-03-26T02:37:07.303 has not yet passed.",
+        "notes": "Ticket is still open but fixbydate of 2026-03-26T02:37:07.303 has not yet passed.",
         "na": false
       },
       "P7": {
         "parameter_name": "Next Action / Follow-Up Scheduled",
         "score": 5,
         "max_score": 5,
-        "notes": "Ticket is open and nextactivityorappointmentdate is set to 2026-03-25T18:45:00, which is in the future.",
+        "notes": "Ticket is open and nextactivityorappointmentdate is set to 2026-03-25T18:45:00.",
         "na": false
       },
       "P8": {
@@ -3371,18 +3676,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal identified in the ticket.",
+        "notes": "No credible upsell signal present in the ticket.",
         "na": true
       }
     },
-    "total_score": 68,
+    "total_score": 63,
     "max_score": 95,
-    "percentage": 71.6,
-    "grade": "Fair",
-    "technician": "Pankaj Sharma"
+    "percentage": 66.3,
+    "grade": "Fair"
   },
   {
-    "audit_id": "d37ff39b-014c-4f2e-93d1-2587cede5145",
+    "audit_id": "a3282846-980f-4d80-acd6-8cd1e6af9dea",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691721",
@@ -3390,14 +3694,23 @@
     "client_name": "RCR Technologies Inc",
     "team": "NOC RMM Urgent",
     "agent_id": 1,
-    "audited_at": "2026-03-26T09:35:19.408012+00:00",
-    "summary": "The ticket involves an error report for RCR Technology Group's MACU-FILESERVER. Key strengths include a specific summary and closed status. Main gaps are in categorization, agent assignment, and lack of KB linkage.",
+    "audited_at": "2026-03-26T18:27:53.161161+00:00",
+    "summary": [
+      "The ticket was about an error report for Millstream Area Credit Union's MACU-FILESERVER, with a focus on processor queue issues.",
+      "The ticket was closed, indicating resolution, and the summary was specific, identifying the client and issue.",
+      "The ticket lacked categorization and tagging, and there was no knowledge base linkage."
+    ],
+    "recommendations": [
+      "Ensure that all category fields are populated to improve reporting and trend analysis.",
+      "Link tickets to relevant knowledge base articles to enhance resolution speed and self-service.",
+      "Utilize ticket tags to enable better filtering and trend analysis."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": null,
         "max_score": 20,
-        "notes": "excludefromsla is true, marking this parameter as N/A.",
+        "notes": "excludefromsla is true, so this parameter is not applicable.",
         "na": true
       },
       "P2": {
@@ -3411,7 +3724,7 @@
         "parameter_name": "Agent and Team Assignment Quality",
         "score": 5,
         "max_score": 15,
-        "notes": "Team is set to 'NOC RMM Urgent' but agent_id = 1, indicating auto-assignment.",
+        "notes": "Team is set to 'NOC RMM Urgent' but agent_id is 1, indicating auto-assignment.",
         "na": false
       },
       "P4": {
@@ -3432,274 +3745,7 @@
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": null,
         "max_score": 10,
-        "notes": "excludefromsla is true, marking this parameter as N/A.",
-        "na": true
-      },
-      "P7": {
-        "parameter_name": "Next Action / Follow-Up Scheduled",
-        "score": null,
-        "max_score": 5,
-        "notes": "Ticket is closed, marking this parameter as N/A.",
-        "na": true
-      },
-      "P8": {
-        "parameter_name": "Knowledge Base Linkage",
-        "score": 0,
-        "max_score": 5,
-        "notes": "matched_kb_id = 0, no KB article linked.",
-        "na": false
-      },
-      "P9": {
-        "parameter_name": "Ticket Tagging",
-        "score": 0,
-        "max_score": 5,
-        "notes": "ticket_tags is an empty string.",
-        "na": false
-      },
-      "P10": {
-        "parameter_name": "Upsell / Strategic Opportunity Capture",
-        "score": null,
-        "max_score": 5,
-        "notes": "No credible upsell signal present, marking this parameter as N/A.",
-        "na": true
-      }
-    },
-    "total_score": 21,
-    "max_score": 60,
-    "percentage": 35.0,
-    "grade": "Critical",
-    "technician": "Unassigned"
-  },
-  {
-    "audit_id": "d023b455-de0e-4f63-8fce-8794d9174936",
-    "source": "ai",
-    "audit_type": "ticket",
-    "ticket_id": "691703",
-    "ticket_title": "RCR Tech | Ticket # 40442 | Normal | RCR Technology Group | Error report - Millstream Area Credit Union, Western Ave, MA",
-    "client_name": "RCR Technologies Inc",
-    "team": "NOC RMM Urgent",
-    "agent_id": 1,
-    "audited_at": "2026-03-26T09:35:25.040271+00:00",
-    "summary": "The ticket involves an error report for RCR Technology Group's MACU-FILESERVER. Key strengths include a specific summary and closed status. Main gaps are in categorization, agent assignment, and lack of KB linkage.",
-    "scores": {
-      "P1": {
-        "parameter_name": "SLA First Response Compliance",
-        "score": null,
-        "max_score": 20,
-        "notes": "excludefromsla is true, marking this parameter as N/A.",
-        "na": true
-      },
-      "P2": {
-        "parameter_name": "Ticket Categorization Completeness",
-        "score": 0,
-        "max_score": 10,
-        "notes": "All category fields (category_1 through category_4) are empty strings.",
-        "na": false
-      },
-      "P3": {
-        "parameter_name": "Agent and Team Assignment Quality",
-        "score": 5,
-        "max_score": 15,
-        "notes": "Team is set to 'NOC RMM Urgent' but agent_id = 1, indicating auto-assignment.",
-        "na": false
-      },
-      "P4": {
-        "parameter_name": "Priority and Impact Assessment",
-        "score": 6,
-        "max_score": 10,
-        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
-        "na": false
-      },
-      "P5": {
-        "parameter_name": "Ticket Summary and Documentation Quality",
-        "score": 10,
-        "max_score": 15,
-        "notes": "Summary is specific, but details are only the raw inbound email with no added technician notes.",
-        "na": false
-      },
-      "P6": {
-        "parameter_name": "SLA Resolution / Fix-By Compliance",
-        "score": null,
-        "max_score": 10,
-        "notes": "excludefromsla is true, marking this parameter as N/A.",
-        "na": true
-      },
-      "P7": {
-        "parameter_name": "Next Action / Follow-Up Scheduled",
-        "score": null,
-        "max_score": 5,
-        "notes": "Ticket is closed, marking this parameter as N/A.",
-        "na": true
-      },
-      "P8": {
-        "parameter_name": "Knowledge Base Linkage",
-        "score": 0,
-        "max_score": 5,
-        "notes": "matched_kb_id = 0, indicating no KB article linked.",
-        "na": false
-      },
-      "P9": {
-        "parameter_name": "Ticket Tagging",
-        "score": 0,
-        "max_score": 5,
-        "notes": "ticket_tags is an empty string.",
-        "na": false
-      },
-      "P10": {
-        "parameter_name": "Upsell / Strategic Opportunity Capture",
-        "score": null,
-        "max_score": 5,
-        "notes": "No credible upsell signal present, marking this parameter as N/A.",
-        "na": true
-      }
-    },
-    "total_score": 21,
-    "max_score": 60,
-    "percentage": 35.0,
-    "grade": "Critical",
-    "technician": "Unassigned"
-  },
-  {
-    "audit_id": "eb06ccf0-ed6c-4b3e-bd93-7d3af6d13079",
-    "source": "ai",
-    "audit_type": "ticket",
-    "ticket_id": "691702",
-    "ticket_title": "RCR Tech | Ticket # 40441 | Normal | RCR Technology Group | Error report - Millstream Area Credit Union, Western Ave, MA",
-    "client_name": "RCR Technologies Inc",
-    "team": "NOC RMM Urgent",
-    "agent_id": 1,
-    "audited_at": "2026-03-26T09:35:31.846876+00:00",
-    "summary": "The ticket involves an error report for RCR Technology Group's MACU-FILESERVER. Key strengths include a specific summary and closed status. Main gaps are in categorization, agent assignment, and lack of KB linkage.",
-    "scores": {
-      "P1": {
-        "parameter_name": "SLA First Response Compliance",
-        "score": null,
-        "max_score": 20,
-        "notes": "excludefromsla is true, marking this parameter as N/A.",
-        "na": true
-      },
-      "P2": {
-        "parameter_name": "Ticket Categorization Completeness",
-        "score": 0,
-        "max_score": 10,
-        "notes": "All category fields (category_1 through category_4) are empty strings.",
-        "na": false
-      },
-      "P3": {
-        "parameter_name": "Agent and Team Assignment Quality",
-        "score": 0,
-        "max_score": 15,
-        "notes": "agent_id = 1 and no meaningful team assignment, or ticket has no dateassigned.",
-        "na": false
-      },
-      "P4": {
-        "parameter_name": "Priority and Impact Assessment",
-        "score": 6,
-        "max_score": 10,
-        "notes": "priority_id is set but impact, urgency, and impactlevel are all 0 (no assessment done).",
-        "na": false
-      },
-      "P5": {
-        "parameter_name": "Ticket Summary and Documentation Quality",
-        "score": 10,
-        "max_score": 15,
-        "notes": "Summary is specific but details are only the raw inbound email or template with no added technician notes.",
-        "na": false
-      },
-      "P6": {
-        "parameter_name": "SLA Resolution / Fix-By Compliance",
-        "score": null,
-        "max_score": 10,
-        "notes": "excludefromsla is true, marking this parameter as N/A.",
-        "na": true
-      },
-      "P7": {
-        "parameter_name": "Next Action / Follow-Up Scheduled",
-        "score": null,
-        "max_score": 5,
-        "notes": "Ticket is closed, marking this parameter as N/A.",
-        "na": true
-      },
-      "P8": {
-        "parameter_name": "Knowledge Base Linkage",
-        "score": 0,
-        "max_score": 5,
-        "notes": "matched_kb_id = 0 (no KB article linked).",
-        "na": false
-      },
-      "P9": {
-        "parameter_name": "Ticket Tagging",
-        "score": 0,
-        "max_score": 5,
-        "notes": "ticket_tags is an empty string.",
-        "na": false
-      },
-      "P10": {
-        "parameter_name": "Upsell / Strategic Opportunity Capture",
-        "score": null,
-        "max_score": 5,
-        "notes": "No credible upsell signal, marking this parameter as N/A.",
-        "na": true
-      }
-    },
-    "total_score": 16,
-    "max_score": 60,
-    "percentage": 26.7,
-    "grade": "Critical",
-    "technician": "Unassigned"
-  },
-  {
-    "audit_id": "e4d798be-5062-4ceb-bbd0-aaa6fa730300",
-    "source": "ai",
-    "audit_type": "ticket",
-    "ticket_id": "691701",
-    "ticket_title": "RCR Tech | Ticket # 40439 | Normal | RCR Technology Group | Error report - Millstream Area Credit Union, Western Ave, MA",
-    "client_name": "RCR Technologies Inc",
-    "team": "NOC RMM Urgent",
-    "agent_id": 1,
-    "audited_at": "2026-03-26T09:35:37.738226+00:00",
-    "summary": "The ticket for RCR Technology Group involved an error report related to the MACU-FILESERVER. The ticket was closed and excluded from SLA, with key strengths in documentation quality. However, it lacked categorization, agent assignment, and tagging.",
-    "scores": {
-      "P1": {
-        "parameter_name": "SLA First Response Compliance",
-        "score": null,
-        "max_score": 20,
-        "notes": "excludefromsla is true, so SLA compliance is not applicable.",
-        "na": true
-      },
-      "P2": {
-        "parameter_name": "Ticket Categorization Completeness",
-        "score": 0,
-        "max_score": 10,
-        "notes": "All category fields (category_1 through category_4) are empty strings.",
-        "na": false
-      },
-      "P3": {
-        "parameter_name": "Agent and Team Assignment Quality",
-        "score": 0,
-        "max_score": 15,
-        "notes": "agent_id = 1 and no meaningful team assignment, or ticket has no dateassigned.",
-        "na": false
-      },
-      "P4": {
-        "parameter_name": "Priority and Impact Assessment",
-        "score": 6,
-        "max_score": 10,
-        "notes": "priority_id is set but impact, urgency, and impactlevel are all 0 (no assessment done).",
-        "na": false
-      },
-      "P5": {
-        "parameter_name": "Ticket Summary and Documentation Quality",
-        "score": 10,
-        "max_score": 15,
-        "notes": "Summary is specific but details are only the raw inbound email or template with no added technician notes.",
-        "na": false
-      },
-      "P6": {
-        "parameter_name": "SLA Resolution / Fix-By Compliance",
-        "score": null,
-        "max_score": 10,
-        "notes": "excludefromsla is true, so SLA compliance is not applicable.",
+        "notes": "excludefromsla is true, so this parameter is not applicable.",
         "na": true
       },
       "P7": {
@@ -3713,7 +3759,7 @@
         "parameter_name": "Knowledge Base Linkage",
         "score": 0,
         "max_score": 5,
-        "notes": "matched_kb_id = 0 (no KB article linked).",
+        "notes": "matched_kb_id is 0, indicating no KB article linked.",
         "na": false
       },
       "P9": {
@@ -3727,18 +3773,308 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal detected, so this parameter is not applicable.",
+        "notes": "No credible upsell signal was identified, so this parameter is not applicable.",
+        "na": true
+      }
+    },
+    "total_score": 21,
+    "max_score": 60,
+    "percentage": 35.0,
+    "grade": "Critical"
+  },
+  {
+    "audit_id": "cb2ae38b-03a1-4a87-99ec-79af9657bd52",
+    "source": "ai",
+    "audit_type": "ticket",
+    "ticket_id": "691703",
+    "ticket_title": "RCR Tech | Ticket # 40442 | Normal | RCR Technology Group | Error report - Millstream Area Credit Union, Western Ave, MA",
+    "client_name": "RCR Technologies Inc",
+    "team": "NOC RMM Urgent",
+    "agent_id": 1,
+    "audited_at": "2026-03-26T18:28:03.854500+00:00",
+    "summary": [
+      "The ticket was about an error report for Millstream Area Credit Union's MACU-FILESERVER with a disk space issue. Overall, the ticket quality was mixed with some areas needing improvement.",
+      "The ticket had a specific summary and detailed information about the issue, which is a key strength.",
+      "The ticket lacked categorization and tagging, and there was no linkage to a knowledge base article."
+    ],
+    "recommendations": [
+      "Ensure that all tickets are categorized properly to improve reporting and trend analysis.",
+      "Encourage linking tickets to relevant knowledge base articles to enhance resolution speed.",
+      "Implement a tagging system to capture metadata and enable better filtering and analysis."
+    ],
+    "scores": {
+      "P1": {
+        "parameter_name": "SLA First Response Compliance",
+        "score": null,
+        "max_score": 20,
+        "notes": "excludefromsla is true, so this parameter is marked as N/A.",
+        "na": true
+      },
+      "P2": {
+        "parameter_name": "Ticket Categorization Completeness",
+        "score": 0,
+        "max_score": 10,
+        "notes": "All category fields (category_1 through category_4) are empty strings.",
+        "na": false
+      },
+      "P3": {
+        "parameter_name": "Agent and Team Assignment Quality",
+        "score": 5,
+        "max_score": 15,
+        "notes": "Team is set to 'NOC RMM Urgent' but agent_id is 1, indicating auto-assignment.",
+        "na": false
+      },
+      "P4": {
+        "parameter_name": "Priority and Impact Assessment",
+        "score": 6,
+        "max_score": 10,
+        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
+        "na": false
+      },
+      "P5": {
+        "parameter_name": "Ticket Summary and Documentation Quality",
+        "score": 15,
+        "max_score": 15,
+        "notes": "Summary is specific and details contain actionable information beyond the raw alert template.",
+        "na": false
+      },
+      "P6": {
+        "parameter_name": "SLA Resolution / Fix-By Compliance",
+        "score": null,
+        "max_score": 10,
+        "notes": "excludefromsla is true, so this parameter is marked as N/A.",
+        "na": true
+      },
+      "P7": {
+        "parameter_name": "Next Action / Follow-Up Scheduled",
+        "score": null,
+        "max_score": 5,
+        "notes": "Ticket is closed, so next action is not required.",
+        "na": true
+      },
+      "P8": {
+        "parameter_name": "Knowledge Base Linkage",
+        "score": 0,
+        "max_score": 5,
+        "notes": "matched_kb_id is 0, indicating no KB article linked.",
+        "na": false
+      },
+      "P9": {
+        "parameter_name": "Ticket Tagging",
+        "score": 0,
+        "max_score": 5,
+        "notes": "ticket_tags is an empty string.",
+        "na": false
+      },
+      "P10": {
+        "parameter_name": "Upsell / Strategic Opportunity Capture",
+        "score": null,
+        "max_score": 5,
+        "notes": "No credible upsell signal is present, so this parameter is marked as N/A.",
+        "na": true
+      }
+    },
+    "total_score": 26,
+    "max_score": 60,
+    "percentage": 43.3,
+    "grade": "Poor"
+  },
+  {
+    "audit_id": "a8665b2a-e1c1-4fcc-ac7f-b9e4838f4400",
+    "source": "ai",
+    "audit_type": "ticket",
+    "ticket_id": "691702",
+    "ticket_title": "RCR Tech | Ticket # 40441 | Normal | RCR Technology Group | Error report - Millstream Area Credit Union, Western Ave, MA",
+    "client_name": "RCR Technologies Inc",
+    "team": "NOC RMM Urgent",
+    "agent_id": 1,
+    "audited_at": "2026-03-26T18:28:11.505376+00:00",
+    "summary": [
+      "The ticket was about an error report for Millstream Area Credit Union's MACU-FILESERVER, with a focus on memory performance monitoring.",
+      "The ticket was closed, indicating resolution, and the summary was specific, identifying the client and issue.",
+      "The ticket lacked categorization and tagging, and there was no knowledge base linkage."
+    ],
+    "recommendations": [
+      "Ensure all tickets are categorized properly to improve reporting and trend analysis.",
+      "Encourage linking tickets to relevant knowledge base articles to enhance resolution speed.",
+      "Implement a tagging system to capture metadata for better filtering and analysis."
+    ],
+    "scores": {
+      "P1": {
+        "parameter_name": "SLA First Response Compliance",
+        "score": null,
+        "max_score": 20,
+        "notes": "excludefromsla is true, so SLA First Response Compliance is not applicable.",
+        "na": true
+      },
+      "P2": {
+        "parameter_name": "Ticket Categorization Completeness",
+        "score": 0,
+        "max_score": 10,
+        "notes": "All category fields (category_1 through category_4) are empty strings.",
+        "na": false
+      },
+      "P3": {
+        "parameter_name": "Agent and Team Assignment Quality",
+        "score": 5,
+        "max_score": 15,
+        "notes": "Team is set to 'NOC RMM Urgent' but agent_id is 1, indicating auto-assignment.",
+        "na": false
+      },
+      "P4": {
+        "parameter_name": "Priority and Impact Assessment",
+        "score": 6,
+        "max_score": 10,
+        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
+        "na": false
+      },
+      "P5": {
+        "parameter_name": "Ticket Summary and Documentation Quality",
+        "score": 10,
+        "max_score": 15,
+        "notes": "Summary is specific but details are only the raw inbound email or template with no added technician notes.",
+        "na": false
+      },
+      "P6": {
+        "parameter_name": "SLA Resolution / Fix-By Compliance",
+        "score": null,
+        "max_score": 10,
+        "notes": "excludefromsla is true, so SLA Resolution / Fix-By Compliance is not applicable.",
+        "na": true
+      },
+      "P7": {
+        "parameter_name": "Next Action / Follow-Up Scheduled",
+        "score": null,
+        "max_score": 5,
+        "notes": "Ticket is closed, so Next Action / Follow-Up Scheduled is not applicable.",
+        "na": true
+      },
+      "P8": {
+        "parameter_name": "Knowledge Base Linkage",
+        "score": 0,
+        "max_score": 5,
+        "notes": "matched_kb_id is 0, indicating no KB article linked.",
+        "na": false
+      },
+      "P9": {
+        "parameter_name": "Ticket Tagging",
+        "score": 0,
+        "max_score": 5,
+        "notes": "ticket_tags is an empty string.",
+        "na": false
+      },
+      "P10": {
+        "parameter_name": "Upsell / Strategic Opportunity Capture",
+        "score": null,
+        "max_score": 5,
+        "notes": "No credible upsell signal present, so Upsell / Strategic Opportunity Capture is not applicable.",
+        "na": true
+      }
+    },
+    "total_score": 21,
+    "max_score": 60,
+    "percentage": 35.0,
+    "grade": "Critical"
+  },
+  {
+    "audit_id": "5aa8108b-cc0c-49a5-b120-a919d3daec1f",
+    "source": "ai",
+    "audit_type": "ticket",
+    "ticket_id": "691701",
+    "ticket_title": "RCR Tech | Ticket # 40439 | Normal | RCR Technology Group | Error report - Millstream Area Credit Union, Western Ave, MA",
+    "client_name": "RCR Technologies Inc",
+    "team": "NOC RMM Urgent",
+    "agent_id": 1,
+    "audited_at": "2026-03-26T18:28:22.474296+00:00",
+    "summary": [
+      "The ticket was about an error report for Millstream Area Credit Union's MACU-FILESERVER, with a focus on processor queue issues.",
+      "The ticket was closed, indicating resolution, and the summary was specific, identifying the client and issue.",
+      "The ticket lacked categorization and knowledge base linkage, and there was no agent assignment beyond the default."
+    ],
+    "recommendations": [
+      "Ensure proper categorization by populating category fields to improve reporting and trend analysis.",
+      "Assign tickets to a specific agent promptly to ensure accountability and timely resolution.",
+      "Link tickets to relevant knowledge base articles to improve resolution speed and enable self-service."
+    ],
+    "scores": {
+      "P1": {
+        "parameter_name": "SLA First Response Compliance",
+        "score": null,
+        "max_score": 20,
+        "notes": "excludefromsla is true, so this parameter is not applicable.",
+        "na": true
+      },
+      "P2": {
+        "parameter_name": "Ticket Categorization Completeness",
+        "score": 0,
+        "max_score": 10,
+        "notes": "All category fields (category_1 through category_4) are empty strings.",
+        "na": false
+      },
+      "P3": {
+        "parameter_name": "Agent and Team Assignment Quality",
+        "score": 0,
+        "max_score": 15,
+        "notes": "agent_id is 1, indicating no human agent assignment, and no dateassigned is present.",
+        "na": false
+      },
+      "P4": {
+        "parameter_name": "Priority and Impact Assessment",
+        "score": 6,
+        "max_score": 10,
+        "notes": "priority_id is set to 2, but impact, urgency, and impactlevel are all 0.",
+        "na": false
+      },
+      "P5": {
+        "parameter_name": "Ticket Summary and Documentation Quality",
+        "score": 10,
+        "max_score": 15,
+        "notes": "Summary is specific, but details are primarily the raw inbound email with no added technician notes.",
+        "na": false
+      },
+      "P6": {
+        "parameter_name": "SLA Resolution / Fix-By Compliance",
+        "score": null,
+        "max_score": 10,
+        "notes": "excludefromsla is true, so this parameter is not applicable.",
+        "na": true
+      },
+      "P7": {
+        "parameter_name": "Next Action / Follow-Up Scheduled",
+        "score": null,
+        "max_score": 5,
+        "notes": "Ticket is closed, so next action is not required.",
+        "na": true
+      },
+      "P8": {
+        "parameter_name": "Knowledge Base Linkage",
+        "score": 0,
+        "max_score": 5,
+        "notes": "matched_kb_id is 0, indicating no KB article linked.",
+        "na": false
+      },
+      "P9": {
+        "parameter_name": "Ticket Tagging",
+        "score": 0,
+        "max_score": 5,
+        "notes": "ticket_tags is an empty string.",
+        "na": false
+      },
+      "P10": {
+        "parameter_name": "Upsell / Strategic Opportunity Capture",
+        "score": null,
+        "max_score": 5,
+        "notes": "No credible upsell signal present, so this parameter is not applicable.",
         "na": true
       }
     },
     "total_score": 16,
     "max_score": 60,
     "percentage": 26.7,
-    "grade": "Critical",
-    "technician": "Unassigned"
+    "grade": "Critical"
   },
   {
-    "audit_id": "224c1855-7a89-4770-a5ed-8ad2c86872e2",
+    "audit_id": "54155c37-f457-407b-b018-52f3dfac3107",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691700",
@@ -3746,8 +4082,17 @@
     "client_name": "RCR Technologies Inc",
     "team": "NOC RMM Urgent",
     "agent_id": 405,
-    "audited_at": "2026-03-26T09:35:46.134083+00:00",
-    "summary": "The ticket involves an error report for Hancock Federal Credit Union, with a focus on memory performance monitoring. Key strengths include timely first response and proper team assignment. Main gaps are in ticket categorization and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:28:31.725602+00:00",
+    "summary": [
+      "The ticket was about an error report for Hancock Federal Credit Union detected by RMM, with a focus on memory performance monitoring.",
+      "Key strength: The ticket was assigned to a real agent within the SLA response window and a team was set.",
+      "Main concern: The ticket lacks proper categorization and documentation quality, with no additional technician notes beyond the raw alert."
+    ],
+    "recommendations": [
+      "Ensure that ticket categorization is complete by populating category_1 with a meaningful value.",
+      "Improve documentation quality by adding technician notes to the ticket details beyond the raw alert template.",
+      "Consider linking relevant knowledge base articles to tickets to improve resolution speed and enable self-service."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -3767,28 +4112,28 @@
         "parameter_name": "Agent and Team Assignment Quality",
         "score": 15,
         "max_score": 15,
-        "notes": "Assigned to agent_id 405 and team 'NOC RMM Urgent' within the SLA response window.",
+        "notes": "Assigned to agent_id 405 within the SLA response window and team 'NOC RMM Urgent' is set.",
         "na": false
       },
       "P4": {
         "parameter_name": "Priority and Impact Assessment",
         "score": 6,
         "max_score": 10,
-        "notes": "priority_id is set to 2, but impact, urgency, and impactlevel are all 0.",
+        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
         "na": false
       },
       "P5": {
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific, but details are primarily the raw inbound email with no added technician notes.",
+        "notes": "Summary is specific but details are only the raw inbound email with no added technician notes.",
         "na": false
       },
       "P6": {
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": 5,
         "max_score": 10,
-        "notes": "Ticket is still open and fixbydate of 2026-03-26T02:20:06.477 has not yet passed.",
+        "notes": "Ticket is still open but fixbydate of 2026-03-26T02:20:06.477 has not yet passed.",
         "na": false
       },
       "P7": {
@@ -3816,18 +4161,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal present.",
+        "notes": "No credible upsell signal present in the ticket.",
         "na": true
       }
     },
     "total_score": 68,
     "max_score": 95,
     "percentage": 71.6,
-    "grade": "Fair",
-    "technician": "Sergio Sharma"
+    "grade": "Fair"
   },
   {
-    "audit_id": "87b4cdde-fba9-4a45-b89e-77578d3c5c63",
+    "audit_id": "9e3cec3f-eaa1-479b-9605-3b13ae215e4c",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691695",
@@ -3835,14 +4179,23 @@
     "client_name": "TruAdvantage",
     "team": "NOC RMM Urgent",
     "agent_id": 1,
-    "audited_at": "2026-03-26T09:35:50.842959+00:00",
-    "summary": "The ticket addresses a CPU usage alert for Heart & Rhythm Clinic, with a priority set to 2. Key strengths include a specific summary and closed status. Main gaps are in categorization and agent assignment.",
+    "audited_at": "2026-03-26T18:28:41.290159+00:00",
+    "summary": [
+      "The ticket was about high CPU usage at Heart & Rhythm Clinic, with a priority of 2. Overall, the ticket had mixed quality levels.",
+      "A key strength was the specific summary and detailed diagnostic information provided.",
+      "The main quality gap was the lack of ticket categorization and knowledge base linkage."
+    ],
+    "recommendations": [
+      "Ensure ticket categories are populated to improve reporting and trend analysis.",
+      "Link tickets to relevant knowledge base articles to enhance resolution speed.",
+      "Assign tickets to a real agent promptly to ensure accountability and timely resolution."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": null,
         "max_score": 20,
-        "notes": "excludefromsla is true, so SLA compliance is not applicable.",
+        "notes": "excludefromsla is true, so this parameter is marked as N/A.",
         "na": true
       },
       "P2": {
@@ -3863,7 +4216,7 @@
         "parameter_name": "Priority and Impact Assessment",
         "score": 6,
         "max_score": 10,
-        "notes": "priority_id is set to 2 but impact, urgency, and impactlevel are all 0.",
+        "notes": "priority_id is set to 2, but impact, urgency, and impactlevel are all 0.",
         "na": false
       },
       "P5": {
@@ -3877,7 +4230,7 @@
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": null,
         "max_score": 10,
-        "notes": "excludefromsla is true, so SLA compliance is not applicable.",
+        "notes": "excludefromsla is true, so this parameter is marked as N/A.",
         "na": true
       },
       "P7": {
@@ -3891,7 +4244,104 @@
         "parameter_name": "Knowledge Base Linkage",
         "score": 0,
         "max_score": 5,
-        "notes": "matched_kb_id = 0, no KB article linked.",
+        "notes": "matched_kb_id = 0, indicating no KB article linked.",
+        "na": false
+      },
+      "P9": {
+        "parameter_name": "Ticket Tagging",
+        "score": 0,
+        "max_score": 5,
+        "notes": "ticket_tags is an empty string.",
+        "na": false
+      },
+      "P10": {
+        "parameter_name": "Upsell / Strategic Opportunity Capture",
+        "score": null,
+        "max_score": 5,
+        "notes": "No credible upsell signal is present, so this parameter is marked as N/A.",
+        "na": true
+      }
+    },
+    "total_score": 26,
+    "max_score": 60,
+    "percentage": 43.3,
+    "grade": "Poor"
+  },
+  {
+    "audit_id": "ee5a9f58-fde2-4723-965e-f7d4977df454",
+    "source": "ai",
+    "audit_type": "ticket",
+    "ticket_id": "691694",
+    "ticket_title": "This email box is not monitored.",
+    "client_name": "ITBD",
+    "team": "MSP Business Helpdesk",
+    "agent_id": 314,
+    "audited_at": "2026-03-26T18:28:50.824653+00:00",
+    "summary": [
+      "The ticket was about an informational email alert from the Cybersecurity and Infrastructure Security Agency, categorized under Alert>Informational/Promotional.",
+      "The ticket was assigned to a real agent within the SLA response window, ensuring accountability.",
+      "The ticket lacks a next scheduled action, which could lead to it being overlooked."
+    ],
+    "recommendations": [
+      "Ensure that a next activity or appointment date is set for open tickets to prevent them from being neglected.",
+      "Improve ticket documentation by adding technician notes to the details section for better clarity and actionability.",
+      "Consider linking relevant knowledge base articles to tickets to enhance resolution speed and self-service options."
+    ],
+    "scores": {
+      "P1": {
+        "parameter_name": "SLA First Response Compliance",
+        "score": 20,
+        "max_score": 20,
+        "notes": "Response recorded on 2026-03-25T18:17:02.84 before respondbydate 2026-03-25T18:30:33.703.",
+        "na": false
+      },
+      "P2": {
+        "parameter_name": "Ticket Categorization Completeness",
+        "score": 7,
+        "max_score": 10,
+        "notes": "Only category_2 is populated with 'Alert>Informational/Promotional' and category_1 is empty.",
+        "na": false
+      },
+      "P3": {
+        "parameter_name": "Agent and Team Assignment Quality",
+        "score": 15,
+        "max_score": 15,
+        "notes": "Assigned to agent_id 314 within the SLA response window and team 'MSP Business Helpdesk' is set.",
+        "na": false
+      },
+      "P4": {
+        "parameter_name": "Priority and Impact Assessment",
+        "score": 6,
+        "max_score": 10,
+        "notes": "priority_id is set to 4 but impact, urgency, and impactlevel are all 0.",
+        "na": false
+      },
+      "P5": {
+        "parameter_name": "Ticket Summary and Documentation Quality",
+        "score": 10,
+        "max_score": 15,
+        "notes": "Summary is specific but details are only the raw inbound email or template with no added technician notes.",
+        "na": false
+      },
+      "P6": {
+        "parameter_name": "SLA Resolution / Fix-By Compliance",
+        "score": 5,
+        "max_score": 10,
+        "notes": "Ticket is still open but fixbydate 2026-04-01T18:15:35.847 has not yet passed.",
+        "na": false
+      },
+      "P7": {
+        "parameter_name": "Next Action / Follow-Up Scheduled",
+        "score": 0,
+        "max_score": 5,
+        "notes": "Ticket is on hold and nextactivityorappointmentdate is not set.",
+        "na": false
+      },
+      "P8": {
+        "parameter_name": "Knowledge Base Linkage",
+        "score": 0,
+        "max_score": 5,
+        "notes": "matched_kb_id = 0 (no KB article linked).",
         "na": false
       },
       "P9": {
@@ -3909,43 +4359,51 @@
         "na": true
       }
     },
-    "total_score": 26,
-    "max_score": 60,
-    "percentage": 43.3,
-    "grade": "Poor",
-    "technician": "Unassigned"
+    "total_score": 63,
+    "max_score": 95,
+    "percentage": 66.3,
+    "grade": "Fair"
   },
   {
-    "audit_id": "b21864ee-a9c7-4316-9e4d-fc2647358320",
+    "audit_id": "36628f8f-19ef-46ec-984e-5a88ec001d14",
     "source": "ai",
     "audit_type": "ticket",
-    "ticket_id": "691694",
-    "ticket_title": "This email box is not monitored.",
-    "client_name": "ITBD",
+    "ticket_id": "691689",
+    "ticket_title": "Incident INC0091391 | Priority: 5 - Planning | New Voice Message from WASHINGTON Z VA (703) 213-2797 on 03/25/2026 2:10 ",
+    "client_name": "Pritchard Industries Inc",
     "team": "MSP Business Helpdesk",
     "agent_id": 314,
-    "audited_at": "2026-03-26T09:35:58.219370+00:00",
-    "summary": "The ticket concerns an informational alert from CISA, indicating that the email box is not monitored. Key strengths include timely first response and correct team assignment. Main gaps are in ticket categorization and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:29:00.343768+00:00",
+    "summary": [
+      "The ticket was about a new voice message incident with a priority of 5 - Planning, assigned to Samara Chawla.",
+      "The ticket was assigned to a real agent within the SLA response window, ensuring accountability.",
+      "The ticket lacks proper categorization and knowledge base linkage, which could hinder resolution efficiency."
+    ],
+    "recommendations": [
+      "Ensure all category fields are properly populated to improve reporting and trend analysis.",
+      "Link tickets to relevant knowledge base articles to enhance resolution speed and self-service.",
+      "Consider setting a next activity date for open tickets to prevent them from falling through the cracks."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": 20,
         "max_score": 20,
-        "notes": "Response recorded at 2026-03-25T18:17:02.84, which is before the respondbydate of 2026-03-25T18:30:33.703.",
+        "notes": "Response recorded at 2026-03-25T18:12:49.893 before respondbydate 2026-03-25T18:26:34.47.",
         "na": false
       },
       "P2": {
         "parameter_name": "Ticket Categorization Completeness",
         "score": 7,
         "max_score": 10,
-        "notes": "Only category_2 is populated with 'Alert>Informational/Promotional' and category_1 is empty.",
+        "notes": "Only category_2 is populated with 'User>Workaround' and category_1 is empty.",
         "na": false
       },
       "P3": {
         "parameter_name": "Agent and Team Assignment Quality",
         "score": 15,
         "max_score": 15,
-        "notes": "Assigned to agent_id 314 and team 'MSP Business Helpdesk' within the SLA response window.",
+        "notes": "Assigned to agent_id 314 within the SLA response window and team 'MSP Business Helpdesk' is set.",
         "na": false
       },
       "P4": {
@@ -3966,7 +4424,7 @@
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": 5,
         "max_score": 10,
-        "notes": "Ticket is still open but fixbydate of 2026-04-01T18:15:35.847 has not yet passed.",
+        "notes": "Ticket is still open but fixbydate 2026-04-01T18:11:36.073 has not yet passed.",
         "na": false
       },
       "P7": {
@@ -4001,100 +4459,10 @@
     "total_score": 63,
     "max_score": 95,
     "percentage": 66.3,
-    "grade": "Fair",
-    "technician": "Mohit Kumar"
+    "grade": "Fair"
   },
   {
-    "audit_id": "4a56ada7-07dc-4907-9c3f-35cd06d5c5c9",
-    "source": "ai",
-    "audit_type": "ticket",
-    "ticket_id": "691689",
-    "ticket_title": "Incident INC0091391 | Priority: 5 - Planning | New Voice Message from WASHINGTON Z VA (703) 213-2797 on 03/25/2026 2:10 ",
-    "client_name": "Pritchard Industries Inc",
-    "team": "MSP Business Helpdesk",
-    "agent_id": 314,
-    "audited_at": "2026-03-26T09:36:06.718808+00:00",
-    "summary": "The ticket involves a new voice message incident assigned to the IT Helpdesk for Pritchard Industries. Key strengths include timely first response and specific categorization. Main gaps are the lack of a knowledge base linkage and ticket tagging.",
-    "scores": {
-      "P1": {
-        "parameter_name": "SLA First Response Compliance",
-        "score": 20,
-        "max_score": 20,
-        "notes": "Response recorded at 2026-03-25T18:12:49.893, which is before the respondbydate of 2026-03-25T18:26:34.47.",
-        "na": false
-      },
-      "P2": {
-        "parameter_name": "Ticket Categorization Completeness",
-        "score": 7,
-        "max_score": 10,
-        "notes": "Only category_2 is populated with 'User>Workaround' and category_1 is empty.",
-        "na": false
-      },
-      "P3": {
-        "parameter_name": "Agent and Team Assignment Quality",
-        "score": 15,
-        "max_score": 15,
-        "notes": "Assigned to agent_id 314 and team 'MSP Business Helpdesk' within the SLA response window.",
-        "na": false
-      },
-      "P4": {
-        "parameter_name": "Priority and Impact Assessment",
-        "score": 6,
-        "max_score": 10,
-        "notes": "priority_id is set to 4 but impact, urgency, and impactlevel are all 0.",
-        "na": false
-      },
-      "P5": {
-        "parameter_name": "Ticket Summary and Documentation Quality",
-        "score": 10,
-        "max_score": 15,
-        "notes": "Summary is specific, but details are mostly the raw inbound email with no added technician notes.",
-        "na": false
-      },
-      "P6": {
-        "parameter_name": "SLA Resolution / Fix-By Compliance",
-        "score": 5,
-        "max_score": 10,
-        "notes": "Ticket is still open but fixbydate of 2026-04-01T18:11:36.073 has not yet passed.",
-        "na": false
-      },
-      "P7": {
-        "parameter_name": "Next Action / Follow-Up Scheduled",
-        "score": 3,
-        "max_score": 5,
-        "notes": "Ticket is on hold (onhold = true) but no next activity date is set.",
-        "na": false
-      },
-      "P8": {
-        "parameter_name": "Knowledge Base Linkage",
-        "score": 0,
-        "max_score": 5,
-        "notes": "matched_kb_id is 0, indicating no KB article is linked.",
-        "na": false
-      },
-      "P9": {
-        "parameter_name": "Ticket Tagging",
-        "score": 0,
-        "max_score": 5,
-        "notes": "ticket_tags is an empty string.",
-        "na": false
-      },
-      "P10": {
-        "parameter_name": "Upsell / Strategic Opportunity Capture",
-        "score": null,
-        "max_score": 5,
-        "notes": "No credible upsell signal present in the ticket.",
-        "na": true
-      }
-    },
-    "total_score": 66,
-    "max_score": 95,
-    "percentage": 69.5,
-    "grade": "Fair",
-    "technician": "Mohit Kumar"
-  },
-  {
-    "audit_id": "3e8386c9-811f-4b3e-aa0f-dae84ec617e7",
+    "audit_id": "2c9117d0-aeb5-4df0-ba2c-d38d9bab42ce",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691688",
@@ -4102,14 +4470,23 @@
     "client_name": "Telecommunication Technologies Group",
     "team": "NOC RMM Urgent",
     "agent_id": 181,
-    "audited_at": "2026-03-26T09:36:13.067638+00:00",
-    "summary": "The ticket involves a warning about an interface status mismatch at Ashton Grove. Key strengths include timely first response and proper agent assignment. Main gaps are in ticket categorization and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:29:08.500972+00:00",
+    "summary": [
+      "The ticket was about a warning for interface status mismatch on aggswitch05-MC at Ashton Grove, with a P2 priority level.",
+      "The ticket was assigned to a real agent within the SLA response window, ensuring accountability.",
+      "The ticket lacks proper categorization and documentation quality, as all category fields are empty and details are templated."
+    ],
+    "recommendations": [
+      "Ensure that category fields are populated with meaningful values to improve reporting and trend analysis.",
+      "Enhance the ticket details with actionable or diagnostic information beyond the raw alert template.",
+      "Consider linking relevant knowledge base articles to tickets to improve resolution speed and enable self-service."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": 20,
         "max_score": 20,
-        "notes": "Response recorded at 2026-03-25T18:08:39.797, before respondbydate 2026-03-25T18:22:39.227.",
+        "notes": "Response recorded at 2026-03-25T18:08:39.797 before respondbydate 2026-03-25T18:22:39.227.",
         "na": false
       },
       "P2": {
@@ -4179,11 +4556,10 @@
     "total_score": 56,
     "max_score": 95,
     "percentage": 58.9,
-    "grade": "Poor",
-    "technician": "Keith Rozario"
+    "grade": "Poor"
   },
   {
-    "audit_id": "b96a58a9-f04d-4fcf-892c-0742348ed193",
+    "audit_id": "0bcee613-4731-401a-b464-6d4d5864a875",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691685",
@@ -4191,14 +4567,23 @@
     "client_name": "RCR Technologies Inc",
     "team": "NOC RMM Urgent",
     "agent_id": 1,
-    "audited_at": "2026-03-26T09:36:18.903120+00:00",
-    "summary": "The ticket involves an error report for RCR Technology Group's MACU-FILESERVER. Key strengths include a specific summary and timely closure. Main gaps are in categorization and agent assignment.",
+    "audited_at": "2026-03-26T18:29:16.770348+00:00",
+    "summary": [
+      "The ticket was about an error report for Millstream Area Credit Union's MACU-FILESERVER, with a focus on processor time performance monitoring.",
+      "The ticket was closed, indicating resolution, and the first response was recorded promptly.",
+      "The ticket lacked categorization and tagging, and no knowledge base article was linked."
+    ],
+    "recommendations": [
+      "Ensure that all tickets are categorized properly to improve reporting and trend analysis.",
+      "Encourage linking relevant knowledge base articles to tickets to enhance resolution speed.",
+      "Implement a tagging system to capture metadata and enable better filtering and analysis."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
         "score": null,
         "max_score": 20,
-        "notes": "excludefromsla is true, so this parameter is not applicable.",
+        "notes": "excludefromsla is true, so this parameter is marked as N/A.",
         "na": true
       },
       "P2": {
@@ -4210,30 +4595,30 @@
       },
       "P3": {
         "parameter_name": "Agent and Team Assignment Quality",
-        "score": 0,
+        "score": 5,
         "max_score": 15,
-        "notes": "agent_id is 1 and no meaningful team assignment, or ticket has no dateassigned.",
+        "notes": "Team is set to 'NOC RMM Urgent' but agent_id = 1, indicating auto-assignment.",
         "na": false
       },
       "P4": {
         "parameter_name": "Priority and Impact Assessment",
         "score": 6,
         "max_score": 10,
-        "notes": "priority_id is set but impact, urgency, and impactlevel are all 0 (no assessment done).",
+        "notes": "priority_id is set to 2, but impact, urgency, and impactlevel are all 0.",
         "na": false
       },
       "P5": {
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific but details are only the raw inbound email or template with no added technician notes.",
+        "notes": "Summary is specific, but details are only the raw inbound email with no added technician notes.",
         "na": false
       },
       "P6": {
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": null,
         "max_score": 10,
-        "notes": "excludefromsla is true, so this parameter is not applicable.",
+        "notes": "excludefromsla is true, so this parameter is marked as N/A.",
         "na": true
       },
       "P7": {
@@ -4247,7 +4632,7 @@
         "parameter_name": "Knowledge Base Linkage",
         "score": 0,
         "max_score": 5,
-        "notes": "matched_kb_id = 0 (no KB article linked).",
+        "notes": "matched_kb_id = 0, indicating no KB article linked.",
         "na": false
       },
       "P9": {
@@ -4261,18 +4646,17 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal, so this parameter is not applicable.",
+        "notes": "No credible upsell signal detected, so this parameter is marked as N/A.",
         "na": true
       }
     },
-    "total_score": 16,
+    "total_score": 21,
     "max_score": 60,
-    "percentage": 26.7,
-    "grade": "Critical",
-    "technician": "Unassigned"
+    "percentage": 35.0,
+    "grade": "Critical"
   },
   {
-    "audit_id": "830a86d2-2ecd-4b29-87d8-c1e4814c6b15",
+    "audit_id": "b2e63918-c0c4-4a66-9342-80ec2da4b27b",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691684",
@@ -4280,8 +4664,17 @@
     "client_name": "Evernet",
     "team": "Backups",
     "agent_id": 299,
-    "audited_at": "2026-03-26T09:36:25.501654+00:00",
-    "summary": "The ticket involves a backup check failure for One Face Medical Pte Ltd, managed by Evernet. Key strengths include timely first response and specific ticket summary. Main gaps are in ticket categorization and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:29:25.904121+00:00",
+    "summary": [
+      "The ticket was about a backup check failure for One Face Medical Pte Ltd, with a priority of 3. Overall, the ticket had a mix of strengths and gaps in quality.",
+      "Key strength observed was the specific and detailed summary, which clearly identified the client, issue type, and affected asset.",
+      "Main quality gap was the lack of ticket tagging and knowledge base linkage, which could aid in future resolution and trend analysis."
+    ],
+    "recommendations": [
+      "Ensure that all tickets are tagged appropriately to enable better filtering and trend analysis.",
+      "Link tickets to relevant knowledge base articles to improve resolution speed and self-service capabilities.",
+      "Review the impact and urgency assessment process to ensure that they are not left at zero, which indicates an incomplete assessment."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -4301,7 +4694,7 @@
         "parameter_name": "Agent and Team Assignment Quality",
         "score": 15,
         "max_score": 15,
-        "notes": "Assigned to agent_id 299 within the SLA response window and team 'Backups' is set.",
+        "notes": "Assigned to a real named agent (agent_id = 299) within the SLA response window and a team 'Backups' is set.",
         "na": false
       },
       "P4": {
@@ -4313,23 +4706,23 @@
       },
       "P5": {
         "parameter_name": "Ticket Summary and Documentation Quality",
-        "score": 10,
+        "score": 15,
         "max_score": 15,
-        "notes": "Summary is specific, but details are primarily the raw inbound email with no added technician notes.",
+        "notes": "Summary is specific and details contain actionable information beyond the raw alert template.",
         "na": false
       },
       "P6": {
         "parameter_name": "SLA Resolution / Fix-By Compliance",
         "score": 5,
         "max_score": 10,
-        "notes": "Ticket is still open but fixbydate of 2026-03-26T18:04:53.82 has not yet passed.",
+        "notes": "Ticket is still open but fixbydate has not yet passed at audit time.",
         "na": false
       },
       "P7": {
         "parameter_name": "Next Action / Follow-Up Scheduled",
         "score": 5,
         "max_score": 5,
-        "notes": "Ticket is open and nextactivityorappointmentdate is set to a future datetime of 2026-03-25T18:30:00.",
+        "notes": "Ticket is open and nextactivityorappointmentdate is set to a future datetime (2026-03-25T18:30:00).",
         "na": false
       },
       "P8": {
@@ -4354,14 +4747,13 @@
         "na": true
       }
     },
-    "total_score": 68,
+    "total_score": 73,
     "max_score": 95,
-    "percentage": 71.6,
-    "grade": "Fair",
-    "technician": "Pankaj Sharma"
+    "percentage": 76.8,
+    "grade": "Good"
   },
   {
-    "audit_id": "376a218c-0cc6-453e-a022-576cef18238c",
+    "audit_id": "f614e5d7-44e2-4ac0-a89e-832df80d728d",
     "source": "ai",
     "audit_type": "ticket",
     "ticket_id": "691683",
@@ -4369,8 +4761,17 @@
     "client_name": "ITCM",
     "team": "NOC RMM Critical",
     "agent_id": 1,
-    "audited_at": "2026-03-26T09:36:31.291360+00:00",
-    "summary": "The ticket involves a critical server offline alert for Preman Roofing. Key strengths include specific documentation and appropriate categorization. Main gaps are in agent assignment and lack of knowledge base linkage.",
+    "audited_at": "2026-03-26T18:29:34.589232+00:00",
+    "summary": [
+      "The ticket was about a critical offline server alert for Preman Roofing, handled by the NOC RMM Critical team.",
+      "The ticket was closed, indicating resolution, and the summary was specific, identifying the client and issue.",
+      "The ticket lacked proper categorization and tagging, and there was no linkage to a knowledge base article."
+    ],
+    "recommendations": [
+      "Ensure all category fields are properly populated to improve reporting and trend analysis.",
+      "Encourage linking tickets to relevant knowledge base articles to enhance resolution speed and self-service.",
+      "Implement a tagging system to capture metadata for better filtering and analysis."
+    ],
     "scores": {
       "P1": {
         "parameter_name": "SLA First Response Compliance",
@@ -4383,7 +4784,7 @@
         "parameter_name": "Ticket Categorization Completeness",
         "score": 7,
         "max_score": 10,
-        "notes": "category_2 is populated with 'Server>Offline' and category_1 is empty.",
+        "notes": "Only category_2 is populated with 'Server>Offline' and category_1 is empty.",
         "na": false
       },
       "P3": {
@@ -4397,14 +4798,14 @@
         "parameter_name": "Priority and Impact Assessment",
         "score": 6,
         "max_score": 10,
-        "notes": "priority_id is set to 1 but impact, urgency, and impactlevel are all 0.",
+        "notes": "priority_id is set to 1, but impact, urgency, and impactlevel are all 0.",
         "na": false
       },
       "P5": {
         "parameter_name": "Ticket Summary and Documentation Quality",
         "score": 10,
         "max_score": 15,
-        "notes": "Summary is specific and details contain the raw alert template without additional technician notes.",
+        "notes": "Summary is specific, but details are only the raw inbound email with no added technician notes.",
         "na": false
       },
       "P6": {
@@ -4418,14 +4819,14 @@
         "parameter_name": "Next Action / Follow-Up Scheduled",
         "score": null,
         "max_score": 5,
-        "notes": "Ticket is closed, so next action scheduling is not applicable.",
+        "notes": "Ticket is closed, so next action is not required.",
         "na": true
       },
       "P8": {
         "parameter_name": "Knowledge Base Linkage",
         "score": 0,
         "max_score": 5,
-        "notes": "matched_kb_id is 0, indicating no KB article is linked.",
+        "notes": "matched_kb_id is 0, indicating no KB article linked.",
         "na": false
       },
       "P9": {
@@ -4439,14 +4840,13 @@
         "parameter_name": "Upsell / Strategic Opportunity Capture",
         "score": null,
         "max_score": 5,
-        "notes": "No credible upsell signal is present in the ticket.",
+        "notes": "No credible upsell signal present, so this parameter is not applicable.",
         "na": true
       }
     },
     "total_score": 28,
     "max_score": 60,
     "percentage": 46.7,
-    "grade": "Poor",
-    "technician": "Unassigned"
+    "grade": "Poor"
   }
 ]
