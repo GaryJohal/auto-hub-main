@@ -4,6 +4,7 @@ const { createProxyMiddleware } = require('http-proxy-middleware');
 const REGISTERED_AGENTS = {
     'agent-client-analyzer': 'http://agent-client-analyzer:8000',
     'agent-digital-qbr': 'http://agent-digital-qbr:8001',
+    'agent-project-manager': 'http://agent-project-manager:8002',
     'agent-digital-qa': 'http://agent-digital-qa:8002',
     'automation-hub-service': 'http://automation-hub-service:4001'
 };
