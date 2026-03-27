@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { createAgentClient } from '@/lib/apiClient';
 
 const qaClient = createAgentClient('agent-digital-qa');
@@ -18,11 +18,19 @@ function GradeTag({ grade }) {
   );
 }
 
+const SCORE_FILTERS = {
+  good:    { label: 'Good (≥70%)',         test: a => a.percentage >= 70 },
+  below70: { label: 'Needs Improvement (<70%)', test: a => a.percentage < 70  },
+};
+
 export default function AuditListPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [audits, setAudits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+
+  const scoreFilter = searchParams.get('score'); // 'good' | 'below70' | null
 
   useEffect(() => {
     qaClient.get('/audits')
@@ -31,11 +39,14 @@ export default function AuditListPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const filtered = audits.filter(a =>
-    a.ticket_id?.toLowerCase().includes(search.toLowerCase()) ||
-    a.ticket_title?.toLowerCase().includes(search.toLowerCase()) ||
-    a.technician?.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = audits
+    .filter(a => !scoreFilter || SCORE_FILTERS[scoreFilter]?.test(a))
+    .filter(a =>
+      !search ||
+      a.ticket_id?.toLowerCase().includes(search.toLowerCase()) ||
+      a.ticket_title?.toLowerCase().includes(search.toLowerCase()) ||
+      a.technician?.toLowerCase().includes(search.toLowerCase())
+    );
 
   if (loading) {
     return (
@@ -56,7 +67,23 @@ export default function AuditListPage() {
             ← Dashboard
           </button>
           <h1 className="text-3xl font-black text-text-primary">All Audits</h1>
-          <p className="text-text-secondary mt-1">{audits.length} total audit{audits.length !== 1 ? 's' : ''}</p>
+          <p className="text-text-secondary mt-1">
+            {filtered.length}{scoreFilter ? ` of ${audits.length}` : ''} audit{filtered.length !== 1 ? 's' : ''}
+            {scoreFilter && SCORE_FILTERS[scoreFilter] && (
+              <span className={`ml-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-semibold ${
+                scoreFilter === 'good'
+                  ? 'bg-green-500/20 text-green-400 border border-green-500/30'
+                  : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+              }`}>
+                {SCORE_FILTERS[scoreFilter].label}
+                <button
+                  onClick={() => setSearchParams({})}
+                  className="opacity-60 hover:opacity-100 transition-opacity leading-none"
+                  aria-label="Clear filter"
+                >×</button>
+              </span>
+            )}
+          </p>
         </div>
       </div>
 

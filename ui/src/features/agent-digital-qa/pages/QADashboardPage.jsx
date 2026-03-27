@@ -135,15 +135,22 @@ export default function QADashboardPage() {
           <p className="text-text-secondary text-sm mb-1">Average Score</p>
           <p className="text-3xl font-black text-text-primary">{dashboard?.average_percentage ?? 0}%</p>
         </div>
-        <div className="glass-panel p-5">
+        <div
+          className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors"
+          onClick={() => navigate('/agents/agent-digital-qa/audits?score=good')}
+        >
           <p className="text-text-secondary text-sm mb-1">Good</p>
           <p className="text-3xl font-black text-green-400">{(dist.excellent ?? 0) + (dist.good ?? 0)}</p>
+          <p className="text-xs text-text-secondary mt-1">≥70% · click to view</p>
         </div>
-        <div className="glass-panel p-5">
+        <div
+          className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors"
+          onClick={() => navigate('/agents/agent-digital-qa/audits?score=below70')}
+        >
           <p className="text-text-secondary text-sm mb-1">Needs Improvement</p>
           <p className="text-3xl font-black text-amber-400">{dashboard?.below_70_count ?? 0}</p>
           <p className="text-xs text-text-secondary mt-1">
-            {total > 0 ? Math.round(((dashboard?.below_70_count ?? 0) / total) * 100) : 0}% of total
+            {total > 0 ? Math.round(((dashboard?.below_70_count ?? 0) / total) * 100) : 0}% of total · click to view
           </p>
         </div>
         <div
