@@ -59,6 +59,7 @@ export default function QADashboardPage() {
 
   const dist = dashboard?.score_distribution ?? {};
   const total = dashboard?.total_audits ?? 0;
+  const alerts = dashboard?.halo_alerts ?? {};
 
   return (
     <div className="p-8 pb-20 max-w-7xl mx-auto">
@@ -81,6 +82,13 @@ export default function QADashboardPage() {
             className="px-4 py-2 rounded-lg glass-panel text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors"
           >
             All Audits
+          </button>
+          <button
+            onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
+            className="px-4 py-2 rounded-lg glass-panel text-sm font-semibold text-purple-400 hover:text-purple-300 transition-colors flex items-center gap-1.5"
+          >
+            <span className="inline-block w-2 h-2 rounded-full bg-purple-400" />
+            Actions {alerts.total > 0 && <span className="ml-0.5">({alerts.total})</span>}
           </button>
 
           {/* Settings */}
@@ -118,7 +126,7 @@ export default function QADashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
         <div className="glass-panel p-5">
           <p className="text-text-secondary text-sm mb-1">Total Audits</p>
           <p className="text-3xl font-black text-text-primary">{total}</p>
@@ -128,12 +136,25 @@ export default function QADashboardPage() {
           <p className="text-3xl font-black text-text-primary">{dashboard?.average_percentage ?? 0}%</p>
         </div>
         <div className="glass-panel p-5">
-          <p className="text-text-secondary text-sm mb-1">Excellent / Good</p>
+          <p className="text-text-secondary text-sm mb-1">Good</p>
           <p className="text-3xl font-black text-green-400">{(dist.excellent ?? 0) + (dist.good ?? 0)}</p>
         </div>
         <div className="glass-panel p-5">
-          <p className="text-text-secondary text-sm mb-1">Needs Review</p>
-          <p className="text-3xl font-black text-amber-400">{(dist.needs_improvement ?? 0) + (dist.poor ?? 0)}</p>
+          <p className="text-text-secondary text-sm mb-1">Needs Improvement</p>
+          <p className="text-3xl font-black text-amber-400">{dashboard?.below_70_count ?? 0}</p>
+          <p className="text-xs text-text-secondary mt-1">
+            {total > 0 ? Math.round(((dashboard?.below_70_count ?? 0) / total) * 100) : 0}% of total
+          </p>
+        </div>
+        <div
+          className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors"
+          onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
+        >
+          <p className="text-text-secondary text-sm mb-1">Actionables</p>
+          <p className="text-3xl font-black text-purple-400">{alerts.total ?? 0}</p>
+          <p className="text-xs text-text-secondary mt-1">
+            {alerts.coaching_count ?? 0} team coaching · {alerts.upsell_count ?? 0} revenue opp{(alerts.upsell_count ?? 0) !== 1 ? 's' : ''}
+          </p>
         </div>
       </div>
 
@@ -147,8 +168,8 @@ export default function QADashboardPage() {
             <div className="space-y-3">
               {[
                 { label: 'Excellent (≥90%)', key: 'excellent', color: 'bg-green-500' },
-                { label: 'Good (75–89%)', key: 'good', color: 'bg-blue-500' },
-                { label: 'Needs Improvement (50–74%)', key: 'needs_improvement', color: 'bg-amber-500' },
+                { label: 'Good (70–89%)', key: 'good', color: 'bg-blue-500' },
+                { label: 'Needs Improvement (50–69%)', key: 'needs_improvement', color: 'bg-amber-500' },
                 { label: 'Poor (<50%)', key: 'poor', color: 'bg-red-500' },
               ].map(({ label, key, color }) => {
                 const count = dist[key] ?? 0;
@@ -191,6 +212,41 @@ export default function QADashboardPage() {
         </div>
 
       </div>
+
+      {/* HaloPSA Alerts Panel */}
+      {alerts.total > 0 && (
+        <div className="glass-panel p-6 mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-bold text-text-primary">Recent Actionables</h2>
+            <button
+              onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
+              className="text-sm text-purple-400 hover:opacity-80 transition-opacity"
+            >
+              View all →
+            </button>
+          </div>
+          <div className="space-y-2">
+            {(alerts.recent ?? []).map(alert => (
+              <div key={alert.id} className="flex items-start gap-3 p-3 rounded-lg bg-white/5">
+                <span className={`mt-0.5 px-2 py-0.5 rounded text-xs font-semibold shrink-0 ${
+                  alert.type === 'coaching'
+                    ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                    : 'bg-purple-500/20 text-purple-400 border border-purple-500/30'
+                }`}>
+                  {alert.type === 'coaching' ? 'Coaching' : 'Upsell'}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-text-primary text-sm font-medium truncate">{alert.summary}</p>
+                  <p className="text-text-secondary text-xs mt-0.5">
+                    {alert.halo_ticket_ref && <span className="mr-2">Ref: {alert.halo_ticket_ref}</span>}
+                    {new Date(alert.created_at).toLocaleDateString()}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Recent Audits */}
       <div className="glass-panel p-6">

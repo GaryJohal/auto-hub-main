@@ -7,6 +7,7 @@ import AuditListPage from './pages/AuditListPage';
 import BoardsPage from './pages/BoardsPage';
 import BoardDetailPage from './pages/BoardDetailPage';
 import ParametersPage from './pages/ParametersPage';
+import ThresholdsPage from './pages/ThresholdsPage';
 
 export default function QARoutes() {
   return (
@@ -18,6 +19,7 @@ export default function QARoutes() {
       <Route path="boards" element={<BoardsPage />} />
       <Route path="boards/:boardName" element={<BoardDetailPage />} />
       <Route path="settings/parameters" element={<ParametersPage />} />
+      <Route path="thresholds" element={<ThresholdsPage />} />
     </Routes>
   );
 }

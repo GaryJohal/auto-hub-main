@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from services.agents_service import get_agent_name
-from services.storage_service import load_audits
+from services.storage_service import load_audits, load_halo_tickets
 
 router = APIRouter(prefix="/dashboard")
 
@@ -23,12 +23,13 @@ def get_dashboard():
 
     scores = [a["percentage"] for a in audits]
     average_percentage = round(sum(scores) / total, 1)
+    below_70_count = sum(1 for s in scores if s < 70)
 
     distribution = {"excellent": 0, "good": 0, "needs_improvement": 0, "poor": 0}
     for s in scores:
         if s >= 90:
             distribution["excellent"] += 1
-        elif s >= 75:
+        elif s >= 70:
             distribution["good"] += 1
         elif s >= 50:
             distribution["needs_improvement"] += 1
@@ -63,10 +64,23 @@ def get_dashboard():
         )
         recent_audits.append({**a, "technician": resolved})
 
+    # HaloPSA alerts summary
+    all_alerts = load_halo_tickets()
+    coaching_alerts = [a for a in all_alerts if a.get("type") == "coaching"]
+    upsell_alerts = [a for a in all_alerts if a.get("type") == "upsell"]
+    recent_alerts = sorted(all_alerts, key=lambda x: x.get("created_at", ""), reverse=True)[:5]
+
     return {
         "total_audits": total,
         "average_percentage": average_percentage,
+        "below_70_count": below_70_count,
         "recent_audits": recent_audits,
         "score_distribution": distribution,
         "top_technicians": top_technicians,
+        "halo_alerts": {
+            "total": len(all_alerts),
+            "coaching_count": len(coaching_alerts),
+            "upsell_count": len(upsell_alerts),
+            "recent": recent_alerts,
+        },
     }

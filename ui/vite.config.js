@@ -13,7 +13,7 @@ export default defineConfig({
     allowedHosts: ['itbd-autohub.eastus.cloudapp.azure.com', 'autohub.itbd.dev'],
     proxy: {
       '/api': {
-        target: 'http://localhost:4000',
+        target: 'http://agent-authentication:4000',
         changeOrigin: true,
         secure: false,
       }

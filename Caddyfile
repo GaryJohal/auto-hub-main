@@ -1,3 +1,12 @@
+http://localhost {
+    handle /api/* {
+        reverse_proxy agent-authentication:4000
+    }
+    handle {
+        reverse_proxy ui:3000
+    }
+}
+
 autohub.itbd.dev {
     handle /api/* {
         reverse_proxy agent-authentication:4000
