@@ -1,18 +1,22 @@
 import { Routes, Route } from 'react-router-dom';
 
-import QADashboardPage from './pages/QADashboardPage';
-import TicketAuditPage from './pages/TicketAuditPage';
-import AuditDetailPage from './pages/AuditDetailPage';
-import AuditListPage from './pages/AuditListPage';
-import BoardsPage from './pages/BoardsPage';
-import BoardDetailPage from './pages/BoardDetailPage';
-import ParametersPage from './pages/ParametersPage';
-import ThresholdsPage from './pages/ThresholdsPage';
+import QADashboardPage   from './pages/QADashboardPage';
+import TicketQAPage      from './pages/TicketQAPage';
+import ServiceCallQAPage from './pages/ServiceCallQAPage';
+import TicketAuditPage   from './pages/TicketAuditPage';
+import AuditDetailPage   from './pages/AuditDetailPage';
+import AuditListPage     from './pages/AuditListPage';
+import BoardsPage        from './pages/BoardsPage';
+import BoardDetailPage   from './pages/BoardDetailPage';
+import ParametersPage    from './pages/ParametersPage';
+import ThresholdsPage    from './pages/ThresholdsPage';
 
 export default function QARoutes() {
   return (
     <Routes>
       <Route index element={<QADashboardPage />} />
+      <Route path="ticket-qa" element={<TicketQAPage />} />
+      <Route path="service-call-qa" element={<ServiceCallQAPage />} />
       <Route path="ticket-audit" element={<TicketAuditPage />} />
       <Route path="audits" element={<AuditListPage />} />
       <Route path="audits/:auditId" element={<AuditDetailPage />} />

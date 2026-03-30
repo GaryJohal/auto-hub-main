@@ -1,0 +1,78 @@
+{
+  "total_score": 100,
+  "parameters": [
+    {
+      "s_no": 1,
+      "parameter_code": "1.1 / 2.1",
+      "parameter_name": "Camera on & professional environment",
+      "description": "Distraction-free background, proper body language, and presentable setup",
+      
+      "score": 10
+    },
+    {
+      "s_no": 2,
+      "parameter_code": "1.1 (Form 1)",
+      "parameter_name": "Professional greeting",
+      "description": "Opening greeting is appropriate, courteous, and professional",
+      
+      "score": 8
+    },
+    {
+      "s_no": 3,
+      "parameter_code": "4.1",
+      "parameter_name": "Clarity & pronunciation",
+      "description": "Clear articulation of names and key terms",
+      
+      "score": 10
+    },
+    {
+      "s_no": 4,
+      "parameter_code": "4.2",
+      "parameter_name": "Language proficiency",
+      "description": "Proper grammar and structured communication",
+      
+      "score": 10
+    },
+    {
+      "s_no": 5,
+      "parameter_code": "4.3",
+      "parameter_name": "Verbal communication effectiveness",
+      "description": "Avoiding excessive pauses, mumbling, rushing, and unclear speech",
+      
+      "score": 12
+    },
+    {
+      "s_no": 6,
+      "parameter_code": "4.4",
+      "parameter_name": "Engagement & leadership in communication",
+      "description": "Energy, confidence, fluency, and clarity throughout the call",
+      
+      "score": 12
+    },
+    {
+      "s_no": 7,
+      "parameter_code": "4.5",
+      "parameter_name": "Active listening & customer engagement",
+      "description": "Acknowledging and responding to customer queries appropriately",
+      
+      "score": 12
+    },
+    {
+      "s_no": 8,
+      "parameter_code": "4.7",
+      "parameter_name": "Structural coherence in communication",
+      "description": "Ideas presented in a logical, structured, and coherent manner",
+      
+      "score": 11
+    },
+    {
+      "s_no": 9,
+      "parameter_code": "5.1 / 9.2",
+      "parameter_name": "Professional demeanor (auto-fail)",
+      "description": "No negative remarks, no argumentative behavior, respectful tone and voice modulation",
+      
+      "score": 15,
+      "auto_fail": true
+    }
+  ]
+}

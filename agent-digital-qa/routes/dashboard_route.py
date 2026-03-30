@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from services.agents_service import get_agent_name
-from services.storage_service import load_audits, load_halo_tickets
+from services.storage_service import load_audits, load_halo_tickets, load_service_call_score, load_service_call_audits
 
 router = APIRouter(prefix="/dashboard")
 
@@ -84,3 +84,39 @@ def get_dashboard():
             "recent": recent_alerts,
         },
     }
+
+
+@router.get("/service-call")
+def get_service_call_dashboard():
+    calls = load_service_call_audits()
+    if not calls:
+        return {"collated": None, "calls": []}
+
+    total = len(calls)
+    percentages = [c.get("percentage", 0) for c in calls]
+    avg_pct = round(sum(percentages) / total, 1)
+
+    grade_dist = {}
+    sentiment_dist = {}
+    auto_fail_count = 0
+
+    for c in calls:
+        grade = c.get("grade", "Unknown")
+        grade_dist[grade] = grade_dist.get(grade, 0) + 1
+
+        sentiment = (c.get("sentiment_summary") or {}).get("overall", "Unknown")
+        sentiment_dist[sentiment] = sentiment_dist.get(sentiment, 0) + 1
+
+        if any(s.get("auto_fail_triggered") for s in c.get("scores", [])):
+            auto_fail_count += 1
+
+    collated = {
+        "total_calls": total,
+        "average_percentage": avg_pct,
+        "grade_distribution": grade_dist,
+        "sentiment_distribution": sentiment_dist,
+        "auto_fail_count": auto_fail_count,
+    }
+
+    sorted_calls = sorted(calls, key=lambda x: x.get("audited_at", ""), reverse=True)
+    return {"collated": collated, "calls": sorted_calls}

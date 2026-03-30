@@ -1,318 +1,151 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createAgentClient } from '@/lib/apiClient';
-import { useAuth } from '@/contexts/AuthContext';
+import QAHeader from './QAHeader';
 
 const qaClient = createAgentClient('agent-digital-qa');
 
-function GradeTag({ grade }) {
-  const styles = {
-    'Excellent': 'bg-green-500/20 text-green-400 border border-green-500/30',
-    'Good': 'bg-blue-500/20 text-blue-400 border border-blue-500/30',
-    'Needs Improvement': 'bg-amber-500/20 text-amber-400 border border-amber-500/30',
-    'Poor': 'bg-red-500/20 text-red-400 border border-red-500/30',
-  };
+function GradeBar({ dist, total, gradeOrder, gradeColors }) {
   return (
-    <span className={`px-2 py-0.5 rounded text-xs font-semibold ${styles[grade] || 'bg-white/10 text-text-secondary'}`}>
-      {grade}
-    </span>
+    <div className="space-y-2">
+      {gradeOrder
+        .filter(g => (dist[g] ?? 0) > 0)
+        .map(({ key, label, color }) => {
+          const count = dist[key] ?? 0;
+          const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+          return (
+            <div key={key}>
+              <div className="flex justify-between text-xs mb-0.5">
+                <span className="text-text-secondary">{label}</span>
+                <span className="text-text-primary font-semibold">{count}</span>
+              </div>
+              <div className="h-1.5 rounded-full bg-white/10">
+                <div className={`h-1.5 rounded-full ${color}`} style={{ width: `${pct}%`, transition: 'width 0.6s ease' }} />
+              </div>
+            </div>
+          );
+        })}
+    </div>
   );
 }
 
+const TICKET_GRADES = [
+  { key: 'excellent',         label: 'Excellent',         color: 'bg-green-500' },
+  { key: 'good',              label: 'Good',               color: 'bg-blue-500' },
+  { key: 'needs_improvement', label: 'Needs Improvement',  color: 'bg-amber-500' },
+  { key: 'poor',              label: 'Poor',               color: 'bg-red-500' },
+];
+
+const SC_GRADES = [
+  { key: 'Excellent', label: 'Excellent', color: 'bg-green-500' },
+  { key: 'Good',      label: 'Good',      color: 'bg-blue-500' },
+  { key: 'Fair',      label: 'Fair',      color: 'bg-amber-500' },
+  { key: 'Poor',      label: 'Poor',      color: 'bg-red-500' },
+  { key: 'Critical',  label: 'Critical',  color: 'bg-red-700' },
+];
+
 export default function QADashboardPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const [dashboard, setDashboard] = useState(null);
+  const [ticketStats, setTicketStats] = useState(null);
+  const [scStats, setScStats] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const settingsRef = useRef(null);
 
   useEffect(() => {
-    function handleClickOutside(e) {
-      if (settingsRef.current && !settingsRef.current.contains(e.target)) {
-        setSettingsOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    Promise.all([
+      qaClient.get('/dashboard').then(r => r.data).catch(() => null),
+      qaClient.get('/dashboard/service-call').then(r => r.data).catch(() => null),
+    ]).then(([t, s]) => {
+      setTicketStats(t);
+      setScStats(s);
+    }).finally(() => setLoading(false));
   }, []);
 
-  const fetchDashboard = () => {
-    setLoading(true);
-    qaClient.get('/dashboard')
-      .then(res => setDashboard(res.data))
-      .catch(err => console.error('Failed to load dashboard:', err))
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    fetchDashboard();
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-brand" />
-      </div>
-    );
-  }
-
-  const dist = dashboard?.score_distribution ?? {};
-  const total = dashboard?.total_audits ?? 0;
-  const alerts = dashboard?.halo_alerts ?? {};
+  const tTotal = ticketStats?.total_audits ?? 0;
+  const scTotal = scStats?.collated?.total_calls ?? 0;
 
   return (
     <div className="p-8 pb-20 max-w-7xl mx-auto">
+      <QAHeader activeMode="overview" />
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-        <div>
-          <h1 className="text-4xl font-black tracking-tight text-text-primary">Digital QA</h1>
-          <p className="text-text-secondary mt-1">Quality assurance dashboard</p>
+      {loading ? (
+        <div className="flex items-center justify-center h-64">
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-brand" />
         </div>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => navigate('/agents/agent-digital-qa/boards')}
-            className="px-4 py-2 rounded-lg glass-panel text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors"
-          >
-            Boards
-          </button>
-          <button
-            onClick={() => navigate('/agents/agent-digital-qa/audits')}
-            className="px-4 py-2 rounded-lg glass-panel text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors"
-          >
-            All Audits
-          </button>
-          <button
-            onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
-            className="px-4 py-2 rounded-lg glass-panel text-sm font-semibold text-purple-400 hover:text-purple-300 transition-colors flex items-center gap-1.5"
-          >
-            <span className="inline-block w-2 h-2 rounded-full bg-purple-400" />
-            Actions {alerts.total > 0 && <span className="ml-0.5">({alerts.total})</span>}
-          </button>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-          {/* Settings */}
-          <div className="relative" ref={settingsRef}>
-            <button
-              onClick={() => setSettingsOpen(prev => !prev)}
-              className="p-2 rounded-lg glass-panel text-text-secondary hover:text-text-primary transition-colors"
-              aria-label="Settings"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-              </svg>
-            </button>
-
-            {settingsOpen && (
-              <div className="absolute right-0 mt-2 w-52 glass-panel rounded-xl border border-white/10 shadow-xl z-50 py-1 overflow-hidden">
-                {user?.isSuperadmin ? (
-                  <button
-                    onClick={() => {
-                      setSettingsOpen(false);
-                      navigate('/agents/agent-digital-qa/settings/parameters');
-                    }}
-                    className="w-full text-left px-4 py-2.5 text-sm text-text-secondary hover:text-text-primary hover:bg-white/5 transition-colors"
-                  >
-                    Edit Parameters
-                  </button>
-                ) : (
-                  <p className="px-4 py-2.5 text-sm text-text-secondary/50 select-none">No settings available</p>
-                )}
+          {/* ── Ticket QA Card ── */}
+          <div
+            className="glass-panel p-6 cursor-pointer hover:bg-white/5 transition-colors group"
+            onClick={() => navigate('ticket-qa')}
+          >
+            <div className="flex items-center justify-between mb-5">
+              <div className="flex items-center gap-2.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-brand" />
+                <h2 className="text-xl font-bold text-text-primary">Ticket QA</h2>
               </div>
+              <span className="text-brand text-sm font-semibold group-hover:opacity-70 transition-opacity">Open →</span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3 mb-5">
+              <div className="glass-panel p-3 text-center">
+                <p className="text-xs text-text-secondary mb-1">Total Audits</p>
+                <p className="text-2xl font-black text-text-primary">{tTotal}</p>
+              </div>
+              <div className="glass-panel p-3 text-center">
+                <p className="text-xs text-text-secondary mb-1">Avg Score</p>
+                <p className="text-2xl font-black text-text-primary">{ticketStats?.average_percentage ?? 0}%</p>
+              </div>
+              <div className="glass-panel p-3 text-center">
+                <p className="text-xs text-text-secondary mb-1">Actionables</p>
+                <p className="text-2xl font-black text-purple-400">{ticketStats?.halo_alerts?.total ?? 0}</p>
+              </div>
+            </div>
+
+            {tTotal > 0 ? (
+              <GradeBar dist={ticketStats.score_distribution ?? {}} total={tTotal} gradeOrder={TICKET_GRADES} />
+            ) : (
+              <p className="text-text-secondary text-sm">No ticket audits yet.</p>
             )}
           </div>
-        </div>
-      </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
-        <div className="glass-panel p-5">
-          <p className="text-text-secondary text-sm mb-1">Total Audits</p>
-          <p className="text-3xl font-black text-text-primary">{total}</p>
-        </div>
-        <div className="glass-panel p-5">
-          <p className="text-text-secondary text-sm mb-1">Average Score</p>
-          <p className="text-3xl font-black text-text-primary">{dashboard?.average_percentage ?? 0}%</p>
-        </div>
-        <div
-          className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors"
-          onClick={() => navigate('/agents/agent-digital-qa/audits?score=good')}
-        >
-          <p className="text-text-secondary text-sm mb-1">Good</p>
-          <p className="text-3xl font-black text-green-400">{(dist.excellent ?? 0) + (dist.good ?? 0)}</p>
-          <p className="text-xs text-text-secondary mt-1">≥70% · click to view</p>
-        </div>
-        <div
-          className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors"
-          onClick={() => navigate('/agents/agent-digital-qa/audits?score=below70')}
-        >
-          <p className="text-text-secondary text-sm mb-1">Needs Improvement</p>
-          <p className="text-3xl font-black text-amber-400">{dashboard?.below_70_count ?? 0}</p>
-          <p className="text-xs text-text-secondary mt-1">
-            {total > 0 ? Math.round(((dashboard?.below_70_count ?? 0) / total) * 100) : 0}% of total · click to view
-          </p>
-        </div>
-        <div
-          className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors"
-          onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
-        >
-          <p className="text-text-secondary text-sm mb-1">Actionables</p>
-          <p className="text-3xl font-black text-purple-400">{alerts.total ?? 0}</p>
-          <p className="text-xs text-text-secondary mt-1">
-            {alerts.coaching_count ?? 0} team coaching · {alerts.upsell_count ?? 0} revenue opp{(alerts.upsell_count ?? 0) !== 1 ? 's' : ''}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-        {/* Score Distribution */}
-        <div className="glass-panel p-6">
-          <h2 className="text-lg font-bold text-text-primary mb-4">Score Distribution</h2>
-          {total === 0 ? (
-            <p className="text-text-secondary text-sm">No audits yet.</p>
-          ) : (
-            <div className="space-y-3">
-              {[
-                { label: 'Excellent (≥90%)', key: 'excellent', color: 'bg-green-500' },
-                { label: 'Good (70–89%)', key: 'good', color: 'bg-blue-500' },
-                { label: 'Needs Improvement (50–69%)', key: 'needs_improvement', color: 'bg-amber-500' },
-                { label: 'Poor (<50%)', key: 'poor', color: 'bg-red-500' },
-              ].map(({ label, key, color }) => {
-                const count = dist[key] ?? 0;
-                const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-                return (
-                  <div key={key}>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="text-text-secondary">{label}</span>
-                      <span className="text-text-primary font-semibold">{count}</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-white/10">
-                      <div className={`h-2 rounded-full ${color}`} style={{ width: `${pct}%`, transition: 'width 0.6s ease' }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Top Technicians */}
-        <div className="glass-panel p-6">
-          <h2 className="text-lg font-bold text-text-primary mb-4">Top Technicians</h2>
-          {!dashboard?.top_technicians?.length ? (
-            <p className="text-text-secondary text-sm">No data yet.</p>
-          ) : (
-            <div className="space-y-3">
-              {dashboard.top_technicians.map((t, i) => (
-                <div key={t.technician} className="flex items-center gap-3">
-                  <span className="text-text-secondary text-sm w-5 text-right">{i + 1}.</span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-text-primary text-sm font-semibold truncate">{t.technician}</p>
-                    <p className="text-text-secondary text-xs">{t.total_audits} audit{t.total_audits !== 1 ? 's' : ''}</p>
-                  </div>
-                  <span className="text-sm font-bold text-brand">{t.average_score}%</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-      </div>
-
-      {/* HaloPSA Alerts Panel */}
-      {alerts.total > 0 && (
-        <div className="glass-panel p-6 mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-bold text-text-primary">Recent Actionables</h2>
-            <button
-              onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
-              className="text-sm text-purple-400 hover:opacity-80 transition-opacity"
-            >
-              View all →
-            </button>
-          </div>
-          <div className="space-y-2">
-            {(alerts.recent ?? []).map(alert => (
-              <div key={alert.id} className="flex items-start gap-3 p-3 rounded-lg bg-white/5">
-                <span className={`mt-0.5 px-2 py-0.5 rounded text-xs font-semibold shrink-0 ${
-                  alert.type === 'coaching'
-                    ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                    : 'bg-purple-500/20 text-purple-400 border border-purple-500/30'
-                }`}>
-                  {alert.type === 'coaching' ? 'Coaching' : 'Upsell'}
-                </span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-text-primary text-sm font-medium truncate">{alert.summary}</p>
-                  <p className="text-text-secondary text-xs mt-0.5">
-                    {alert.halo_ticket_ref && <span className="mr-2">Ref: {alert.halo_ticket_ref}</span>}
-                    {new Date(alert.created_at).toLocaleDateString()}
-                  </p>
-                </div>
+          {/* ── Service Call QA Card ── */}
+          <div
+            className="glass-panel p-6 cursor-pointer hover:bg-white/5 transition-colors group"
+            onClick={() => navigate('service-call-qa')}
+          >
+            <div className="flex items-center justify-between mb-5">
+              <div className="flex items-center gap-2.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-green-400" />
+                <h2 className="text-xl font-bold text-text-primary">Service Call QA</h2>
               </div>
-            ))}
+              <span className="text-green-400 text-sm font-semibold group-hover:opacity-70 transition-opacity">Open →</span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3 mb-5">
+              <div className="glass-panel p-3 text-center">
+                <p className="text-xs text-text-secondary mb-1">Total Calls</p>
+                <p className="text-2xl font-black text-text-primary">{scTotal}</p>
+              </div>
+              <div className="glass-panel p-3 text-center">
+                <p className="text-xs text-text-secondary mb-1">Avg Score</p>
+                <p className="text-2xl font-black text-text-primary">{scStats?.collated?.average_percentage ?? 0}%</p>
+              </div>
+              <div className="glass-panel p-3 text-center">
+                <p className="text-xs text-text-secondary mb-1">Auto-Fails</p>
+                <p className="text-2xl font-black text-red-400">{scStats?.collated?.auto_fail_count ?? 0}</p>
+              </div>
+            </div>
+
+            {scTotal > 0 ? (
+              <GradeBar dist={scStats.collated.grade_distribution ?? {}} total={scTotal} gradeOrder={SC_GRADES} />
+            ) : (
+              <p className="text-text-secondary text-sm">No service call audits yet.</p>
+            )}
           </div>
+
         </div>
       )}
-
-      {/* Recent Audits */}
-      <div className="glass-panel p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold text-text-primary">Recent Audits</h2>
-          {total > 0 && (
-            <button
-              onClick={() => navigate('/agents/agent-digital-qa/audits')}
-              className="text-sm text-brand hover:opacity-80 transition-opacity"
-            >
-              View all →
-            </button>
-          )}
-        </div>
-        {!dashboard?.recent_audits?.length ? (
-          <div className="text-center py-10">
-            <p className="text-text-secondary">No audits yet.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-text-secondary border-b border-white/10">
-                  <th className="text-left pb-3 font-medium">Ticket</th>
-                  <th className="text-left pb-3 font-medium">Technician</th>
-                  <th className="text-left pb-3 font-medium">Score</th>
-                  <th className="text-left pb-3 font-medium">Grade</th>
-                  <th className="text-left pb-3 font-medium">Date</th>
-                  <th className="text-left pb-3 font-medium"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {dashboard.recent_audits.map(audit => (
-                  <tr key={audit.audit_id} className="border-b border-white/5 hover:bg-white/5 transition-colors">
-                    <td className="py-3 text-text-primary font-medium">
-                      <div>{audit.ticket_title}</div>
-                      <div className="text-xs text-text-secondary">{audit.ticket_id}</div>
-                    </td>
-                    <td className="py-3 text-text-secondary">{audit.technician}</td>
-                    <td className="py-3 text-text-primary font-bold">{audit.percentage}%</td>
-                    <td className="py-3"><GradeTag grade={audit.grade} /></td>
-                    <td className="py-3 text-text-secondary">
-                      {new Date(audit.audited_at).toLocaleDateString()}
-                    </td>
-                    <td className="py-3">
-                      <button
-                        onClick={() => navigate(`/agents/agent-digital-qa/audits/${audit.audit_id}`)}
-                        className="text-brand text-xs hover:opacity-80 transition-opacity"
-                      >
-                        View →
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
     </div>
   );
 }
