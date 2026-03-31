@@ -22,11 +22,18 @@ function GradeTag({ grade }) {
 export default function TicketQAPage() {
   const navigate = useNavigate();
   const [dashboard, setDashboard] = useState(null);
+  const [partners, setPartners] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    qaClient.get('/dashboard')
-      .then(res => setDashboard(res.data))
+    Promise.all([
+      qaClient.get('/dashboard'),
+      qaClient.get('/dashboard/partners'),
+    ])
+      .then(([dashRes, partRes]) => {
+        setDashboard(dashRes.data);
+        setPartners(partRes.data);
+      })
       .catch(err => console.error('Failed to load ticket QA dashboard:', err))
       .finally(() => setLoading(false));
   }, []);
@@ -142,8 +149,14 @@ export default function TicketQAPage() {
             </div>
 
             {/* Top Technicians */}
-            <div className="glass-panel p-6">
-              <h2 className="text-lg font-bold text-text-primary mb-4">Top Technicians</h2>
+            <div
+              className="glass-panel p-6 cursor-pointer hover:bg-white/5 transition-colors"
+              onClick={() => navigate('/agents/agent-digital-qa/technicians')}
+            >
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-bold text-text-primary">Top Technicians</h2>
+                <span className="text-xs text-text-secondary">View all →</span>
+              </div>
               {!dashboard?.top_technicians?.length ? (
                 <p className="text-text-secondary text-sm">No data yet.</p>
               ) : (
@@ -197,6 +210,45 @@ export default function TicketQAPage() {
               </div>
             </div>
           )}
+
+          {/* Partners */}
+          <div className="glass-panel p-6 mb-6 border border-cyan-500/20">
+            <div className="mb-5">
+              <h2 className="text-lg font-bold text-text-primary">Partners</h2>
+              <p className="text-text-secondary text-xs mt-0.5">
+                {partners?.total_partners ?? 0} partners · {partners?.total_audits ?? 0} audits · {partners?.average_percentage ?? 0}% overall avg
+              </p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+              {(partners?.partners ?? []).map(p => {
+                const d = p.score_distribution;
+                return (
+                  <div
+                    key={p.client_name}
+                    className="bg-white/5 rounded-xl p-4 cursor-pointer hover:bg-white/10 transition-colors"
+                    onClick={() => navigate(`/agents/agent-digital-qa/partners/${encodeURIComponent(p.client_name)}`)}
+                  >
+                    <p className="text-text-primary text-sm font-semibold truncate mb-1">{p.client_name}</p>
+                    <p className="text-cyan-400 text-2xl font-black">{p.average_percentage}%</p>
+                    <p className="text-text-secondary text-xs mt-1">{p.total_audits} audits</p>
+                    <div className="flex gap-1 mt-2">
+                      {[
+                        { key: 'excellent',         color: 'bg-green-500' },
+                        { key: 'good',              color: 'bg-blue-500' },
+                        { key: 'needs_improvement', color: 'bg-amber-500' },
+                        { key: 'poor',              color: 'bg-red-500' },
+                      ].map(({ key, color }) => {
+                        const pct = p.total_audits > 0 ? ((d[key] ?? 0) / p.total_audits) * 100 : 0;
+                        return pct > 0 ? (
+                          <div key={key} className={`h-1 rounded-full ${color}`} style={{ width: `${pct}%` }} />
+                        ) : null;
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
 
           {/* Recent Audits */}
           <div className="glass-panel p-6">
@@ -258,6 +310,7 @@ export default function TicketQAPage() {
           </div>
         </>
       )}
+
     </div>
   );
 }
