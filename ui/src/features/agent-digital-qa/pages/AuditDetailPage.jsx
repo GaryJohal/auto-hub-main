@@ -32,6 +32,32 @@ function ScoreBar({ score, maxScore }) {
   );
 }
 
+function SentimentBadge({ sentiment }) {
+  const map = {
+    Positive: 'bg-green-500/20 text-green-400 border-green-500/30',
+    Neutral:  'bg-white/10 text-text-secondary border-white/20',
+    Negative: 'bg-red-500/20 text-red-400 border-red-500/30',
+  };
+  return (
+    <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${map[sentiment] || map['Neutral']}`}>
+      {sentiment}
+    </span>
+  );
+}
+
+function BulletList({ items, color }) {
+  if (!items?.length) return null;
+  return (
+    <ul className="space-y-2">
+      {items.map((item, i) => (
+        <li key={i} className="text-sm text-text-secondary flex gap-2">
+          <span className={`${color} mt-0.5 shrink-0`}>•</span>{item}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function AuditDetailPage() {
   const { auditId } = useParams();
   const navigate = useNavigate();
@@ -64,6 +90,8 @@ export default function AuditDetailPage() {
     );
   }
 
+  const sentiment = audit.sentiment_summary ?? {};
+
   return (
     <div className="p-8 pb-20 max-w-4xl mx-auto">
 
@@ -94,40 +122,15 @@ export default function AuditDetailPage() {
           <GradeTag grade={audit.grade} />
           <p className="text-4xl font-black text-text-primary">{audit.percentage}%</p>
           <p className="text-text-secondary text-sm">{audit.total_score} / {audit.max_score} pts</p>
+          {sentiment.overall && <SentimentBadge sentiment={sentiment.overall} />}
         </div>
       </div>
 
-      {/* AI Summary */}
-      {audit.summary && (Array.isArray(audit.summary) ? audit.summary.length > 0 : audit.summary) && (
+      {/* Ticket Summary */}
+      {audit.ticket_summary && (
         <div className="glass-panel p-5 mb-4 border-l-4 border-brand/60">
-          <p className="text-xs font-semibold text-brand uppercase tracking-wider mb-3">AI Audit Summary</p>
-          {Array.isArray(audit.summary) ? (
-            <ul className="space-y-1.5">
-              {audit.summary.map((point, i) => (
-                <li key={i} className="flex items-start gap-2 text-sm text-text-primary leading-relaxed">
-                  <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-brand/70 shrink-0" />
-                  {point}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-text-primary text-sm leading-relaxed">{audit.summary}</p>
-          )}
-        </div>
-      )}
-
-      {/* AI Recommendations */}
-      {Array.isArray(audit.recommendations) && audit.recommendations.length > 0 && (
-        <div className="glass-panel p-5 mb-6 border-l-4 border-amber-500/60">
-          <p className="text-xs font-semibold text-amber-400 uppercase tracking-wider mb-3">AI Recommendations</p>
-          <ul className="space-y-1.5">
-            {audit.recommendations.map((rec, i) => (
-              <li key={i} className="flex items-start gap-2 text-sm text-text-primary leading-relaxed">
-                <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-400/70 shrink-0" />
-                {rec}
-              </li>
-            ))}
-          </ul>
+          <p className="text-xs font-semibold text-brand uppercase tracking-wider mb-3">Ticket Summary</p>
+          <p className="text-text-primary text-sm leading-relaxed">{audit.ticket_summary}</p>
         </div>
       )}
 
@@ -144,7 +147,7 @@ export default function AuditDetailPage() {
       <div className="glass-panel p-6 mb-6">
         <h2 className="text-lg font-bold text-text-primary mb-5">Parameter Breakdown</h2>
         <div className="space-y-5">
-          {Object.entries(audit.scores).map(([key, param]) => (
+          {Object.entries(audit.scores ?? {}).map(([key, param]) => (
             <div key={key}>
               <div className="flex justify-between items-center mb-1">
                 <span className="text-text-primary font-semibold text-sm">{param.parameter_name}</span>
@@ -162,6 +165,111 @@ export default function AuditDetailPage() {
           ))}
         </div>
       </div>
+
+      {/* Strengths / Areas of Improvement / Opportunities / Recommendations */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+        <div className="space-y-4">
+          {audit.strengths?.length > 0 && (
+            <div className="glass-panel p-5">
+              <h3 className="text-sm font-bold text-green-400 mb-3 flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                Strengths
+              </h3>
+              <BulletList items={audit.strengths} color="text-green-500" />
+            </div>
+          )}
+          {audit.areas_of_improvement?.length > 0 && (
+            <div className="glass-panel p-5">
+              <h3 className="text-sm font-bold text-amber-400 mb-3 flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+                Areas of Improvement
+              </h3>
+              <BulletList items={audit.areas_of_improvement} color="text-amber-500" />
+            </div>
+          )}
+        </div>
+        <div className="space-y-4">
+          {audit.opportunities?.length > 0 && (
+            <div className="glass-panel p-5">
+              <h3 className="text-sm font-bold text-blue-400 mb-3 flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                Opportunities
+              </h3>
+              <BulletList items={audit.opportunities} color="text-blue-500" />
+            </div>
+          )}
+          {audit.recommendations?.length > 0 && (
+            <div className="glass-panel p-5">
+              <h3 className="text-sm font-bold text-purple-400 mb-3 flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                AI Recommendations
+              </h3>
+              <BulletList items={audit.recommendations} color="text-purple-500" />
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Sentiment Analysis */}
+      {(sentiment.overall || sentiment.notable_moments?.length > 0) && (
+        <div className="glass-panel p-5 mb-6">
+          <h3 className="text-sm font-bold text-text-primary mb-4">Sentiment Analysis</h3>
+          <div className="flex flex-wrap gap-4 mb-4">
+            {sentiment.overall && (
+              <div>
+                <p className="text-xs text-text-secondary mb-1">Overall</p>
+                <SentimentBadge sentiment={sentiment.overall} />
+              </div>
+            )}
+            {sentiment.client_sentiment && (
+              <div>
+                <p className="text-xs text-text-secondary mb-1">Client</p>
+                <SentimentBadge sentiment={sentiment.client_sentiment} />
+              </div>
+            )}
+            {sentiment.technician_sentiment && (
+              <div>
+                <p className="text-xs text-text-secondary mb-1">Technician</p>
+                <SentimentBadge sentiment={sentiment.technician_sentiment} />
+              </div>
+            )}
+          </div>
+          {sentiment.notable_moments?.length > 0 && (
+            <div className="space-y-2 pt-3 border-t border-white/10">
+              <p className="text-xs text-text-secondary font-semibold uppercase tracking-wider mb-2">Notable Moments</p>
+              {sentiment.notable_moments.map((m, i) => (
+                <div key={i} className="flex items-start gap-3 p-3 rounded-lg bg-white/5">
+                  {m.source && (
+                    <span className="text-xs font-semibold text-brand shrink-0 mt-0.5 capitalize">{m.source}</span>
+                  )}
+                  <p className="text-sm text-text-secondary">{m.observation}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Action Items */}
+      {audit.action_items?.length > 0 && (
+        <div className="glass-panel p-5 mb-6">
+          <h3 className="text-sm font-bold text-text-primary mb-3">Action Items</h3>
+          <div className="space-y-2">
+            {audit.action_items.map((item, i) => (
+              <div key={i} className="flex items-start gap-3 p-3 rounded-lg bg-white/5">
+                <span className="w-6 h-6 rounded-full bg-brand/20 text-brand text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">{i + 1}</span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-text-primary">{item.action}</p>
+                  <p className="text-xs text-text-secondary mt-0.5">
+                    Owner: {item.owner}
+                    {item.due_date_mentioned && <span className="ml-2">· Due: {item.due_date_mentioned}</span>}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Audit ID / metadata */}
       <div className="glass-panel p-4">

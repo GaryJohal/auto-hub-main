@@ -382,12 +382,236 @@ function CallList({ data, onSelectCall }) {
   );
 }
 
+// ── Perform Audit Modal ───────────────────────────────────────────────────────
+
+function StepBadge({ n, done, active }) {
+  return (
+    <span className={`w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center shrink-0
+      ${done  ? 'bg-green-500 text-white' :
+        active ? 'bg-brand text-white' :
+                 'bg-white/10 text-text-secondary'}`}>
+      {done ? (
+        <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      ) : n}
+    </span>
+  );
+}
+
+function PerformAuditModal({ onClose }) {
+  const today = new Date().toISOString().split('T')[0];
+  const [date, setDate] = useState(today);
+  const [status, setStatus] = useState('idle'); // idle | loading | success | error
+  const [result, setResult] = useState(null);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  async function handleFetch() {
+    setStatus('loading');
+    setResult(null);
+    setErrorMsg('');
+    try {
+      const res = await qaClient.post('/api/calendar/fetch-events', { date });
+      setResult(res.data);
+      setStatus('success');
+    } catch (err) {
+      setErrorMsg(err?.response?.data?.message || err.message || 'Unknown error');
+      setStatus('error');
+    }
+  }
+
+  const isLoading = status === 'loading';
+  const isSuccess = status === 'success' && result;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+      <div className="glass-panel w-full max-w-lg mx-4 p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold text-text-primary">Perform Audit</h2>
+          <button onClick={onClose} className="text-text-secondary hover:text-text-primary transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        {/* Date picker */}
+        <div className="space-y-1.5">
+          <label className="text-xs text-text-secondary font-medium">Select Date</label>
+          <input
+            type="date"
+            value={date}
+            onChange={e => setDate(e.target.value)}
+            disabled={isLoading}
+            className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand/50 disabled:opacity-50"
+          />
+        </div>
+
+        {/* Pipeline steps — shown while loading or after success */}
+        {(isLoading || isSuccess) && (
+          <div className="space-y-2">
+            {/* Step 1 */}
+            <div className="flex items-start gap-3 p-3 rounded-lg bg-white/5">
+              <StepBadge n={1} done={isSuccess} active={isLoading} />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-text-primary">Fetch Calendar Events</p>
+                {isSuccess && (
+                  <div className="mt-1 space-y-0.5">
+                    {result.per_user_stats.map(s => (
+                      <p key={s.user} className="text-xs text-text-secondary">
+                        {s.user.split('@')[0]}: {s.total_fetched} fetched →{' '}
+                        <span className="text-text-primary font-medium">{s.matched} active</span>
+                      </p>
+                    ))}
+                  </div>
+                )}
+                {isLoading && <p className="text-xs text-text-secondary mt-0.5">Querying calendarView for both users...</p>}
+              </div>
+              {isLoading && <div className="w-4 h-4 rounded-full border-2 border-white/20 border-t-brand animate-spin shrink-0 mt-0.5" />}
+            </div>
+
+            {/* Step 2 */}
+            <div className="flex items-start gap-3 p-3 rounded-lg bg-white/5">
+              <StepBadge n={2} done={isSuccess} active={isLoading} />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-text-primary">Resolve Teams Meetings</p>
+                {isSuccess && (
+                  <p className="text-xs text-text-secondary mt-0.5">
+                    {result.total_meetings} of {result.total_events} event{result.total_events !== 1 ? 's' : ''} resolved via /onlineMeetings
+                  </p>
+                )}
+                {isLoading && <p className="text-xs text-text-secondary mt-0.5">Resolving joinUrls → meeting IDs...</p>}
+              </div>
+              {isLoading && <div className="w-4 h-4 rounded-full border-2 border-white/20 border-t-brand animate-spin shrink-0 mt-0.5" />}
+            </div>
+
+            {/* Step 3 */}
+            <div className="flex items-start gap-3 p-3 rounded-lg bg-white/5">
+              <StepBadge n={3} done={isSuccess} active={isLoading} />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-text-primary">Fetch Recordings &amp; Transcripts</p>
+                {isSuccess && (
+                  <p className="text-xs text-text-secondary mt-0.5">
+                    {result.total_recordings ?? 0} recording{(result.total_recordings ?? 0) !== 1 ? 's' : ''} &amp;{' '}
+                    {result.total_transcripts ?? 0} transcript{(result.total_transcripts ?? 0) !== 1 ? 's' : ''} found
+                  </p>
+                )}
+                {isLoading && <p className="text-xs text-text-secondary mt-0.5">Querying /recordings &amp; /transcripts per meeting...</p>}
+              </div>
+              {isLoading && <div className="w-4 h-4 rounded-full border-2 border-white/20 border-t-brand animate-spin shrink-0 mt-0.5" />}
+            </div>
+          </div>
+        )}
+
+        {/* Results */}
+        {isSuccess && (
+          <div className="space-y-3">
+            {/* Events list */}
+            {result.events?.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider">
+                  {result.total_events} Calendar Event{result.total_events !== 1 ? 's' : ''}
+                </p>
+                <div className="space-y-1 max-h-28 overflow-y-auto">
+                  {result.events.map(evt => (
+                    <div key={evt.id} className="flex items-center gap-2 text-xs text-text-secondary">
+                      <span className="text-green-500 shrink-0">•</span>
+                      <span className="truncate flex-1">{evt.subject || '(no subject)'}</span>
+                      <span className="shrink-0 text-text-secondary/60">{(evt.start?.dateTime || '').slice(11, 16)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Recordings per meeting */}
+            {result.recordings_data?.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider">
+                  Recordings &amp; Transcripts
+                </p>
+                <div className="space-y-2 max-h-52 overflow-y-auto">
+                  {result.recordings_data.map(m => (
+                    <div key={m.meeting_id} className="rounded-lg bg-white/5 px-3 py-2.5 space-y-1">
+                      <p className="text-xs font-medium text-text-primary truncate">{m.event_subject || '(no subject)'}</p>
+                      <div className="flex gap-4">
+                        <div className="flex items-center gap-1.5">
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${m.recordings.length > 0 ? 'bg-green-500' : 'bg-white/20'}`} />
+                          <span className="text-xs text-text-secondary">
+                            {m.recordings.length} recording{m.recordings.length !== 1 ? 's' : ''}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${m.transcripts.length > 0 ? 'bg-blue-400' : 'bg-white/20'}`} />
+                          <span className="text-xs text-text-secondary">
+                            {m.transcripts.length} transcript{m.transcripts.length !== 1 ? 's' : ''}
+                          </span>
+                        </div>
+                      </div>
+                      {m.recordings.map(r => (
+                        <p key={r.id} className="text-xs font-mono text-text-secondary/60 truncate pl-1">
+                          rec: {r.id}
+                        </p>
+                      ))}
+                      {m.transcripts.map(t => (
+                        <p key={t.id} className="text-xs font-mono text-text-secondary/60 truncate pl-1">
+                          trx: {t.id}
+                        </p>
+                      ))}
+                      {m.error && (
+                        <p className="text-xs text-red-400 truncate">Error: {m.error}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <p className="text-xs text-text-secondary">
+              Saved → calendar_events_{result.date}.json, calendar_meetings_{result.date}.json, calendar_recordings_{result.date}.json
+            </p>
+          </div>
+        )}
+
+        {/* Error */}
+        {status === 'error' && (
+          <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-4">
+            <p className="text-sm text-red-400 font-semibold">Error</p>
+            <p className="text-xs text-text-secondary mt-1">{errorMsg}</p>
+          </div>
+        )}
+
+        {/* Actions */}
+        <div className="flex gap-3 pt-1">
+          <button
+            onClick={handleFetch}
+            disabled={!date || isLoading}
+            className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-brand text-white text-sm font-semibold hover:bg-brand/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            {isLoading ? (
+              <>
+                <div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                Fetching...
+              </>
+            ) : isSuccess ? 'Fetch Again' : 'Fetch Events'}
+          </button>
+          <button
+            onClick={onClose}
+            className="px-4 py-2 rounded-lg text-sm text-text-secondary hover:text-text-primary border border-white/10 hover:border-white/20 transition-colors"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Page root ─────────────────────────────────────────────────────────────────
 
 export default function ServiceCallQAPage() {
   const [data, setData] = useState(null);
   const [selectedCall, setSelectedCall] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [showAuditModal, setShowAuditModal] = useState(false);
 
   useEffect(() => {
     qaClient.get('/dashboard/service-call')
@@ -398,7 +622,18 @@ export default function ServiceCallQAPage() {
 
   return (
     <div className="p-8 pb-20 max-w-7xl mx-auto">
-      <QAHeader activeMode="service-call-qa" />
+      <div className="flex items-start justify-between gap-4 mb-0">
+        <QAHeader activeMode="service-call-qa" />
+        {!selectedCall && (
+          <button
+            onClick={() => setShowAuditModal(true)}
+            className="shrink-0 flex items-center gap-2 px-4 py-2 rounded-lg bg-brand text-white text-sm font-semibold hover:bg-brand/90 transition-colors mt-1"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Perform Audit
+          </button>
+        )}
+      </div>
 
       {loading ? (
         <div className="flex items-center justify-center h-64">
@@ -409,6 +644,8 @@ export default function ServiceCallQAPage() {
       ) : (
         <CallList data={data} onSelectCall={setSelectedCall} />
       )}
+
+      {showAuditModal && <PerformAuditModal onClose={() => setShowAuditModal(false)} />}
     </div>
   );
 }

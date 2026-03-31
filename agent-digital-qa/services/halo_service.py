@@ -133,6 +133,66 @@ async def create_halo_ticket(summary: str, details: str, priority_id: int = 3) -
     return data[0] if isinstance(data, list) and data else data
 
 
+async def fetch_halo_ticket(ticket_id: int | str) -> dict[str, Any]:
+    """
+    Fetch a single ticket from HaloPSA by ID.
+    GET {HALO_RESOURCE_URL}/Tickets/{ticket_id}
+    """
+    base_url = os.getenv("HALO_RESOURCE_URL", "").rstrip("/")
+    if not base_url:
+        raise HTTPException(status_code=500, detail="HALO_RESOURCE_URL not configured in .env")
+
+    token = await _get_token()
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+
+    url = f"{base_url}/Tickets/{ticket_id}"
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            r = await client.get(url, headers=headers)
+        r.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(
+            status_code=exc.response.status_code,
+            detail=f"HaloPSA fetch ticket failed: {exc.response.text}",
+        ) from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=502, detail=f"Cannot reach HaloPSA API: {exc}") from exc
+
+    return r.json()
+
+
+async def fetch_halo_ticket_actions(ticket_id: int | str) -> list[dict[str, Any]]:
+    """
+    Fetch all actions (notes) for a ticket from HaloPSA.
+    GET {HALO_RESOURCE_URL}/Actions?ticket_id={ticket_id}
+    """
+    base_url = os.getenv("HALO_RESOURCE_URL", "").rstrip("/")
+    if not base_url:
+        raise HTTPException(status_code=500, detail="HALO_RESOURCE_URL not configured in .env")
+
+    token = await _get_token()
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+
+    url = f"{base_url}/Actions"
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            r = await client.get(url, headers=headers, params={"ticket_id": ticket_id})
+        r.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(
+            status_code=exc.response.status_code,
+            detail=f"HaloPSA fetch actions failed: {exc.response.text}",
+        ) from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=502, detail=f"Cannot reach HaloPSA API: {exc}") from exc
+
+    data = r.json()
+    # HaloPSA typically wraps results in an array or {"actions": [...]}
+    if isinstance(data, list):
+        return data
+    return data.get("actions", data.get("items", []))
+
+
 async def delete_halo_ticket(ticket_id: int) -> bool:
     """
     Delete a ticket from HaloPSA by ID.

@@ -145,6 +145,8 @@ services:
     container_name: agent_digital_qa_service
     env_file:
       - ./agent-digital-qa/.env
+    ports:
+      - "8003:8003"
     networks:
       - agent-net
     depends_on:

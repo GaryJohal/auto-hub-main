@@ -5,6 +5,9 @@ http://localhost {
     handle /api/videos/* {
         reverse_proxy agent-digital-qa:8003
     }
+    handle /webhook/* {
+        reverse_proxy agent-digital-qa:8003
+    }
     handle /api/* {
         reverse_proxy agent-authentication:4000
     }
@@ -18,6 +21,9 @@ autohub.itbd.dev {
         reverse_proxy agent-digital-qa:8003
     }
     handle /api/videos/* {
+        reverse_proxy agent-digital-qa:8003
+    }
+    handle /webhook/* {
         reverse_proxy agent-digital-qa:8003
     }
     handle /api/* {
