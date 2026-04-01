@@ -1,4 +1,11 @@
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
+
+function SuperadminRoute({ children }) {
+  const { user } = useAuth();
+  if (!user?.isSuperadmin) return <Navigate to="/agents/agent-digital-qa/ticket-qa" replace />;
+  return children;
+}
 
 import QADashboardPage    from './pages/QADashboardPage';
 import TicketQAPage       from './pages/TicketQAPage';
@@ -29,7 +36,7 @@ export default function QARoutes() {
       <Route path="partners/:clientName" element={<PartnerDetailPage />} />
       <Route path="technicians" element={<TechniciansPage />} />
       <Route path="settings/parameters" element={<ParametersPage />} />
-      <Route path="thresholds" element={<ThresholdsPage />} />
+      <Route path="thresholds" element={<SuperadminRoute><ThresholdsPage /></SuperadminRoute>} />
     </Routes>
   );
 }

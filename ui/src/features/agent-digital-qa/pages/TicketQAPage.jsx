@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createAgentClient } from '@/lib/apiClient';
+import { useAuth } from '@/contexts/AuthContext';
 import QAHeader from './QAHeader';
 
 const qaClient = createAgentClient('agent-digital-qa');
@@ -21,6 +22,7 @@ function GradeTag({ grade }) {
 
 export default function TicketQAPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [dashboard, setDashboard] = useState(null);
   const [partners, setPartners] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -56,13 +58,15 @@ export default function TicketQAPage() {
       >
         All Audits
       </button>
-      <button
-        onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
-        className="px-4 py-2 rounded-lg glass-panel text-sm font-semibold text-purple-400 hover:text-purple-300 transition-colors flex items-center gap-1.5"
-      >
-        <span className="inline-block w-2 h-2 rounded-full bg-purple-400" />
-        Actions {alerts.total > 0 && <span className="ml-0.5">({alerts.total})</span>}
-      </button>
+      {user?.isSuperadmin && (
+        <button
+          onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
+          className="px-4 py-2 rounded-lg glass-panel text-sm font-semibold text-purple-400 hover:text-purple-300 transition-colors flex items-center gap-1.5"
+        >
+          <span className="inline-block w-2 h-2 rounded-full bg-purple-400" />
+          Actions {alerts.total > 0 && <span className="ml-0.5">({alerts.total})</span>}
+        </button>
+      )}
     </>
   );
 
