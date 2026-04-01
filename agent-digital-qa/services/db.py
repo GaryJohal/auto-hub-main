@@ -33,8 +33,9 @@ def get_db():
 
 def init_db() -> None:
     """Run schema migrations on startup. Safe to call every time (idempotent)."""
-    sql_path = Path(__file__).parent.parent / "migrations" / "001_ticket_qa.sql"
-    sql = sql_path.read_text()
+    migrations_dir = Path(__file__).parent.parent / "migrations"
+    migration_files = sorted(migrations_dir.glob("*.sql"))
     with get_db() as conn:
         with conn.cursor() as cur:
-            cur.execute(sql)
+            for sql_path in migration_files:
+                cur.execute(sql_path.read_text())

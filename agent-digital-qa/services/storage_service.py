@@ -61,29 +61,39 @@ def save_audits(audits: list) -> None:
                         audit_id, source, audit_type, ticket_id, ticket_title,
                         client_name, team, agent_id, technician, audited_at,
                         summary, recommendations, scores,
-                        total_score, max_score, max_possible, percentage, grade
+                        total_score, max_score, max_possible, percentage, grade,
+                        ticket_summary, strengths, opportunities,
+                        areas_of_improvement, sentiment_summary, action_items
                     ) VALUES (
                         %s, %s, %s, %s, %s,
                         %s, %s, %s, %s, %s,
                         %s, %s, %s,
-                        %s, %s, %s, %s, %s
+                        %s, %s, %s, %s, %s,
+                        %s, %s, %s,
+                        %s, %s, %s
                     )
                     ON CONFLICT (audit_id) DO UPDATE SET
-                        source          = EXCLUDED.source,
-                        ticket_title    = EXCLUDED.ticket_title,
-                        client_name     = EXCLUDED.client_name,
-                        team            = EXCLUDED.team,
-                        agent_id        = EXCLUDED.agent_id,
-                        technician      = EXCLUDED.technician,
-                        audited_at      = EXCLUDED.audited_at,
-                        summary         = EXCLUDED.summary,
-                        recommendations = EXCLUDED.recommendations,
-                        scores          = EXCLUDED.scores,
-                        total_score     = EXCLUDED.total_score,
-                        max_score       = EXCLUDED.max_score,
-                        max_possible    = EXCLUDED.max_possible,
-                        percentage      = EXCLUDED.percentage,
-                        grade           = EXCLUDED.grade
+                        source               = EXCLUDED.source,
+                        ticket_title         = EXCLUDED.ticket_title,
+                        client_name          = EXCLUDED.client_name,
+                        team                 = EXCLUDED.team,
+                        agent_id             = EXCLUDED.agent_id,
+                        technician           = EXCLUDED.technician,
+                        audited_at           = EXCLUDED.audited_at,
+                        summary              = EXCLUDED.summary,
+                        recommendations      = EXCLUDED.recommendations,
+                        scores               = EXCLUDED.scores,
+                        total_score          = EXCLUDED.total_score,
+                        max_score            = EXCLUDED.max_score,
+                        max_possible         = EXCLUDED.max_possible,
+                        percentage           = EXCLUDED.percentage,
+                        grade                = EXCLUDED.grade,
+                        ticket_summary       = EXCLUDED.ticket_summary,
+                        strengths            = EXCLUDED.strengths,
+                        opportunities        = EXCLUDED.opportunities,
+                        areas_of_improvement = EXCLUDED.areas_of_improvement,
+                        sentiment_summary    = EXCLUDED.sentiment_summary,
+                        action_items         = EXCLUDED.action_items
                     """,
                     (
                         a.get("audit_id"),
@@ -104,6 +114,12 @@ def save_audits(audits: list) -> None:
                         a.get("max_possible"),
                         a.get("percentage"),
                         a.get("grade"),
+                        a.get("ticket_summary"),
+                        psycopg2.extras.Json(a.get("strengths") or []),
+                        psycopg2.extras.Json(a.get("opportunities") or []),
+                        psycopg2.extras.Json(a.get("areas_of_improvement") or []),
+                        psycopg2.extras.Json(a.get("sentiment_summary") or {}),
+                        psycopg2.extras.Json(a.get("action_items") or []),
                     ),
                 )
 
