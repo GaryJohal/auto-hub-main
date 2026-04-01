@@ -1,40 +1,173 @@
 import json
 import os
+from decimal import Decimal
 
+import psycopg2.extras
+
+from services.db import get_db
+
+# ---------------------------------------------------------------------------
+# JSON-backed files that are NOT migrated to DB yet (service calls)
+# ---------------------------------------------------------------------------
 _DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
 
-DATA_FILE                = os.path.join(_DATA_DIR, "ticket_audits.json")
 SERVICE_CALL_AUDITS_FILE = os.path.join(_DATA_DIR, "service_call_audits.json")
-HALO_TICKETS_FILE        = os.path.join(_DATA_DIR, "halo_tickets.json")
 SERVICE_CALL_SCORE_FILE  = os.path.join(_DATA_DIR, "servicecall_score.json")
 
 
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _audit_from_row(row) -> dict:
+    """Convert a DB row to the same dict shape previously stored in JSON."""
+    d = dict(row)
+    if isinstance(d.get("percentage"), Decimal):
+        d["percentage"] = float(d["percentage"])
+    if d.get("audited_at") is not None:
+        d["audited_at"] = d["audited_at"].isoformat()
+    return d
+
+
+def _alert_from_row(row) -> dict:
+    """Convert a halo_alerts DB row to dict."""
+    d = dict(row)
+    if d.get("created_at") is not None:
+        d["created_at"] = d["created_at"].isoformat()
+    return d
+
+
+# ---------------------------------------------------------------------------
+# Ticket audits  (PostgreSQL)
+# ---------------------------------------------------------------------------
+
 def load_audits() -> list:
-    """Return ticket QA audit entries from the root audits.json."""
-    if not os.path.exists(DATA_FILE):
-        return []
-    with open(DATA_FILE, "r") as f:
-        return json.load(f)
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT * FROM ticket_audits ORDER BY audited_at DESC")
+            return [_audit_from_row(row) for row in cur.fetchall()]
 
 
 def save_audits(audits: list) -> None:
-    with open(DATA_FILE, "w") as f:
-        json.dump(audits, f, indent=2)
+    """Upsert every audit record. Matches the full-replace semantics of the old JSON write."""
+    if not audits:
+        return
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            for a in audits:
+                cur.execute(
+                    """
+                    INSERT INTO ticket_audits (
+                        audit_id, source, audit_type, ticket_id, ticket_title,
+                        client_name, team, agent_id, technician, audited_at,
+                        summary, recommendations, scores,
+                        total_score, max_score, max_possible, percentage, grade
+                    ) VALUES (
+                        %s, %s, %s, %s, %s,
+                        %s, %s, %s, %s, %s,
+                        %s, %s, %s,
+                        %s, %s, %s, %s, %s
+                    )
+                    ON CONFLICT (audit_id) DO UPDATE SET
+                        source          = EXCLUDED.source,
+                        ticket_title    = EXCLUDED.ticket_title,
+                        client_name     = EXCLUDED.client_name,
+                        team            = EXCLUDED.team,
+                        agent_id        = EXCLUDED.agent_id,
+                        technician      = EXCLUDED.technician,
+                        audited_at      = EXCLUDED.audited_at,
+                        summary         = EXCLUDED.summary,
+                        recommendations = EXCLUDED.recommendations,
+                        scores          = EXCLUDED.scores,
+                        total_score     = EXCLUDED.total_score,
+                        max_score       = EXCLUDED.max_score,
+                        max_possible    = EXCLUDED.max_possible,
+                        percentage      = EXCLUDED.percentage,
+                        grade           = EXCLUDED.grade
+                    """,
+                    (
+                        a.get("audit_id"),
+                        a.get("source"),
+                        a.get("audit_type", "ticket"),
+                        a.get("ticket_id"),
+                        a.get("ticket_title"),
+                        a.get("client_name"),
+                        a.get("team"),
+                        a.get("agent_id"),
+                        a.get("technician"),
+                        a.get("audited_at"),
+                        psycopg2.extras.Json(a.get("summary") or []),
+                        psycopg2.extras.Json(a.get("recommendations") or []),
+                        psycopg2.extras.Json(a.get("scores") or {}),
+                        a.get("total_score"),
+                        a.get("max_score"),
+                        a.get("max_possible"),
+                        a.get("percentage"),
+                        a.get("grade"),
+                    ),
+                )
 
+
+# ---------------------------------------------------------------------------
+# Halo alerts  (PostgreSQL)
+# ---------------------------------------------------------------------------
 
 def load_halo_tickets() -> list:
-    os.makedirs(_DATA_DIR, exist_ok=True)
-    if not os.path.exists(HALO_TICKETS_FILE):
-        return []
-    with open(HALO_TICKETS_FILE, "r") as f:
-        return json.load(f)
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT * FROM halo_alerts ORDER BY created_at DESC")
+            return [_alert_from_row(row) for row in cur.fetchall()]
 
 
 def save_halo_tickets(tickets: list) -> None:
-    os.makedirs(_DATA_DIR, exist_ok=True)
-    with open(HALO_TICKETS_FILE, "w") as f:
-        json.dump(tickets, f, indent=2)
+    """Full replace — mirrors the old JSON write (overwrite entire file).
+    Deletes all existing rows then re-inserts the supplied list atomically."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM halo_alerts")
+            for t in tickets:
+                cur.execute(
+                    """
+                    INSERT INTO halo_alerts (
+                        id, type, dedup_key, halo_ticket_id, halo_ticket_ref,
+                        summary, created_at,
+                        trigger_type, run_start_audit_id,
+                        agent_id, agent_name, streak_length, ticket_ids, score_range,
+                        method, client_name, opportunity, ticket_count
+                    ) VALUES (
+                        %s, %s, %s, %s, %s,
+                        %s, %s,
+                        %s, %s,
+                        %s, %s, %s, %s, %s,
+                        %s, %s, %s, %s
+                    )
+                    """,
+                    (
+                        t.get("id"),
+                        t.get("type"),
+                        t.get("dedup_key"),
+                        t.get("halo_ticket_id"),
+                        t.get("halo_ticket_ref"),
+                        t.get("summary"),
+                        t.get("created_at"),
+                        t.get("trigger_type"),
+                        t.get("run_start_audit_id"),
+                        t.get("agent_id"),
+                        t.get("agent_name"),
+                        t.get("streak_length"),
+                        psycopg2.extras.Json(t.get("ticket_ids") or []),
+                        psycopg2.extras.Json(t.get("score_range")),
+                        t.get("method"),
+                        t.get("client_name"),
+                        t.get("opportunity"),
+                        t.get("ticket_count"),
+                    ),
+                )
 
+
+# ---------------------------------------------------------------------------
+# Service call audits  (still JSON — not migrated)
+# ---------------------------------------------------------------------------
 
 def load_service_call_score() -> dict | None:
     if not os.path.exists(SERVICE_CALL_SCORE_FILE):
@@ -44,7 +177,6 @@ def load_service_call_score() -> dict | None:
 
 
 def load_service_call_audits() -> list:
-    """Return service-call audit entries from agent-digital-qa/data/audits.json."""
     if not os.path.exists(SERVICE_CALL_AUDITS_FILE):
         return []
     with open(SERVICE_CALL_AUDITS_FILE, "r") as f:

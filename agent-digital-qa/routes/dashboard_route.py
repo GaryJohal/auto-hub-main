@@ -1,4 +1,6 @@
-from fastapi import APIRouter
+from typing import Optional
+
+from fastapi import APIRouter, Query
 
 from services.agents_service import get_agent, get_agent_name
 from services.storage_service import load_audits, load_halo_tickets, load_service_call_score, load_service_call_audits
@@ -22,8 +24,10 @@ router = APIRouter(prefix="/dashboard")
 
 
 @router.get("")
-def get_dashboard():
+def get_dashboard(board: Optional[str] = Query(default=None)):
     audits = load_audits()
+    if board:
+        audits = [a for a in audits if (a.get("team") or "Unassigned").strip() == board]
     total = len(audits)
 
     if total == 0:
@@ -102,8 +106,10 @@ def get_dashboard():
 
 
 @router.get("/partners")
-def get_partners_dashboard():
+def get_partners_dashboard(board: Optional[str] = Query(default=None)):
     audits = load_audits()
+    if board:
+        audits = [a for a in audits if (a.get("team") or "Unassigned").strip() == board]
     if not audits:
         return {"total_partners": 0, "total_audits": 0, "average_percentage": 0, "partners": []}
 

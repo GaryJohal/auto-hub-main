@@ -1,0 +1,40 @@
+import os
+from contextlib import contextmanager
+from pathlib import Path
+
+import psycopg2
+import psycopg2.extras
+
+
+def _dsn() -> dict:
+    return dict(
+        host=os.getenv("DB_HOST", "localhost"),
+        port=int(os.getenv("DB_PORT", "5432")),
+        dbname=os.getenv("DB_NAME", "agent_rbac"),
+        user=os.getenv("DB_USER", "admin"),
+        password=os.getenv("DB_PASSWORD", "password"),
+    )
+
+
+@contextmanager
+def get_db():
+    """Yield a psycopg2 connection with RealDictCursor.
+    Commits on success, rolls back on error, always closes."""
+    conn = psycopg2.connect(**_dsn(), cursor_factory=psycopg2.extras.RealDictCursor)
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def init_db() -> None:
+    """Run schema migrations on startup. Safe to call every time (idempotent)."""
+    sql_path = Path(__file__).parent.parent / "migrations" / "001_ticket_qa.sql"
+    sql = sql_path.read_text()
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql)

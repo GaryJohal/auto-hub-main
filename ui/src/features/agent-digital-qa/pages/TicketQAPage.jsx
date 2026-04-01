@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createAgentClient } from '@/lib/apiClient';
 import { useAuth } from '@/contexts/AuthContext';
@@ -26,11 +26,36 @@ export default function TicketQAPage() {
   const [dashboard, setDashboard] = useState(null);
   const [partners, setPartners] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [boards, setBoards] = useState([]);
+  const [selectedBoard, setSelectedBoard] = useState(null);
+  const [boardsOpen, setBoardsOpen] = useState(false);
+  const boardsRef = useRef(null);
 
+  // Close dropdown when clicking outside
   useEffect(() => {
+    function handleClickOutside(e) {
+      if (boardsRef.current && !boardsRef.current.contains(e.target)) {
+        setBoardsOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Fetch boards list once
+  useEffect(() => {
+    qaClient.get('/boards')
+      .then(res => setBoards(res.data))
+      .catch(err => console.error('Failed to load boards:', err));
+  }, []);
+
+  // Fetch dashboard data — re-run when selectedBoard changes
+  useEffect(() => {
+    setLoading(true);
+    const params = selectedBoard ? { board: selectedBoard } : {};
     Promise.all([
-      qaClient.get('/dashboard'),
-      qaClient.get('/dashboard/partners'),
+      qaClient.get('/dashboard', { params }),
+      qaClient.get('/dashboard/partners', { params }),
     ])
       .then(([dashRes, partRes]) => {
         setDashboard(dashRes.data);
@@ -38,7 +63,7 @@ export default function TicketQAPage() {
       })
       .catch(err => console.error('Failed to load ticket QA dashboard:', err))
       .finally(() => setLoading(false));
-  }, []);
+  }, [selectedBoard]);
 
   const dist    = dashboard?.score_distribution ?? {};
   const total   = dashboard?.total_audits ?? 0;
@@ -46,12 +71,44 @@ export default function TicketQAPage() {
 
   const headerActions = (
     <>
-      <button
-        onClick={() => navigate('/agents/agent-digital-qa/boards')}
-        className="px-4 py-2 rounded-lg glass-panel text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors"
-      >
-        Boards
-      </button>
+      {/* Boards dropdown */}
+      <div className="relative" ref={boardsRef}>
+        <button
+          onClick={() => setBoardsOpen(o => !o)}
+          className={`px-4 py-2 rounded-lg glass-panel text-sm font-semibold transition-colors flex items-center gap-1.5 ${
+            selectedBoard ? 'text-brand' : 'text-text-secondary hover:text-text-primary'
+          }`}
+        >
+          {selectedBoard ? selectedBoard : 'Boards'}
+          <svg className={`w-3.5 h-3.5 transition-transform ${boardsOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+        {boardsOpen && (
+          <div className="absolute left-0 mt-1 z-50 min-w-45 rounded-xl glass-panel border border-white/10 shadow-xl py-1 overflow-hidden">
+            <button
+              onClick={() => { setSelectedBoard(null); setBoardsOpen(false); }}
+              className={`w-full text-left px-4 py-2 text-sm transition-colors hover:bg-white/10 ${
+                !selectedBoard ? 'text-brand font-semibold' : 'text-text-secondary'
+              }`}
+            >
+              All Boards
+            </button>
+            {boards.map(b => (
+              <button
+                key={b.board_name}
+                onClick={() => { setSelectedBoard(b.board_name); setBoardsOpen(false); }}
+                className={`w-full text-left px-4 py-2 text-sm transition-colors hover:bg-white/10 ${
+                  selectedBoard === b.board_name ? 'text-brand font-semibold' : 'text-text-secondary'
+                }`}
+              >
+                <span className="block truncate">{b.board_name}</span>
+                <span className="text-xs text-text-secondary">{b.total_audits} audits · {b.average_score}%</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <button
         onClick={() => navigate('/agents/agent-digital-qa/audits')}
         className="px-4 py-2 rounded-lg glass-panel text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors"
