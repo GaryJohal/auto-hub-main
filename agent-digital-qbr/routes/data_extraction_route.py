@@ -319,16 +319,36 @@ async def do_extract_backup_report(excel_path: Path) -> dict:
     except Exception as e:
         raise ValueError(f"Failed to process Excel report: {str(e)}")
 
+def _find_latest_file(directory: Path, ext: str) -> Path | None:
+    """Return the most recently modified file in *directory* with the given extension."""
+    if not directory.exists():
+        return None
+    matches = [
+        f for f in directory.iterdir()
+        if f.is_file() and f.suffix.lower() == ext.lower()
+    ]
+    if not matches:
+        return None
+    return max(matches, key=lambda f: f.stat().st_mtime)
+
+
 @router.post("/extract/patch-management")
 async def extract_patch_management(body: PatchExtractionRequest):
     request_dir = DOWNLOADS_ROOT / body.client_name / f"{body.year}-{body.quarter.lower()}"
-    pdf_path = request_dir / "Patch Management Summary -Truadvantage.pdf"
-    
+    pdf_path = _find_latest_file(request_dir, ".pdf")
+    if pdf_path is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No PDF file found in '{request_dir}'. "
+                   "Download the report from SharePoint first.",
+        )
+
     try:
         result_data = await do_extract_patch_management(pdf_path)
         return {
             "status": "success",
-            "data": result_data
+            "file_used": pdf_path.name,
+            "data": result_data,
         }
     except ValueError as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -337,13 +357,20 @@ async def extract_patch_management(body: PatchExtractionRequest):
 @router.post("/extract/backup-report")
 async def extract_backup_report(body: BackupExtractionRequest):
     request_dir = DOWNLOADS_ROOT / body.client_name / f"{body.year}-{body.quarter.lower()}"
-    excel_path = request_dir / "Vistitude Backup Report- February 2026.xlsx"
-    
+    excel_path = _find_latest_file(request_dir, ".xlsx")
+    if excel_path is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No XLSX file found in '{request_dir}'. "
+                   "Download the report from SharePoint first.",
+        )
+
     try:
         insights = await do_extract_backup_report(excel_path)
         return {
             "status": "success",
-            "data": insights
+            "file_used": excel_path.name,
+            "data": insights,
         }
     except ValueError as e:
         raise HTTPException(status_code=500, detail=str(e))
