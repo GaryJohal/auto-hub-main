@@ -1,0 +1,949 @@
+[
+  {
+    "call_summary": "The call focused on feedback and performance updates for team members Sally and Krishna. Discussions included their progress, areas needing improvement, and support strategies. The tone was collaborative, with a focus on problem-solving and team support.",
+    "action_items": [
+      {
+        "owner": "Speaker #1",
+        "action": "Connect with Sally to discuss her documentation and support needs.",
+        "due_date_mentioned": null
+      },
+      {
+        "owner": "Speaker #6",
+        "action": "Get back to Sally and Krishna to provide additional support and ensure documentation is available.",
+        "due_date_mentioned": null
+      },
+      {
+        "owner": "Speaker #5",
+        "action": "Check with Summit regarding Sally's access to make calls on Teams.",
+        "due_date_mentioned": null
+      }
+    ],
+    "scores": [
+      {
+        "s_no": 1,
+        "parameter_code": "1.1 / 2.1",
+        "parameter_name": "Camera on & professional environment",
+        "score_awarded": 10,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "No distractions or unprofessional behavior noted in the transcript."
+      },
+      {
+        "s_no": 2,
+        "parameter_code": "1.1 (Form 1)",
+        "parameter_name": "Professional greeting",
+        "score_awarded": 8,
+        "max_score": 8,
+        "auto_fail_triggered": false,
+        "notes": "The call began with appropriate greetings, e.g., 'Good afternoon, Karine.'"
+      },
+      {
+        "s_no": 3,
+        "parameter_code": "4.1",
+        "parameter_name": "Clarity & pronunciation",
+        "score_awarded": 9,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "Generally clear articulation, though some sentences were slightly unclear."
+      },
+      {
+        "s_no": 4,
+        "parameter_code": "4.2",
+        "parameter_name": "Language proficiency",
+        "score_awarded": 9,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "Proper grammar used, but some sentences lacked structure, e.g., 'So just to make sure that everyone in the same picture.'"
+      },
+      {
+        "s_no": 5,
+        "parameter_code": "4.3",
+        "parameter_name": "Verbal communication effectiveness",
+        "score_awarded": 11,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Effective communication with minimal pauses and clear speech."
+      },
+      {
+        "s_no": 6,
+        "parameter_code": "4.4",
+        "parameter_name": "Engagement & leadership in communication",
+        "score_awarded": 11,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Engaged and confident communication, leading the discussion effectively."
+      },
+      {
+        "s_no": 7,
+        "parameter_code": "4.5",
+        "parameter_name": "Active listening & customer engagement",
+        "score_awarded": 12,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Acknowledged and responded to queries appropriately, e.g., 'Thank you so much, Sophia, for sharing the feedback.'"
+      },
+      {
+        "s_no": 8,
+        "parameter_code": "4.7",
+        "parameter_name": "Structural coherence in communication",
+        "score_awarded": 10,
+        "max_score": 11,
+        "auto_fail_triggered": false,
+        "notes": "Ideas were mostly presented in a logical manner, though some parts were slightly disjointed."
+      },
+      {
+        "s_no": 9,
+        "parameter_code": "5.1 / 9.2",
+        "parameter_name": "Professional demeanor (auto-fail)",
+        "score_awarded": 15,
+        "max_score": 15,
+        "auto_fail_triggered": false,
+        "notes": "No negative remarks or argumentative behavior observed."
+      }
+    ],
+    "total_score_awarded": 95,
+    "total_max_score": 100,
+    "percentage": 95.0,
+    "grade": "Excellent",
+    "strengths": [
+      "The agent demonstrated strong active listening skills, as seen when acknowledging feedback from Sophia (Speaker #5)."
+    ],
+    "areas_of_improvement": [
+      "Improve sentence structure for clearer communication, as noted in 'So just to make sure that everyone in the same picture.'"
+    ],
+    "opportunities": [
+      "Consider creating a centralized documentation repository to aid team members like Sally in accessing necessary information quickly."
+    ],
+    "recommendations": [
+      "Encourage the agent to continue leading discussions with confidence and to work on refining sentence structure for enhanced clarity."
+    ],
+    "sentiment_summary": {
+      "overall": "Neutral",
+      "client_sentiment": "Neutral",
+      "notable_moments": [
+        {
+          "timestamp": "0:03:36.88",
+          "observation": "A brief moment of sadness was detected, possibly due to discussion about workload challenges."
+        },
+        {
+          "timestamp": "0:04:41.8",
+          "observation": "A moment of anger was detected, possibly related to technical issues or access problems."
+        }
+      ]
+    },
+    "video_id": "7cptunzypl",
+    "audited_at": "2026-03-29T19:17:17.560395+00:00",
+    "audit_type": "service_call_recording"
+  },
+  {
+    "call_summary": "The call focused on service desk performance, ticket management, and utilization improvements. Discussions included the need for better alignment of shifts with workload, the importance of addressing tickets promptly, and the potential for role specialization. The overall tone was collaborative, with participants seeking solutions to improve efficiency.",
+    "action_items": [
+      {
+        "owner": "Speaker #1",
+        "action": "Ask Netley to get in touch regarding agreements.",
+        "due_date_mentioned": null
+      },
+      {
+        "owner": "Speaker #1",
+        "action": "Share resumes for Dexter's replacement with the team.",
+        "due_date_mentioned": "next week"
+      },
+      {
+        "owner": "Speaker #4",
+        "action": "Follow up with Lewis on changes over time regarding first technical touch.",
+        "due_date_mentioned": null
+      }
+    ],
+    "scores": [
+      {
+        "s_no": 1,
+        "parameter_code": "1.1 / 2.1",
+        "parameter_name": "Camera on & professional environment",
+        "score_awarded": 10,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "No distractions or unprofessional behavior noted in the transcript."
+      },
+      {
+        "s_no": 2,
+        "parameter_code": "1.1 (Form 1)",
+        "parameter_name": "Professional greeting",
+        "score_awarded": 8,
+        "max_score": 8,
+        "auto_fail_triggered": false,
+        "notes": "Greeting was courteous and professional, as seen in 'Hey, good morning, Chris.'"
+      },
+      {
+        "s_no": 3,
+        "parameter_code": "4.1",
+        "parameter_name": "Clarity & pronunciation",
+        "score_awarded": 9,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "Generally clear articulation, though some sentences were slightly unclear."
+      },
+      {
+        "s_no": 4,
+        "parameter_code": "4.2",
+        "parameter_name": "Language proficiency",
+        "score_awarded": 8,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "Some grammatical errors noted, e.g., 'So we probably can start, you know, maybe if they join an abetment, that's fine.'"
+      },
+      {
+        "s_no": 5,
+        "parameter_code": "4.3",
+        "parameter_name": "Verbal communication effectiveness",
+        "score_awarded": 10,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Effective communication with minimal pauses and clear speech."
+      },
+      {
+        "s_no": 6,
+        "parameter_code": "4.4",
+        "parameter_name": "Engagement & leadership in communication",
+        "score_awarded": 11,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Engaged and confident communication, leading discussions effectively."
+      },
+      {
+        "s_no": 7,
+        "parameter_code": "4.5",
+        "parameter_name": "Active listening & customer engagement",
+        "score_awarded": 11,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Acknowledged and responded to queries appropriately, e.g., 'Sure, I will ask Netley to get in touch with you guys.'"
+      },
+      {
+        "s_no": 8,
+        "parameter_code": "4.7",
+        "parameter_name": "Structural coherence in communication",
+        "score_awarded": 10,
+        "max_score": 11,
+        "auto_fail_triggered": false,
+        "notes": "Ideas were presented logically and coherently throughout the call."
+      },
+      {
+        "s_no": 9,
+        "parameter_code": "5.1 / 9.2",
+        "parameter_name": "Professional demeanor (auto-fail)",
+        "score_awarded": 15,
+        "max_score": 15,
+        "auto_fail_triggered": false,
+        "notes": "Maintained a respectful tone and professional demeanor throughout."
+      }
+    ],
+    "total_score_awarded": 92,
+    "total_max_score": 100,
+    "percentage": 92.0,
+    "grade": "Excellent",
+    "strengths": [
+      "Speaker #1 demonstrated strong leadership and engagement, effectively guiding the conversation (e.g., 'So I'll start with you, Paul and Chris first. How's everything going?')."
+    ],
+    "areas_of_improvement": [
+      "Improve grammatical accuracy in communication, as seen in 'So we probably can start, you know, maybe if they join an abetment, that's fine.'"
+    ],
+    "opportunities": [
+      "Consider role specialization to improve efficiency, as discussed regarding shift alignment and workload."
+    ],
+    "recommendations": [
+      "Focus on enhancing grammatical accuracy to improve overall communication clarity."
+    ],
+    "sentiment_summary": {
+      "overall": "Neutral",
+      "client_sentiment": "Neutral",
+      "notable_moments": [
+        {
+          "timestamp": "0:08:56.52",
+          "observation": "Moment of tension when discussing ticket escalation issues."
+        },
+        {
+          "timestamp": "0:20:02.76",
+          "observation": "Discussion on improving ticket management processes."
+        }
+      ]
+    },
+    "video_id": "enirpa2evg",
+    "audited_at": "2026-03-29T19:17:28.012168+00:00",
+    "audit_type": "service_call_recording"
+  },
+  {
+    "call_summary": "The call was a bi-weekly service review discussing utilization targets, ticket management, and performance metrics for an engineer named RJ. The participants discussed strategies to improve RJ's weekend utilization and addressed attendance issues. The overall tone was collaborative, with a focus on problem-solving and performance improvement.",
+    "action_items": [
+      {
+        "owner": "Speaker #1",
+        "action": "Resend the survey link to Ashley.",
+        "due_date_mentioned": null
+      },
+      {
+        "owner": "Speaker #1",
+        "action": "Check calendar and ping Ashley for the cadence of monthly one-on-one meetings.",
+        "due_date_mentioned": null
+      },
+      {
+        "owner": "Speaker #1",
+        "action": "Discuss strategies with RJ to improve weekend utilization.",
+        "due_date_mentioned": null
+      },
+      {
+        "owner": "Speaker #3",
+        "action": "Look for the email from February and submit the survey.",
+        "due_date_mentioned": null
+      }
+    ],
+    "scores": [
+      {
+        "s_no": 1,
+        "parameter_code": "1.1 / 2.1",
+        "parameter_name": "Camera on & professional environment",
+        "score_awarded": 10,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "No distractions or unprofessional behavior noted in the transcript."
+      },
+      {
+        "s_no": 2,
+        "parameter_code": "1.1 (Form 1)",
+        "parameter_name": "Professional greeting",
+        "score_awarded": 8,
+        "max_score": 8,
+        "auto_fail_triggered": false,
+        "notes": "Greeting was appropriate and courteous, as seen in 'Hi, Ashley, good afternoon.'"
+      },
+      {
+        "s_no": 3,
+        "parameter_code": "4.1",
+        "parameter_name": "Clarity & pronunciation",
+        "score_awarded": 9,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "Generally clear articulation, though some sentences were slightly unclear."
+      },
+      {
+        "s_no": 4,
+        "parameter_code": "4.2",
+        "parameter_name": "Language proficiency",
+        "score_awarded": 9,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "Proper grammar used throughout, with minor lapses in structured communication."
+      },
+      {
+        "s_no": 5,
+        "parameter_code": "4.3",
+        "parameter_name": "Verbal communication effectiveness",
+        "score_awarded": 11,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Effective communication with minimal pauses and clear speech."
+      },
+      {
+        "s_no": 6,
+        "parameter_code": "4.4",
+        "parameter_name": "Engagement & leadership in communication",
+        "score_awarded": 11,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Engaged and confident communication, leading the discussion effectively."
+      },
+      {
+        "s_no": 7,
+        "parameter_code": "4.5",
+        "parameter_name": "Active listening & customer engagement",
+        "score_awarded": 12,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Acknowledged and responded to queries appropriately, as seen in 'OK, thanks for that.'"
+      },
+      {
+        "s_no": 8,
+        "parameter_code": "4.7",
+        "parameter_name": "Structural coherence in communication",
+        "score_awarded": 10,
+        "max_score": 11,
+        "auto_fail_triggered": false,
+        "notes": "Ideas were presented in a logical manner, though some parts could be more structured."
+      },
+      {
+        "s_no": 9,
+        "parameter_code": "5.1 / 9.2",
+        "parameter_name": "Professional demeanor (auto-fail)",
+        "score_awarded": 15,
+        "max_score": 15,
+        "auto_fail_triggered": false,
+        "notes": "Maintained a respectful tone throughout the call."
+      }
+    ],
+    "total_score_awarded": 95,
+    "total_max_score": 100,
+    "percentage": 95.0,
+    "grade": "Excellent",
+    "strengths": [
+      "Speaker #1 demonstrated effective active listening and engagement, responding promptly to queries (e.g., 'OK, thanks for that.')."
+    ],
+    "areas_of_improvement": [
+      "Some sentences lacked clarity and structure, which could be improved for better communication (e.g., 'If I did include 11/12/13 11th, 15 of five days, I not sure...')."
+    ],
+    "opportunities": [
+      "Consider implementing a more structured approach to weekend ticket management to improve RJ's utilization."
+    ],
+    "recommendations": [
+      "Encourage Speaker #1 to maintain structured communication and clarity in all parts of the call to enhance understanding."
+    ],
+    "sentiment_summary": {
+      "overall": "Neutral",
+      "client_sentiment": "Neutral",
+      "notable_moments": [
+        {
+          "timestamp": "0:00:33.32",
+          "observation": "Moment of fear detected, possibly due to technical issues."
+        },
+        {
+          "timestamp": "0:03:14.96",
+          "observation": "Slight anger detected, possibly due to a misunderstanding."
+        }
+      ]
+    },
+    "video_id": "dqg392hkzl",
+    "audited_at": "2026-03-29T19:17:39.959338+00:00",
+    "audit_type": "service_call_recording"
+  },
+  {
+    "call_summary": "The call was a bi-weekly service meeting discussing John Matthew's onboarding and readiness for handling Level 1 tickets. Key topics included setting up admin accounts, performance targets, and future plans for live support. The overall tone was collaborative and focused on ensuring smooth operations.",
+    "action_items": [
+      {
+        "owner": "Speaker #1",
+        "action": "Edit the PDF file to correct the date for setting up John Matthew's account.",
+        "due_date_mentioned": null
+      },
+      {
+        "owner": "Speaker #1",
+        "action": "Follow up with John Matthew to ensure he enters his PTO in ConnectWise.",
+        "due_date_mentioned": null
+      }
+    ],
+    "scores": [
+      {
+        "s_no": 1,
+        "parameter_code": "1.1 / 2.1",
+        "parameter_name": "Camera on & professional environment",
+        "score_awarded": 10,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "No distractions or unprofessional behavior noted in the transcript."
+      },
+      {
+        "s_no": 2,
+        "parameter_code": "1.1 (Form 1)",
+        "parameter_name": "Professional greeting",
+        "score_awarded": 8,
+        "max_score": 8,
+        "auto_fail_triggered": false,
+        "notes": "Greeting was courteous and professional: 'Hello, Crystal. Good morning.'"
+      },
+      {
+        "s_no": 3,
+        "parameter_code": "4.1",
+        "parameter_name": "Clarity & pronunciation",
+        "score_awarded": 9,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "Generally clear articulation, though some minor hesitations were present."
+      },
+      {
+        "s_no": 4,
+        "parameter_code": "4.2",
+        "parameter_name": "Language proficiency",
+        "score_awarded": 8,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "Some grammatical errors noted, e.g., 'That's a great in you.'"
+      },
+      {
+        "s_no": 5,
+        "parameter_code": "4.3",
+        "parameter_name": "Verbal communication effectiveness",
+        "score_awarded": 10,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Effective communication with minimal pauses and clear speech."
+      },
+      {
+        "s_no": 6,
+        "parameter_code": "4.4",
+        "parameter_name": "Engagement & leadership in communication",
+        "score_awarded": 11,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Demonstrated leadership by guiding the conversation and addressing key points."
+      },
+      {
+        "s_no": 7,
+        "parameter_code": "4.5",
+        "parameter_name": "Active listening & customer engagement",
+        "score_awarded": 12,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Actively listened and responded appropriately to queries, e.g., 'I'll edit this one before I send you the PDF file.'"
+      },
+      {
+        "s_no": 8,
+        "parameter_code": "4.7",
+        "parameter_name": "Structural coherence in communication",
+        "score_awarded": 10,
+        "max_score": 11,
+        "auto_fail_triggered": false,
+        "notes": "Information was presented in a logical and structured manner."
+      },
+      {
+        "s_no": 9,
+        "parameter_code": "5.1 / 9.2",
+        "parameter_name": "Professional demeanor (auto-fail)",
+        "score_awarded": 15,
+        "max_score": 15,
+        "auto_fail_triggered": false,
+        "notes": "Maintained a respectful and professional tone throughout the call."
+      }
+    ],
+    "total_score_awarded": 93,
+    "total_max_score": 100,
+    "percentage": 93.0,
+    "grade": "Excellent",
+    "strengths": [
+      "Speaker #1 demonstrated strong active listening skills by acknowledging and responding to Speaker #2's concerns, e.g., 'I'll edit this one before I send you the PDF file.'"
+    ],
+    "areas_of_improvement": [
+      "Improve language proficiency by avoiding grammatical errors, such as 'That's a great in you.'"
+    ],
+    "opportunities": [
+      "Consider offering additional training sessions for John Matthew on Microsoft 365 and Active Directory to enhance his readiness for live support."
+    ],
+    "recommendations": [
+      "Conduct a review session on common grammatical errors to improve language proficiency and ensure clear communication."
+    ],
+    "sentiment_summary": {
+      "overall": "Neutral",
+      "client_sentiment": "Neutral",
+      "notable_moments": [
+        {
+          "timestamp": "0:01:43.52",
+          "observation": "A brief moment of anger was detected, possibly due to a misunderstanding."
+        },
+        {
+          "timestamp": "0:07:45.72",
+          "observation": "A moment of sadness was detected, possibly related to operational challenges."
+        }
+      ]
+    },
+    "video_id": "550zgcpyqr",
+    "audited_at": "2026-03-29T19:17:48.558533+00:00",
+    "audit_type": "service_call_recording"
+  },
+  {
+    "call_summary": "The call was a monthly business review discussing employee performance, KPIs, and future plans. Speaker #1 provided updates on billable utilization and ticket closure rates, while Speaker #2 shared insights on client departures and workload expectations. The overall tone was professional and collaborative.",
+    "action_items": [
+      {
+        "owner": "Speaker #1",
+        "action": "Send a copy of the presentation to Speaker #2.",
+        "due_date_mentioned": null
+      },
+      {
+        "owner": "Speaker #1",
+        "action": "Remind Speaker #2 about the CSAT survey.",
+        "due_date_mentioned": null
+      }
+    ],
+    "scores": [
+      {
+        "s_no": 1,
+        "parameter_code": "1.1 / 2.1",
+        "parameter_name": "Camera on & professional environment",
+        "score_awarded": 10,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "The call was conducted in a professional manner with no distractions noted."
+      },
+      {
+        "s_no": 2,
+        "parameter_code": "1.1 (Form 1)",
+        "parameter_name": "Professional greeting",
+        "score_awarded": 8,
+        "max_score": 8,
+        "auto_fail_triggered": false,
+        "notes": "The greeting was courteous and professional, as seen in 'Good morning, Glenn.'"
+      },
+      {
+        "s_no": 3,
+        "parameter_code": "4.1",
+        "parameter_name": "Clarity & pronunciation",
+        "score_awarded": 10,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "Names and key terms were articulated clearly throughout the call."
+      },
+      {
+        "s_no": 4,
+        "parameter_code": "4.2",
+        "parameter_name": "Language proficiency",
+        "score_awarded": 9,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "Language was mostly proficient, though there were minor grammatical errors, e.g., 'So just to reiterate, things are going great in your words, call is the best employee.'"
+      },
+      {
+        "s_no": 5,
+        "parameter_code": "4.3",
+        "parameter_name": "Verbal communication effectiveness",
+        "score_awarded": 11,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Communication was effective with minimal pauses or unclear speech."
+      },
+      {
+        "s_no": 6,
+        "parameter_code": "4.4",
+        "parameter_name": "Engagement & leadership in communication",
+        "score_awarded": 11,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Speaker #1 led the conversation with confidence and clarity."
+      },
+      {
+        "s_no": 7,
+        "parameter_code": "4.5",
+        "parameter_name": "Active listening & customer engagement",
+        "score_awarded": 12,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Speaker #1 actively listened and responded appropriately to Speaker #2's inputs."
+      },
+      {
+        "s_no": 8,
+        "parameter_code": "4.7",
+        "parameter_name": "Structural coherence in communication",
+        "score_awarded": 10,
+        "max_score": 11,
+        "auto_fail_triggered": false,
+        "notes": "The call was structured logically, covering all necessary topics in sequence."
+      },
+      {
+        "s_no": 9,
+        "parameter_code": "5.1 / 9.2",
+        "parameter_name": "Professional demeanor (auto-fail)",
+        "score_awarded": 15,
+        "max_score": 15,
+        "auto_fail_triggered": false,
+        "notes": "The tone was respectful and professional throughout the call."
+      }
+    ],
+    "total_score_awarded": 96,
+    "total_max_score": 100,
+    "percentage": 96.0,
+    "grade": "Excellent",
+    "strengths": [
+      "Speaker #1 demonstrated strong leadership and engagement, as seen in 'So moving on to next highlights, 88% billable utilization...'."
+    ],
+    "areas_of_improvement": [
+      "Minor grammatical errors were noted, such as 'So just to reiterate, things are going great in your words, call is the best employee.'"
+    ],
+    "opportunities": [
+      "Potential to upsell additional support services as discussed towards the end of the call."
+    ],
+    "recommendations": [
+      "Focus on refining language proficiency to eliminate minor grammatical errors."
+    ],
+    "sentiment_summary": {
+      "overall": "Neutral",
+      "client_sentiment": "Neutral",
+      "notable_moments": [
+        {
+          "timestamp": "0:00:36.04",
+          "observation": "Positive sentiment when discussing the upcoming weekend."
+        },
+        {
+          "timestamp": "0:07:53.76",
+          "observation": "Slight negative sentiment detected during technical difficulties with screen sharing."
+        }
+      ]
+    },
+    "video_id": "y0czp4zo4f",
+    "audited_at": "2026-03-29T19:17:58.130826+00:00",
+    "audit_type": "service_call_recording"
+  },
+  {
+    "call_summary": "The call focused on discussing team performance, particularly addressing issues with Kunal and praising Nora's contributions. The team discussed the offboarding process for Kunal and the onboarding of a new resource. There was a positive tone regarding Nora's performance, while concerns were raised about Kunal's impact on client satisfaction.",
+    "action_items": [
+      {
+        "owner": "Speaker #1",
+        "action": "Share resumes for the new L1 position by today or Monday.",
+        "due_date_mentioned": "Today or Monday"
+      },
+      {
+        "owner": "Speaker #4",
+        "action": "Initiate the offboarding process for Kunal and inform HR.",
+        "due_date_mentioned": "ASAP, by Monday at the latest"
+      },
+      {
+        "owner": "Speaker #2",
+        "action": "Respond to the email to schedule an interview for the new candidate.",
+        "due_date_mentioned": "By this afternoon"
+      }
+    ],
+    "scores": [
+      {
+        "s_no": 1,
+        "parameter_code": "1.1 / 2.1",
+        "parameter_name": "Camera on & professional environment",
+        "score_awarded": 8,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "The call environment was professional, but there were no visual cues to confirm camera usage."
+      },
+      {
+        "s_no": 2,
+        "parameter_code": "1.1 (Form 1)",
+        "parameter_name": "Professional greeting",
+        "score_awarded": 8,
+        "max_score": 8,
+        "auto_fail_triggered": false,
+        "notes": "The greeting was courteous and professional, as seen in 'Hi, Anil, how are you?'"
+      },
+      {
+        "s_no": 3,
+        "parameter_code": "4.1",
+        "parameter_name": "Clarity & pronunciation",
+        "score_awarded": 9,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "Names and key terms were articulated clearly, though there were minor hesitations."
+      },
+      {
+        "s_no": 4,
+        "parameter_code": "4.2",
+        "parameter_name": "Language proficiency",
+        "score_awarded": 9,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "Grammar and structure were mostly proper, with minor lapses in fluency."
+      },
+      {
+        "s_no": 5,
+        "parameter_code": "4.3",
+        "parameter_name": "Verbal communication effectiveness",
+        "score_awarded": 10,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Communication was effective, though there were occasional pauses and repetitions."
+      },
+      {
+        "s_no": 6,
+        "parameter_code": "4.4",
+        "parameter_name": "Engagement & leadership in communication",
+        "score_awarded": 11,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "The speaker showed confidence and fluency, leading the discussion effectively."
+      },
+      {
+        "s_no": 7,
+        "parameter_code": "4.5",
+        "parameter_name": "Active listening & customer engagement",
+        "score_awarded": 11,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "The speaker acknowledged and responded to queries appropriately, as seen in 'No problem.'"
+      },
+      {
+        "s_no": 8,
+        "parameter_code": "4.7",
+        "parameter_name": "Structural coherence in communication",
+        "score_awarded": 10,
+        "max_score": 11,
+        "auto_fail_triggered": false,
+        "notes": "Ideas were presented logically, though some sections lacked coherence."
+      },
+      {
+        "s_no": 9,
+        "parameter_code": "5.1 / 9.2",
+        "parameter_name": "Professional demeanor (auto-fail)",
+        "score_awarded": 15,
+        "max_score": 15,
+        "auto_fail_triggered": false,
+        "notes": "The tone was respectful and professional throughout the call."
+      }
+    ],
+    "total_score_awarded": 91,
+    "total_max_score": 100,
+    "percentage": 91.0,
+    "grade": "Excellent",
+    "strengths": [
+      "The speaker maintained a professional and respectful tone throughout the call, as evidenced by 'No, truly, I really appreciate all your support.'"
+    ],
+    "areas_of_improvement": [
+      "There were minor lapses in fluency and coherence, such as 'I, I did not update the PPT because it was done beforehand.'"
+    ],
+    "opportunities": [
+      "The positive feedback on Nora's performance presents an opportunity to further develop her skills and potentially take on more responsibilities."
+    ],
+    "recommendations": [
+      "Encourage the speaker to work on reducing minor hesitations and repetitions to enhance fluency and coherence."
+    ],
+    "sentiment_summary": {
+      "overall": "Neutral",
+      "client_sentiment": "Neutral",
+      "notable_moments": [
+        {
+          "timestamp": "0:02:18.68",
+          "observation": "A moment of sadness was noted when discussing Kunal's performance issues."
+        },
+        {
+          "timestamp": "0:06:19.6",
+          "observation": "Joy was expressed when discussing Nora's positive performance."
+        }
+      ]
+    },
+    "video_id": "chashyxzfb",
+    "audited_at": "2026-03-29T19:18:08.874598+00:00",
+    "audit_type": "service_call_recording"
+  },
+  {
+    "call_summary": "The call was a bi-weekly service meeting involving discussions on team performance, ticket management, and process improvements. Key topics included the resolution of server and workstation ticket handling, the introduction of automation tools, and the need for regular team meetings. The overall tone was collaborative, with a focus on aligning team efforts and addressing any miscommunications.",
+    "action_items": [
+      {
+        "owner": "Speaker #3",
+        "action": "Set up monthly one-on-one meetings with team members Shale and Sahil.",
+        "due_date_mentioned": null
+      },
+      {
+        "owner": "Speaker #3",
+        "action": "Discuss with Wes about the miscommunication regarding server and workstation ticket handling.",
+        "due_date_mentioned": null
+      },
+      {
+        "owner": "Speaker #5",
+        "action": "Schedule a demo for the team GPS product on February 19th at 2:00 PM Eastern Time.",
+        "due_date_mentioned": "2026-02-19"
+      }
+    ],
+    "scores": [
+      {
+        "s_no": 1,
+        "parameter_code": "1.1 / 2.1",
+        "parameter_name": "Camera on & professional environment",
+        "score_awarded": 10,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "The call was conducted in a professional environment with no distractions noted."
+      },
+      {
+        "s_no": 2,
+        "parameter_code": "1.1 (Form 1)",
+        "parameter_name": "Professional greeting",
+        "score_awarded": 8,
+        "max_score": 8,
+        "auto_fail_triggered": false,
+        "notes": "The greeting was courteous and professional, as seen in the initial interactions (e.g., 'How are you guys?')."
+      },
+      {
+        "s_no": 3,
+        "parameter_code": "4.1",
+        "parameter_name": "Clarity & pronunciation",
+        "score_awarded": 10,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "Names and key terms were articulated clearly throughout the call."
+      },
+      {
+        "s_no": 4,
+        "parameter_code": "4.2",
+        "parameter_name": "Language proficiency",
+        "score_awarded": 10,
+        "max_score": 10,
+        "auto_fail_triggered": false,
+        "notes": "Proper grammar and structured communication were maintained."
+      },
+      {
+        "s_no": 5,
+        "parameter_code": "4.3",
+        "parameter_name": "Verbal communication effectiveness",
+        "score_awarded": 12,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "The conversation flowed smoothly without excessive pauses or unclear speech."
+      },
+      {
+        "s_no": 6,
+        "parameter_code": "4.4",
+        "parameter_name": "Engagement & leadership in communication",
+        "score_awarded": 12,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Speaker #3 demonstrated leadership by addressing issues and proposing solutions."
+      },
+      {
+        "s_no": 7,
+        "parameter_code": "4.5",
+        "parameter_name": "Active listening & customer engagement",
+        "score_awarded": 12,
+        "max_score": 12,
+        "auto_fail_triggered": false,
+        "notes": "Queries were acknowledged and responded to appropriately, as seen in the discussion about ticket handling."
+      },
+      {
+        "s_no": 8,
+        "parameter_code": "4.7",
+        "parameter_name": "Structural coherence in communication",
+        "score_awarded": 11,
+        "max_score": 11,
+        "auto_fail_triggered": false,
+        "notes": "Ideas were presented in a logical and structured manner, particularly in the discussion of KPIs and automation."
+      },
+      {
+        "s_no": 9,
+        "parameter_code": "5.1 / 9.2",
+        "parameter_name": "Professional demeanor (auto-fail)",
+        "score_awarded": 15,
+        "max_score": 15,
+        "auto_fail_triggered": false,
+        "notes": "The tone remained respectful and professional throughout the call."
+      }
+    ],
+    "total_score_awarded": 100,
+    "total_max_score": 100,
+    "percentage": 100.0,
+    "grade": "Excellent",
+    "strengths": [
+      "Speaker #3 effectively clarified the miscommunication regarding server and workstation ticket handling (e.g., 'I'll have to talk with Wes.')."
+    ],
+    "areas_of_improvement": [
+      "Ensure regular follow-ups on action items to maintain momentum, as discussed in setting up monthly meetings."
+    ],
+    "opportunities": [
+      "Consider leveraging the team's interest in automation tools to enhance efficiency and reduce manual workload."
+    ],
+    "recommendations": [
+      "Continue to foster open communication channels to quickly address and resolve any team miscommunications."
+    ],
+    "sentiment_summary": {
+      "overall": "Neutral",
+      "client_sentiment": "Neutral",
+      "notable_moments": [
+        {
+          "timestamp": "0:06:04.68",
+          "observation": "A moment of tension when discussing ticket handling miscommunication."
+        },
+        {
+          "timestamp": "0:18:24.4",
+          "observation": "Positive sentiment when resolving the server and workstation ticket issue."
+        }
+      ]
+    },
+    "video_id": "gkb3fg9oup",
+    "audited_at": "2026-03-29T19:18:20.848269+00:00",
+    "audit_type": "service_call_recording"
+  }
+]

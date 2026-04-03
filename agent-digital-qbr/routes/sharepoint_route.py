@@ -485,13 +485,11 @@ async def det_drive(access_token: str, site_id: str, list_id: str) -> dict[str, 
 
 
 def _match_patch_report_name(file_name: str) -> bool:
-    normalized = str(file_name or "").strip().lower()
-    return normalized.endswith(".pdf") and "patch management summary" in normalized
+    return str(file_name or "").strip().lower().endswith(".pdf")
 
 
 def _match_backup_report_name(file_name: str) -> bool:
-    normalized = str(file_name or "").strip().lower()
-    return normalized.endswith(".xlsx") and "backup report" in normalized
+    return str(file_name or "").strip().lower().endswith(".xlsx")
 
 
 async def list_report_folder(access_token: str, drive_id: str, *, folder_path: str) -> list[dict[str, Any]]:

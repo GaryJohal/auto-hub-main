@@ -25,14 +25,27 @@ AGENTS_FILE = os.path.join(DATA_DIR, "agents.json")
 
 # Fields extracted from each ticket and sent to the AI
 TICKET_FIELDS = [
-    "id", "summary", "details", "client_name", "team", "agent_id",
-    "category_1", "category_2", "category_3", "category_4",
-    "priority_id", "impact", "urgency", "impactlevel",
-    "responsedate", "respondbydate", "first_respond_by_date", "sla_first_response_state",
-    "fixbydate", "dateassigned", "dateoccurred", "excludefromsla",
-    "onhold", "matched_kb_id", "nextactivityorappointmentdate",
-    "ticket_tags", "oppvalueadjusted", "oppcompanyname", "hasbeenclosed",
-    "status_id",
+    # Identity & basics
+    "id", "summary", "details", "client_name", "team", "agent_id", "technician",
+    # Status & lifecycle
+    "status_id", "status_history", "hasbeenclosed", "onhold", "dateoccurred",
+    "dateassigned", "dateclosed",
+    # Resolution & documentation
+    "resolution", "resolution_notes", "handover_notes",
+    # Notes & activity
+    "ticket_notes", "notes",
+    # Time entries
+    "time_entries",
+    # Email thread
+    "email_thread",
+    # Scheduling
+    "nextactivityorappointmentdate", "scheduled_date", "appointment_date",
+    # Response timing
+    "responsedate", "respondbydate", "first_respond_by_date",
+    # Follow-ups
+    "follow_up_attempts",
+    # SLA
+    "fixbydate", "excludefromsla", "sla_first_response_state",
 ]
 
 _openai_client = None
@@ -70,16 +83,16 @@ def _extract_fields(ticket: dict) -> dict:
     return {k: ticket.get(k) for k in TICKET_FIELDS}
 
 
-def _build_prompt(ticket: dict, parameters: dict) -> str:
+def _build_scoring_prompt(ticket: dict, parameters: dict) -> str:
     ticket_str = json.dumps(ticket, indent=2)
     params_str = json.dumps(parameters["parameters"], indent=2)
 
     return f"""You are a Quality Assurance analyst for an MSP called ITBD.
-Audit the support ticket below against the 10 QA parameters provided.
+Audit the support ticket below against the QA parameters provided.
 
 RULES:
-- Scores must be one of the exact integers listed in scoring_criteria for each parameter.
-- If a special_case applies (e.g. excludefromsla=true → P1/P6 N/A, closed ticket → P7 N/A, no credible upsell signal → P10 N/A), set "na": true and "score": null.
+- Score each parameter out of its max_score. Use null score and "na": true if the parameter genuinely cannot be assessed from the available ticket data.
+- If a parameter is not applicable to this ticket type (e.g. no email thread exists → P6/P16 N/A, ticket not closed → P3/P17 N/A, no handover occurred → P15 N/A), set "na": true and "score": null.
 - Notes must reference actual field values from the ticket (dates, IDs, text).
 - Return ONLY a JSON object — no markdown fences, no explanation.
 
@@ -89,9 +102,8 @@ TICKET:
 QA PARAMETERS:
 {params_str}
 
-Required output format (fill in all 10 parameters plus a summary):
+Required output format (fill in all 17 parameters):
 {{
-  "summary": "<2-3 sentence audit summary: what the ticket was about, the key quality strengths and the main gaps found>",
   "P1": {{"score": <int|null>, "notes": "<string>", "na": <bool>}},
   "P2": {{"score": <int|null>, "notes": "<string>", "na": <bool>}},
   "P3": {{"score": <int|null>, "notes": "<string>", "na": <bool>}},
@@ -101,7 +113,60 @@ Required output format (fill in all 10 parameters plus a summary):
   "P7": {{"score": <int|null>, "notes": "<string>", "na": <bool>}},
   "P8": {{"score": <int|null>, "notes": "<string>", "na": <bool>}},
   "P9": {{"score": <int|null>, "notes": "<string>", "na": <bool>}},
-  "P10": {{"score": <int|null>, "notes": "<string>", "na": <bool>}}
+  "P10": {{"score": <int|null>, "notes": "<string>", "na": <bool>}},
+  "P11": {{"score": <int|null>, "notes": "<string>", "na": <bool>}},
+  "P12": {{"score": <int|null>, "notes": "<string>", "na": <bool>}},
+  "P13": {{"score": <int|null>, "notes": "<string>", "na": <bool>}},
+  "P14": {{"score": <int|null>, "notes": "<string>", "na": <bool>}},
+  "P15": {{"score": <int|null>, "notes": "<string>", "na": <bool>}},
+  "P16": {{"score": <int|null>, "notes": "<string>", "na": <bool>}},
+  "P17": {{"score": <int|null>, "notes": "<string>", "na": <bool>}}
+}}"""
+
+
+def _build_insights_prompt(ticket: dict) -> str:
+    ticket_str = json.dumps(ticket, indent=2)
+
+    return f"""You are a Quality Assurance analyst for an MSP called ITBD.
+Analyse the support ticket below and produce a structured insights report.
+Return ONLY a JSON object — no markdown fences, no explanation.
+
+TICKET:
+{ticket_str}
+
+Required output format:
+{{
+  "ticket_summary": "<3-5 sentence narrative of what happened in this ticket: the issue reported, steps taken by the technician, and the resolution>",
+  "strengths": [
+    "<specific strength observed, referencing actual ticket data>"
+  ],
+  "opportunities": [
+    "<specific opportunity for improvement, referencing actual ticket data>"
+  ],
+  "areas_of_improvement": [
+    "<concrete area where the technician or process fell short, with evidence from the ticket>"
+  ],
+  "recommendations": [
+    "<actionable AI recommendation to address each gap or opportunity>"
+  ],
+  "sentiment_summary": {{
+    "overall": "<Positive|Neutral|Negative>",
+    "client_sentiment": "<Positive|Neutral|Negative>",
+    "technician_sentiment": "<Positive|Neutral|Negative>",
+    "notable_moments": [
+      {{
+        "source": "<client|technician>",
+        "observation": "<what was observed and in which note/action>"
+      }}
+    ]
+  }},
+  "action_items": [
+    {{
+      "owner": "<technician|client|team>",
+      "action": "<what needs to be done>",
+      "due_date_mentioned": "<date string or null>"
+    }}
+  ]
 }}"""
 
 
@@ -139,25 +204,36 @@ def _get_grade(percentage: float) -> str:
 
 def _audit_single(ticket: dict, parameters: dict, param_map: dict, agent_lookup: dict = None) -> dict:
     extracted = _extract_fields(ticket)
-    prompt = _build_prompt(extracted, parameters)
-
     client = _get_client()
-    response = client.chat.completions.create(
+
+    # ── Call 1: QA parameter scoring ────────────────────────────────────────
+    scoring_prompt = _build_scoring_prompt(extracted, parameters)
+    scoring_response = client.chat.completions.create(
         model="gpt-4o",
         messages=[
             {"role": "system", "content": "You are a precise MSP QA auditor. Return only valid JSON."},
-            {"role": "user", "content": prompt},
+            {"role": "user", "content": scoring_prompt},
         ],
         temperature=0.1,
         response_format={"type": "json_object"},
     )
+    scoring_payload: dict = json.loads(scoring_response.choices[0].message.content)
+    raw_scores = {k: v for k, v in scoring_payload.items() if k.startswith("P")}
 
-    payload: dict = json.loads(response.choices[0].message.content)
+    # ── Call 2: Insights (summary, strengths, sentiment, action items) ───────
+    insights_prompt = _build_insights_prompt(extracted)
+    insights_response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {"role": "system", "content": "You are a precise MSP QA analyst. Return only valid JSON."},
+            {"role": "user", "content": insights_prompt},
+        ],
+        temperature=0.2,
+        response_format={"type": "json_object"},
+    )
+    insights: dict = json.loads(insights_response.choices[0].message.content)
 
-    # Extract the AI-generated summary, then separate it from parameter scores
-    audit_summary = payload.pop("summary", "")
-    raw_scores = {k: v for k, v in payload.items() if k.startswith("P")}
-
+    # ── Aggregate scores ─────────────────────────────────────────────────────
     total_earned, max_possible, percentage = _calculate_totals(raw_scores, param_map)
     grade = _get_grade(percentage)
 
@@ -190,13 +266,43 @@ def _audit_single(ticket: dict, parameters: dict, param_map: dict, agent_lookup:
         "agent_id": agent_id,
         "technician": technician,
         "audited_at": datetime.now(timezone.utc).isoformat(),
-        "summary": audit_summary,
+        # ── Insights from Call 2 ──
+        "ticket_summary": insights.get("ticket_summary", ""),
+        "strengths": insights.get("strengths", []),
+        "opportunities": insights.get("opportunities", []),
+        "areas_of_improvement": insights.get("areas_of_improvement", []),
+        "recommendations": insights.get("recommendations", []),
+        "sentiment_summary": insights.get("sentiment_summary", {}),
+        "action_items": insights.get("action_items", []),
+        # ── Scores from Call 1 ──
         "scores": detailed_scores,
         "total_score": total_earned,
         "max_score": max_possible,
         "percentage": percentage,
         "grade": grade,
     }
+
+
+def audit_single_webhook_ticket(ticket: dict, actions: list | None = None) -> dict:
+    """
+    Audit a single ticket received via webhook.
+    ticket  - full HaloPSA ticket object fetched from the API
+    actions - list of HaloPSA action (note) objects for this ticket
+    """
+    parameters = _load_parameters()
+    param_map = {p["id"]: p for p in parameters["parameters"]}
+    agent_lookup = _load_agent_lookup()
+
+    # Attach actions as ticket_notes so the AI prompt has full note context
+    if actions:
+        ticket = {**ticket, "ticket_notes": actions}
+
+    result = _audit_single(ticket, parameters, param_map, agent_lookup)
+
+    current = load_audits()
+    save_audits(current + [result])
+
+    return result
 
 
 def run_batch_audit(count: int = 10) -> dict:

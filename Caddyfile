@@ -1,16 +1,39 @@
-{
-    # Global options
-    auto_https off
-}
-
-:80 {
-    # Authentication layer & Agent Proxy - intercepts all other `/api` requests
+http://localhost {
+    handle /qa-health {
+        reverse_proxy agent-digital-qa:8003
+    }
+    handle /api/videos/* {
+        reverse_proxy agent-digital-qa:8003
+    }
+    handle /webhook/* {
+        reverse_proxy agent-digital-qa:8003
+    }
     handle /api/* {
         reverse_proxy agent-authentication:4000
     }
-
-    # Frontend catch-all - Route everything else to the UI service which acts as our BFF for UI rendering
     handle {
         reverse_proxy ui:3000
     }
+}
+
+autohub.itbd.dev {
+    handle /qa-health {
+        reverse_proxy agent-digital-qa:8003
+    }
+    handle /api/videos/* {
+        reverse_proxy agent-digital-qa:8003
+    }
+    handle /webhook/* {
+        reverse_proxy agent-digital-qa:8003
+    }
+    handle /api/* {
+        reverse_proxy agent-authentication:4000
+    }
+    handle {
+        reverse_proxy ui:3000
+    }
+}
+
+itbd-autohub.eastus.cloudapp.azure.com {
+    redir https://autohub.itbd.dev{uri} permanent
 }

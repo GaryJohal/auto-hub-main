@@ -736,8 +736,8 @@ def _add_bullets(slide, lines: list[str], *, x: float, y: float, w: float, h: fl
 def _add_resources_content(slide) -> None:
     _, _, AUTO_SHAPE, _, PP_ALIGN, Inches, Pt = _load_pptx_modules()
     resources = [
-        {"name": "Sage Khatri", "position": "TTL", "email": "sage.khatri@itbd.net", "mobile": "(212) 888-1919", "image": None},
-        {"name": "Gary Johal", "position": "Sr. SDM", "email": "gjohal@itbd.net", "mobile": "(212) 888-1919 x3130", "image": "gary-johal.webp"},
+        {"name": "Sage Khatri", "position": "TTL", "email": "sage.khatri@itbd.net", "mobile": "(212) 888-1919", "image": "sage-khatri.png"},
+        {"name": "Gary Johal", "position": "Sr. SDM", "email": "gjohal@itbd.net", "mobile": "(212) 888-1919 x3130", "image": "gary-johal.png"},
         {"name": "Sameer Shukla", "position": "Director | Service Delivery", "email": "sameer.shukla@itbd.net", "mobile": "(212) 888-1919 x3316", "image": "sameer-shukla.webp"},
         {"name": "Steve Saini", "position": "VP & Head | India Operations", "email": "ssaini@itbd.net", "mobile": "(646) 293-0504 x3102", "image": "steve-saini.webp"},
         {"name": "Javid Khan", "position": "CTO", "email": "jkhan@itbd.net", "mobile": "(212) 888-1919 x2101", "image": "javid-khan.webp"},

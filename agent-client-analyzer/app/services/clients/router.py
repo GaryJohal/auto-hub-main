@@ -8,6 +8,12 @@ router = APIRouter(prefix="/clients", tags=["Clients Integration"])
 class SyncClientsRequest(BaseModel):
     params: Optional[Dict[str, Any]] = None
 
+def hasPermission(user,required_permission: List[str]):
+    if not user:
+        return False
+    user_permissions = user.get("permissions", [])
+    return any(perm in user_permissions for perm in required_permission)
+
 @router.post("/sync")
 def trigger_client_sync(request: Optional[SyncClientsRequest] = None, x_user_name: str = Header(None)):
     """
