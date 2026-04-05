@@ -49,6 +49,46 @@ def update_upsell_prompt_template(template: str) -> str:
             return cur.fetchone()["prompt_template"]
 
 
+# ── Coaching Config CRUD ─────────────────────────────────────────────────────
+
+def get_coaching_config() -> dict:
+    """Fetch the current coaching configuration from ticket_qa_coaching_config."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT coaching_threshold, critical_params, min_zero_params FROM ticket_qa_coaching_config WHERE id = 1")
+            row = cur.fetchone()
+            if row:
+                return {
+                    "coaching_threshold": float(row["coaching_threshold"]),
+                    "critical_params": list(row["critical_params"]),
+                    "min_zero_params": int(row["min_zero_params"]),
+                }
+            return {"coaching_threshold": 50.0, "critical_params": ["P3", "P5", "P17"], "min_zero_params": 3}
+
+
+def update_coaching_config(coaching_threshold: float, critical_params: list[str], min_zero_params: int) -> dict:
+    """Update the coaching configuration."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO ticket_qa_coaching_config (id, coaching_threshold, critical_params, min_zero_params, updated_at)
+                   VALUES (1, %s, %s, %s, NOW())
+                   ON CONFLICT (id) DO UPDATE
+                     SET coaching_threshold = EXCLUDED.coaching_threshold,
+                         critical_params    = EXCLUDED.critical_params,
+                         min_zero_params    = EXCLUDED.min_zero_params,
+                         updated_at         = NOW()
+                   RETURNING coaching_threshold, critical_params, min_zero_params""",
+                (coaching_threshold, critical_params, min_zero_params),
+            )
+            row = cur.fetchone()
+            return {
+                "coaching_threshold": float(row["coaching_threshold"]),
+                "critical_params": list(row["critical_params"]),
+                "min_zero_params": int(row["min_zero_params"]),
+            }
+
+
 # ── Coaching detection (rule-based from audit scores) ────────────────────────
 
 # Coaching-trigger parameters: if a ticket scores poorly on these, coaching is needed
@@ -70,11 +110,18 @@ def detect_coaching_from_audit(audit: dict) -> tuple[bool, list[dict]]:
     Determine if coaching is required based on audit scores.
     Returns (coaching_required, coaching_reasons).
 
+    Thresholds are loaded from the database (ticket_qa_coaching_config).
+
     Triggers:
-      • Overall score below 50%
-      • 3+ parameters scored at 0
-      • Any critical parameter (P3, P5, P17) scored 0
+      • Overall score below coaching_threshold (default 50%)
+      • min_zero_params+ parameters scored at 0
+      • Any critical parameter scored 0
     """
+    config = get_coaching_config()
+    threshold = config["coaching_threshold"]
+    critical_param_ids = set(config["critical_params"])
+    min_zeros = config["min_zero_params"]
+
     scores = audit.get("scores", {})
     percentage = audit.get("percentage", 100)
 
@@ -94,7 +141,7 @@ def detect_coaching_from_audit(audit: dict) -> tuple[bool, list[dict]]:
                 "name": param_data.get("parameter_name", pid),
                 "notes": param_data.get("notes", ""),
             })
-            if pid in ("P3", "P5", "P17"):
+            if pid in critical_param_ids:
                 critical_zeros.append({
                     "parameter": pid,
                     "name": param_data.get("parameter_name", pid),
@@ -103,13 +150,13 @@ def detect_coaching_from_audit(audit: dict) -> tuple[bool, list[dict]]:
 
     coaching_required = False
 
-    # Trigger 1: Overall score below 50%
-    if percentage < 50:
+    # Trigger 1: Overall score below threshold
+    if percentage < threshold:
         coaching_required = True
         reasons.append({
             "trigger": "low_overall_score",
             "title": f"Overall score critically low ({percentage}%)",
-            "detail": "The technician scored below 50% overall, indicating significant gaps in multiple areas.",
+            "detail": f"The technician scored below {threshold}% overall, indicating significant gaps in multiple areas.",
             "severity": "critical",
             "coaching_type": "General Process Improvement",
         })
@@ -125,8 +172,8 @@ def detect_coaching_from_audit(audit: dict) -> tuple[bool, list[dict]]:
             "coaching_type": _coaching_type_for_param(z["parameter"]),
         })
 
-    # Trigger 3: 3+ parameters scored 0
-    if len(zero_scores) >= 3 and not coaching_required:
+    # Trigger 3: min_zero_params+ parameters scored 0
+    if len(zero_scores) >= min_zeros and not coaching_required:
         coaching_required = True
         for z in zero_scores:
             if not any(r.get("title", "").startswith(z["name"]) for r in reasons):

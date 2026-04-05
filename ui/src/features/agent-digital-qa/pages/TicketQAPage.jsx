@@ -126,7 +126,7 @@ export default function TicketQAPage() {
       )}
       {user?.isSuperadmin && (
         <button
-          onClick={() => navigate('/agents/agent-digital-qa/ticket-qa/settings')}
+          onClick={() => navigate('/agents/agent-digital-qa/settings')}
           className="px-4 py-2 rounded-lg glass-panel text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors flex items-center gap-1.5"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" /></svg>
@@ -267,41 +267,6 @@ export default function TicketQAPage() {
               )}
             </div>
           </div>
-
-          {/* HaloPSA Alerts */}
-          {alerts.total > 0 && (
-            <div className="glass-panel p-6 mb-6">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-bold text-text-primary">Recent Actionables</h2>
-                <button
-                  onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
-                  className="text-sm text-purple-400 hover:opacity-80 transition-opacity"
-                >
-                  View all →
-                </button>
-              </div>
-              <div className="space-y-2">
-                {(alerts.recent ?? []).map(alert => (
-                  <div key={alert.id} className="flex items-start gap-3 p-3 rounded-lg bg-white/5">
-                    <span className={`mt-0.5 px-2 py-0.5 rounded text-xs font-semibold shrink-0 ${
-                      alert.type === 'coaching'
-                        ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                        : 'bg-purple-500/20 text-purple-400 border border-purple-500/30'
-                    }`}>
-                      {alert.type === 'coaching' ? 'Coaching' : 'Upsell'}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-text-primary text-sm font-medium truncate">{alert.summary}</p>
-                      <p className="text-text-secondary text-xs mt-0.5">
-                        {alert.halo_ticket_ref && <span className="mr-2">Ref: {alert.halo_ticket_ref}</span>}
-                        {new Date(alert.created_at).toLocaleDateString()}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* Partners */}
           <div className="glass-panel p-6 mb-6 border border-cyan-500/20">
