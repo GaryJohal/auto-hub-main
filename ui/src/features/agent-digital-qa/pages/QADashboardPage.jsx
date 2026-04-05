@@ -90,7 +90,7 @@ export default function QADashboardPage() {
               <span className="text-brand text-sm font-semibold group-hover:opacity-70 transition-opacity">Open →</span>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 mb-5">
+            <div className="grid grid-cols-2 gap-3 mb-5">
               <div className="glass-panel p-3 text-center">
                 <p className="text-xs text-text-secondary mb-1">Total Audits</p>
                 <p className="text-2xl font-black text-text-primary">{tTotal}</p>
@@ -98,10 +98,6 @@ export default function QADashboardPage() {
               <div className="glass-panel p-3 text-center">
                 <p className="text-xs text-text-secondary mb-1">Avg Score</p>
                 <p className="text-2xl font-black text-text-primary">{ticketStats?.average_percentage ?? 0}%</p>
-              </div>
-              <div className="glass-panel p-3 text-center">
-                <p className="text-xs text-text-secondary mb-1">Actionables</p>
-                <p className="text-2xl font-black text-purple-400">{ticketStats?.halo_alerts?.total ?? 0}</p>
               </div>
             </div>
 

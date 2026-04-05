@@ -19,10 +19,105 @@ function AlertTypeBadge({ type, triggerType, method }) {
       </span>
     );
   }
+  const methodLabel = method === 'category' ? 'Pattern' : method === 'ai_prompt' ? 'AI Prompt' : 'AI Recs';
   return (
     <span className="px-2 py-0.5 rounded text-xs font-semibold bg-purple-500/20 text-purple-400 border border-purple-500/30">
-      Upsell · {method === 'category' ? 'Pattern' : 'AI Recs'}
+      Upsell · {methodLabel}
     </span>
+  );
+}
+
+function ScoreBadge({ pct }) {
+  const color = pct >= 75 ? 'text-green-400' : pct >= 60 ? 'text-blue-400' : pct >= 40 ? 'text-amber-400' : 'text-red-400';
+  return <span className={`font-bold ${color}`}>{pct}%</span>;
+}
+
+function TicketDetailTable({ tickets, type }) {
+  if (!tickets || tickets.length === 0) return null;
+
+  if (type === 'coaching') {
+    return (
+      <div className="mt-4 border-t border-white/10 pt-4">
+        <p className="text-xs text-text-secondary font-semibold mb-2 uppercase tracking-wide">Flagged Tickets</p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-xs text-text-secondary border-b border-white/10">
+                <th className="py-2 pr-3 text-left font-medium">Ticket</th>
+                <th className="py-2 pr-3 text-left font-medium">Title</th>
+                <th className="py-2 pr-3 text-left font-medium">Client</th>
+                <th className="py-2 pr-3 text-center font-medium">Score</th>
+                <th className="py-2 pr-3 text-left font-medium">Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tickets.map((t, i) => (
+                <tr key={i} className="border-b border-white/5 hover:bg-white/[0.02]">
+                  <td className="py-2 pr-3 font-mono text-text-secondary">#{t.ticket_id}</td>
+                  <td className="py-2 pr-3 text-text-primary max-w-[260px] truncate">{t.title || '—'}</td>
+                  <td className="py-2 pr-3 text-text-secondary">{t.client_name || '—'}</td>
+                  <td className="py-2 pr-3 text-center"><ScoreBadge pct={t.percentage ?? 0} /></td>
+                  <td className="py-2 pr-3 text-text-secondary">{t.date || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {/* Show recommendations from first ticket if available */}
+        {tickets[0]?.recommendations?.length > 0 && (
+          <div className="mt-3 p-3 rounded-lg bg-white/[0.03] border border-white/5">
+            <p className="text-xs text-text-secondary font-semibold mb-1">Top Recommendations</p>
+            <ul className="space-y-1 text-xs text-text-secondary list-disc list-inside">
+              {tickets.slice(0, 3).flatMap(t => t.recommendations || []).slice(0, 5).map((r, i) => (
+                <li key={i}>{r}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Upsell type
+  return (
+    <div className="mt-4 border-t border-white/10 pt-4">
+      <p className="text-xs text-text-secondary font-semibold mb-2 uppercase tracking-wide">Evidence Tickets</p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-xs text-text-secondary border-b border-white/10">
+              <th className="py-2 pr-3 text-left font-medium">Ticket</th>
+              <th className="py-2 pr-3 text-left font-medium">Title</th>
+              <th className="py-2 pr-3 text-left font-medium">Category</th>
+              <th className="py-2 pr-3 text-center font-medium">Score</th>
+              <th className="py-2 pr-3 text-left font-medium">Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {tickets.map((t, i) => (
+              <tr key={i} className="border-b border-white/5 hover:bg-white/[0.02]">
+                <td className="py-2 pr-3 font-mono text-text-secondary">#{t.ticket_id}</td>
+                <td className="py-2 pr-3 text-text-primary max-w-[260px] truncate">{t.title || '—'}</td>
+                <td className="py-2 pr-3 text-text-secondary">{t.category || '—'}</td>
+                <td className="py-2 pr-3 text-center"><ScoreBadge pct={t.pct ?? 0} /></td>
+                <td className="py-2 pr-3 text-text-secondary">{t.date || '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {/* Show AI reasoning if available */}
+      {tickets.some(t => t.ai_reasoning) && (
+        <div className="mt-3 p-3 rounded-lg bg-purple-500/5 border border-purple-500/20">
+          <p className="text-xs text-purple-400 font-semibold mb-1">AI Reasoning</p>
+          <ul className="space-y-1 text-xs text-text-secondary list-disc list-inside">
+            {tickets.filter(t => t.ai_reasoning).map((t, i) => (
+              <li key={i}>{t.ai_reasoning}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -37,6 +132,7 @@ export default function ThresholdsPage() {
   const [recalibrating, setRecalibrating] = useState(false);
   const [recalibResult, setRecalibResult] = useState(null);
   const [filter, setFilter] = useState('all'); // 'all' | 'coaching' | 'upsell'
+  const [expandedIds, setExpandedIds] = useState(new Set());
 
   const fetchAlerts = () => {
     setLoading(true);
@@ -47,6 +143,15 @@ export default function ThresholdsPage() {
   };
 
   useEffect(() => { fetchAlerts(); }, []);
+
+  const toggleExpanded = (id) => {
+    setExpandedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const handleRunAnalysis = async () => {
     setRunning(true);
@@ -233,50 +338,106 @@ export default function ThresholdsPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {filtered.map(alert => (
-            <div key={alert.id} className="glass-panel p-5">
-              <div className="flex items-start gap-3">
-                <AlertTypeBadge type={alert.type} triggerType={alert.trigger_type} method={alert.method} />
-                <div className="flex-1 min-w-0">
-                  <p className="text-text-primary text-sm font-semibold">{alert.summary}</p>
-
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-text-secondary">
-                    <span>Engineer: <span className="text-text-primary">{alert.agent_name}</span></span>
-
-                    {alert.type === 'coaching' && (
-                      <>
-                        <span>Streak: <span className="text-amber-400 font-semibold">{alert.streak_length} tickets</span></span>
-                        <span>Score range: <span className="text-text-primary">{alert.score_range?.min?.toFixed(1)}% – {alert.score_range?.max?.toFixed(1)}%</span></span>
-                      </>
-                    )}
-
-                    {alert.type === 'upsell' && (
-                      <>
-                        <span>Client: <span className="text-text-primary">{alert.client_name}</span></span>
-                        <span>Opportunity: <span className="text-purple-400 font-semibold">{alert.opportunity}</span></span>
-                        <span>Evidence tickets: <span className="text-text-primary">{alert.ticket_count}</span></span>
-                      </>
-                    )}
-
-                    {alert.halo_ticket_ref && (
-                      <span>HaloPSA Ref: <span className="text-brand font-semibold">{alert.halo_ticket_ref}</span></span>
-                    )}
-                    <span>Created: {new Date(alert.created_at).toLocaleDateString()}</span>
-                  </div>
-
-                  {alert.type === 'coaching' && alert.ticket_ids?.length > 0 && (
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {alert.ticket_ids.map(tid => (
-                        <span key={tid} className="px-2 py-0.5 rounded bg-white/5 text-xs text-text-secondary">
-                          #{tid}
-                        </span>
-                      ))}
-                    </div>
+          {filtered.map(alert => {
+            const isExpanded = expandedIds.has(alert.id);
+            const hasDetail = (alert.tickets_detail && alert.tickets_detail.length > 0) || (alert.ticket_ids && alert.ticket_ids.length > 0);
+            return (
+              <div key={alert.id} className="glass-panel p-5">
+                <div
+                  className={`flex items-start gap-3 ${hasDetail ? 'cursor-pointer' : ''}`}
+                  onClick={() => hasDetail && toggleExpanded(alert.id)}
+                >
+                  {/* Expand chevron */}
+                  {hasDetail && (
+                    <button className="mt-0.5 text-text-secondary hover:text-text-primary transition-colors shrink-0">
+                      <svg className={`w-4 h-4 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                      </svg>
+                    </button>
                   )}
+                  <AlertTypeBadge type={alert.type} triggerType={alert.trigger_type} method={alert.method} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-text-primary text-sm font-semibold">{alert.summary}</p>
+
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-text-secondary">
+                      {alert.type === 'coaching' && (
+                        <>
+                          <span>Engineer: <span className="text-text-primary">{alert.agent_name}</span></span>
+                          <span>Streak: <span className="text-amber-400 font-semibold">{alert.streak_length} tickets</span></span>
+                          <span>Score range: <span className="text-text-primary">{alert.score_range?.min?.toFixed(1)}% – {alert.score_range?.max?.toFixed(1)}%</span></span>
+                        </>
+                      )}
+
+                      {alert.type === 'upsell' && (
+                        <>
+                          <span>Client: <span className="text-text-primary">{alert.client_name}</span></span>
+                          <span>Opportunity: <span className="text-purple-400 font-semibold">{alert.opportunity}</span></span>
+                          <span>Evidence tickets: <span className="text-text-primary">{alert.ticket_count}</span></span>
+                        </>
+                      )}
+
+                      {alert.halo_ticket_ref && (
+                        <span>HaloPSA Ref: <span className="text-brand font-semibold">{alert.halo_ticket_ref}</span></span>
+                      )}
+                      <span>Created: {new Date(alert.created_at).toLocaleDateString()}</span>
+                    </div>
+
+                    {/* Collapsed ticket IDs preview */}
+                    {!isExpanded && alert.ticket_ids?.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {alert.ticket_ids.slice(0, 6).map(tid => (
+                          <span key={tid} className="px-2 py-0.5 rounded bg-white/5 text-xs text-text-secondary">
+                            #{tid}
+                          </span>
+                        ))}
+                        {alert.ticket_ids.length > 6 && (
+                          <span className="px-2 py-0.5 rounded bg-white/5 text-xs text-text-secondary">
+                            +{alert.ticket_ids.length - 6} more
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* AI summary for upsell */}
+                    {!isExpanded && alert.ai_summary && (
+                      <p className="mt-2 text-xs text-purple-300/80 italic">
+                        {alert.ai_summary.length > 120 ? alert.ai_summary.slice(0, 120) + '…' : alert.ai_summary}
+                      </p>
+                    )}
+                  </div>
                 </div>
+
+                {/* Expanded detail section */}
+                {isExpanded && (
+                  <>
+                    {alert.ai_summary && (
+                      <div className="mt-3 p-3 rounded-lg bg-purple-500/5 border border-purple-500/20">
+                        <p className="text-xs text-purple-400 font-semibold mb-1">AI Summary</p>
+                        <p className="text-sm text-text-secondary">{alert.ai_summary}</p>
+                      </div>
+                    )}
+                    <TicketDetailTable
+                      tickets={alert.tickets_detail}
+                      type={alert.type}
+                    />
+                    {/* Fallback: show ticket IDs if no detail */}
+                    {(!alert.tickets_detail || alert.tickets_detail.length === 0) && alert.ticket_ids?.length > 0 && (
+                      <div className="mt-4 border-t border-white/10 pt-4">
+                        <p className="text-xs text-text-secondary font-semibold mb-2 uppercase tracking-wide">Ticket IDs</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {alert.ticket_ids.map(tid => (
+                            <span key={tid} className="px-2 py-0.5 rounded bg-white/5 text-xs text-text-secondary font-mono">
+                              #{tid}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
