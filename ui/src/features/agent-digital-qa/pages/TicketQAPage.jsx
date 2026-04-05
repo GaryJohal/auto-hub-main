@@ -124,6 +124,15 @@ export default function TicketQAPage() {
           Actions {alerts.total > 0 && <span className="ml-0.5">({alerts.total})</span>}
         </button>
       )}
+      {user?.isSuperadmin && (
+        <button
+          onClick={() => navigate('/agents/agent-digital-qa/ticket-qa/settings')}
+          className="px-4 py-2 rounded-lg glass-panel text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors flex items-center gap-1.5"
+        >
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" /></svg>
+          Settings
+        </button>
+      )}
     </>
   );
 
@@ -138,7 +147,7 @@ export default function TicketQAPage() {
       ) : (
         <>
           {/* KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-4 mb-8">
             <div className="glass-panel p-5">
               <p className="text-text-secondary text-sm mb-1">Total Audits</p>
               <p className="text-3xl font-black text-text-primary">{total}</p>
@@ -169,23 +178,33 @@ export default function TicketQAPage() {
               className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors border border-orange-500/20"
               onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
             >
-              <div className="flex items-center gap-2 mb-1">
-                <svg className="w-4 h-4 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M4.26 10.147a60.438 60.438 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.636 50.636 0 00-2.658-.813A59.906 59.906 0 0112 3.493a59.903 59.903 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.717 50.717 0 0112 13.489a50.702 50.702 0 017.74-3.342M6.75 15a.75.75 0 100-1.5.75.75 0 000 1.5zm0 0v-3.675A55.378 55.378 0 0112 8.443m-7.007 11.55A5.981 5.981 0 006.75 15.75v-1.5" /></svg>
-                <p className="text-text-secondary text-sm">Coaching Required</p>
-              </div>
+              <p className="text-text-secondary text-sm mb-1 flex items-center gap-1.5">
+                <svg className="w-3.5 h-3.5 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342M6.75 15a.75.75 0 100-1.5.75.75 0 000 1.5zm0 0v-3.675A55.378 55.378 0 0112 8.443m-7.007 11.55A5.981 5.981 0 006.75 15.75v-1.5" /></svg>
+                Coaching Required
+              </p>
               <p className="text-3xl font-black text-orange-400">{alerts.coaching_count ?? 0}</p>
-              <p className="text-xs text-text-secondary mt-1">technician training needed</p>
+              <p className="text-xs text-text-secondary mt-1">technicians flagged</p>
             </div>
             <div
               className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors border border-emerald-500/20"
               onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
             >
-              <div className="flex items-center gap-2 mb-1">
-                <svg className="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                <p className="text-text-secondary text-sm">Upsell Opportunities</p>
-              </div>
+              <p className="text-text-secondary text-sm mb-1 flex items-center gap-1.5">
+                <svg className="w-3.5 h-3.5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
+                Upsell Opportunity
+              </p>
               <p className="text-3xl font-black text-emerald-400">{alerts.upsell_count ?? 0}</p>
               <p className="text-xs text-text-secondary mt-1">revenue opportunities</p>
+            </div>
+            <div
+              className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors"
+              onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
+            >
+              <p className="text-text-secondary text-sm mb-1">Actionables</p>
+              <p className="text-3xl font-black text-purple-400">{alerts.total ?? 0}</p>
+              <p className="text-xs text-text-secondary mt-1">
+                {alerts.coaching_count ?? 0} coaching · {alerts.upsell_count ?? 0} revenue opp{(alerts.upsell_count ?? 0) !== 1 ? 's' : ''}
+              </p>
             </div>
           </div>
 

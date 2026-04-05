@@ -83,29 +83,6 @@ def update_prompt_template(template: str) -> str:
             return cur.fetchone()["prompt_template"]
 
 
-# ── Upsell Prompt helpers ────────────────────────────────────────────────────
-
-def get_upsell_prompt_template() -> str:
-    with get_db() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT prompt_template FROM live_qa_upsell_prompt WHERE id = 1")
-            row = cur.fetchone()
-            return row["prompt_template"] if row else ""
-
-
-def update_upsell_prompt_template(template: str) -> str:
-    with get_db() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """INSERT INTO live_qa_upsell_prompt (id, prompt_template, updated_at)
-                   VALUES (1, %s, NOW())
-                   ON CONFLICT (id) DO UPDATE SET prompt_template = EXCLUDED.prompt_template, updated_at = NOW()
-                   RETURNING prompt_template""",
-                (template,),
-            )
-            return cur.fetchone()["prompt_template"]
-
-
 # ── Parameter helpers ────────────────────────────────────────────────────────
 
 def get_parameters() -> list[dict]:
@@ -258,142 +235,16 @@ def _analyse_ticket(ticket: dict, actions: list, prompt_template: str, enabled_c
     }
 
 
-# ── Coaching detection ───────────────────────────────────────────────────────
-
-# Coaching-trigger categories: if a ticket has any of these flags at critical
-# or warning level, the technician likely needs coaching.
-_COACHING_CATEGORIES = {
-    "missing_notes", "poor_notes", "missing_resolution", "incorrect_closure",
-    "handover_incomplete", "email_compliance", "follow_up_missing",
-    "documentation_gap", "lifecycle_violation",
-}
-
-
-def _detect_coaching(flags: list[dict]) -> tuple[bool, list[dict]]:
-    """
-    Determine if coaching is required based on flag analysis.
-    Returns (coaching_required, coaching_reasons).
-    Coaching is flagged when:
-      • 2+ warning/critical flags in coaching-trigger categories
-      • OR 1+ critical flag in coaching-trigger categories
-      • OR poor_notes or missing_notes is critical
-    """
-    coaching_flags = [
-        f for f in flags
-        if f.get("category") in _COACHING_CATEGORIES
-        and f.get("severity") in ("critical", "warning")
-    ]
-
-    if not coaching_flags:
-        return False, []
-
-    critical_coaching = [f for f in coaching_flags if f.get("severity") == "critical"]
-
-    reasons = []
-    coaching_required = False
-
-    if len(critical_coaching) >= 1:
-        coaching_required = True
-        for f in critical_coaching:
-            reasons.append({
-                "category": f.get("category"),
-                "title": f.get("title"),
-                "detail": f.get("detail"),
-                "severity": "critical",
-                "coaching_type": _coaching_type_for(f.get("category")),
-            })
-
-    if len(coaching_flags) >= 2:
-        coaching_required = True
-        for f in coaching_flags:
-            if not any(r.get("category") == f.get("category") and r.get("title") == f.get("title") for r in reasons):
-                reasons.append({
-                    "category": f.get("category"),
-                    "title": f.get("title"),
-                    "detail": f.get("detail"),
-                    "severity": f.get("severity"),
-                    "coaching_type": _coaching_type_for(f.get("category")),
-                })
-
-    return coaching_required, reasons
-
-
-def _coaching_type_for(category: str) -> str:
-    """Map flag category to a human-readable coaching type."""
-    mapping = {
-        "missing_notes": "Documentation Skills",
-        "poor_notes": "Note Quality & Professionalism",
-        "missing_resolution": "Ticket Resolution Process",
-        "incorrect_closure": "Proper Closure Procedure",
-        "handover_incomplete": "Handover Communication",
-        "email_compliance": "Professional Email Standards",
-        "follow_up_missing": "Follow-up Discipline",
-        "documentation_gap": "Documentation Completeness",
-        "lifecycle_violation": "Ticket Lifecycle Process",
-    }
-    return mapping.get(category, "General Process Improvement")
-
-
-# ── Upsell detection (MSP expert) ───────────────────────────────────────────
-
-def _analyse_upsell(ticket: dict, actions: list, upsell_prompt_template: str) -> dict:
-    """
-    Run GPT-4o upsell analysis on a ticket using the configurable upsell prompt.
-    Acts as an MSP industry expert to identify real revenue opportunities.
-    """
-    if not upsell_prompt_template or not upsell_prompt_template.strip():
-        return {"upsell_opportunities": [], "has_opportunities": False, "summary": ""}
-
-    extracted = _extract_live_fields(ticket)
-    if actions:
-        extracted["ticket_notes"] = actions
-
-    ticket_json = json.dumps(extracted, indent=2, default=str)
-    prompt = upsell_prompt_template.replace("{ticket_json}", ticket_json)
-
-    client = _get_openai()
-    try:
-        response = client.chat.completions.create(
-            model="gpt-4o",
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        "You are a senior MSP Sales & Services Strategist. "
-                        "Identify REAL upsell and cross-sell opportunities from support tickets. "
-                        "Only flag opportunities backed by evidence in the ticket data. "
-                        "Return only valid JSON."
-                    ),
-                },
-                {"role": "user", "content": prompt},
-            ],
-            temperature=0.2,
-            response_format={"type": "json_object"},
-        )
-        result = json.loads(response.choices[0].message.content)
-        return {
-            "upsell_opportunities": result.get("upsell_opportunities", []),
-            "has_opportunities": result.get("has_opportunities", False),
-            "summary": result.get("summary", ""),
-        }
-    except Exception as exc:
-        logger.error(f"Upsell analysis failed: {exc}")
-        return {"upsell_opportunities": [], "has_opportunities": False, "summary": ""}
-
-
 # ── Persist results ──────────────────────────────────────────────────────────
 
-def _save_result(ticket: dict, analysis: dict, coaching_required: bool, coaching_reasons: list, upsell_data: dict) -> None:
-    """Upsert a live QA result for a ticket including coaching & upsell data."""
+def _save_result(ticket: dict, analysis: dict) -> None:
+    """Upsert a live QA result for a ticket."""
     import psycopg2.extras
 
     flags = analysis.get("flags", [])
     critical = sum(1 for f in flags if f.get("severity") == "critical")
     warning = sum(1 for f in flags if f.get("severity") == "warning")
     info = sum(1 for f in flags if f.get("severity") == "info")
-
-    upsell_opportunities = upsell_data.get("upsell_opportunities", [])
-    upsell_count = len(upsell_opportunities)
 
     ticket_id = str(ticket.get("id", ""))
 
@@ -406,8 +257,6 @@ def _save_result(ticket: dict, analysis: dict, coaching_required: bool, coaching
                     date_occurred, sla_fix_by, sla_respond_by,
                     flags, flag_count, critical_count, warning_count, info_count,
                     overall_health, health_summary, raw_ticket,
-                    coaching_required, coaching_reasons,
-                    upsell_opportunities, upsell_count,
                     analysed_at
                 ) VALUES (
                     %s, %s, %s, %s,
@@ -415,8 +264,6 @@ def _save_result(ticket: dict, analysis: dict, coaching_required: bool, coaching
                     %s, %s, %s,
                     %s, %s, %s, %s, %s,
                     %s, %s, %s,
-                    %s, %s,
-                    %s, %s,
                     NOW()
                 )
                 ON CONFLICT (ticket_id) DO UPDATE SET
@@ -438,10 +285,6 @@ def _save_result(ticket: dict, analysis: dict, coaching_required: bool, coaching
                     overall_health      = EXCLUDED.overall_health,
                     health_summary      = EXCLUDED.health_summary,
                     raw_ticket          = EXCLUDED.raw_ticket,
-                    coaching_required   = EXCLUDED.coaching_required,
-                    coaching_reasons    = EXCLUDED.coaching_reasons,
-                    upsell_opportunities= EXCLUDED.upsell_opportunities,
-                    upsell_count        = EXCLUDED.upsell_count,
                     analysed_at         = NOW()
                 """,
                 (
@@ -464,10 +307,6 @@ def _save_result(ticket: dict, analysis: dict, coaching_required: bool, coaching
                     analysis.get("overall_health", "healthy"),
                     analysis.get("health_summary", ""),
                     psycopg2.extras.Json(_extract_live_fields(ticket)),
-                    coaching_required,
-                    psycopg2.extras.Json(coaching_reasons),
-                    psycopg2.extras.Json(upsell_opportunities),
-                    upsell_count,
                 ),
             )
 
@@ -538,8 +377,8 @@ def get_live_dashboard_stats(board: str = None) -> dict:
     total_flags = sum(r["flag_count"] for r in results)
 
     # Coaching & upsell counts
-    coaching_required_count = sum(1 for r in results if r.get("coaching_required"))
-    upsell_opportunity_count = sum(1 for r in results if r.get("upsell_count", 0) > 0)
+    coaching_required_count = 0
+    upsell_opportunity_count = 0
 
     # Count by flag category
     category_counts: dict[str, int] = {}
@@ -581,14 +420,11 @@ async def run_live_analysis() -> dict:
         return {"status": "no_boards_enabled", "analysed": 0}
 
     prompt_template = get_prompt_template()
-    upsell_prompt_template = get_upsell_prompt_template()
     params = get_parameters()
     enabled_categories = {p["category"] for p in params if p.get("is_enabled")}
 
     total_analysed = 0
     total_errors = 0
-    total_coaching = 0
-    total_upsells = 0
     errors = []
 
     for board in enabled_boards:
@@ -607,25 +443,13 @@ async def run_live_analysis() -> dict:
                 # Run QA compliance analysis
                 analysis = _analyse_ticket(ticket, actions, prompt_template, enabled_categories)
 
-                # Detect coaching needs from flags
-                coaching_required, coaching_reasons = _detect_coaching(analysis.get("flags", []))
-                if coaching_required:
-                    total_coaching += 1
-
-                # Run upsell opportunity analysis
-                upsell_data = _analyse_upsell(ticket, actions, upsell_prompt_template)
-                if upsell_data.get("has_opportunities"):
-                    total_upsells += 1
-
-                # Save result with coaching + upsell data
-                _save_result(ticket, analysis, coaching_required, coaching_reasons, upsell_data)
+                # Save result (no coaching/upsell — that's in Ticket QA)
+                _save_result(ticket, analysis)
                 total_analysed += 1
 
                 logger.info(
                     f"Ticket {ticket_id}: {analysis['overall_health']} "
-                    f"({len(analysis.get('flags', []))} flags, "
-                    f"coaching={coaching_required}, "
-                    f"upsells={len(upsell_data.get('upsell_opportunities', []))})"
+                    f"({len(analysis.get('flags', []))} flags)"
                 )
             except Exception as exc:
                 total_errors += 1
@@ -639,8 +463,6 @@ async def run_live_analysis() -> dict:
         "status": "completed",
         "boards_scanned": len(enabled_boards),
         "analysed": total_analysed,
-        "coaching_flagged": total_coaching,
-        "upsell_flagged": total_upsells,
         "errors": total_errors,
         "error_details": errors[:10],
         "timestamp": datetime.now(timezone.utc).isoformat(),

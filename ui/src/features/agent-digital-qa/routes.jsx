@@ -22,6 +22,7 @@ import PartnerDetailPage  from './pages/PartnerDetailPage';
 import TechniciansPage    from './pages/TechniciansPage';
 import LiveQAPage         from './pages/LiveQAPage';
 import LiveQASettingsPage from './pages/LiveQASettingsPage';
+import TicketQASettingsPage from './pages/TicketQASettingsPage';
 import QAChatButton       from './components/QAChatButton';
 
 export default function QARoutes() {
@@ -30,6 +31,7 @@ export default function QARoutes() {
       <Routes>
         <Route index element={<QADashboardPage />} />
         <Route path="ticket-qa" element={<TicketQAPage />} />
+        <Route path="ticket-qa/settings" element={<SuperadminRoute><TicketQASettingsPage /></SuperadminRoute>} />
         <Route path="service-call-qa" element={<ServiceCallQAPage />} />
         <Route path="ticket-audit" element={<TicketAuditPage />} />
         <Route path="audits" element={<AuditListPage />} />

@@ -59,17 +59,6 @@ const CATEGORY_LABELS = {
   email_compliance: 'Email Compliance',
 };
 
-/* ── Upsell type labels ──────────────────────────────────────── */
-const UPSELL_TYPE_LABELS = {
-  license_expiry: 'License Expiry',
-  warranty_lifecycle: 'Warranty / Lifecycle',
-  service_gap: 'Service Gap',
-  cloud_opportunity: 'Cloud Opportunity',
-  plan_upgrade: 'Plan Upgrade',
-  security_compliance: 'Security & Compliance',
-  business_continuity: 'Business Continuity',
-};
-
 /* ── Professional SVG icons for categories (no emojis) ───────── */
 function CategoryIcon({ category, className = 'w-4 h-4' }) {
   const iconMap = {
@@ -173,7 +162,6 @@ export default function LiveQAPage() {
   const [boardsOpen, setBoardsOpen] = useState(false);
   const [expandedTicket, setExpandedTicket] = useState(null);
   const [lastRunResult, setLastRunResult] = useState(null);
-  const [activeView, setActiveView] = useState('all'); // 'all' | 'coaching' | 'upsell'
   const pollRef = useRef(null);
 
   const fetchData = useCallback(async (silent = false) => {
@@ -244,13 +232,10 @@ export default function LiveQAPage() {
     }
   };
 
-  // Filter tickets by selected category and active view
-  const filteredTickets = tickets.filter(t => {
-    if (activeView === 'coaching' && !t.coaching_required) return false;
-    if (activeView === 'upsell' && !(t.upsell_count > 0)) return false;
-    if (selectedCategory && !(t.flags || []).some(f => f.category === selectedCategory)) return false;
-    return true;
-  });
+  // Filter tickets by selected category
+  const filteredTickets = selectedCategory
+    ? tickets.filter(t => (t.flags || []).some(f => f.category === selectedCategory))
+    : tickets;
 
   const healthFilters = [
     { value: null,       label: 'All',      dot: 'bg-white/40' },
@@ -358,19 +343,19 @@ export default function LiveQAPage() {
           )}
 
           {/* KPI Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4 mb-8">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
             <KPICard
               label="Live Tickets" value={stats?.total_tickets ?? 0}
               valueColor="text-text-primary"
-              active={!selectedHealth && activeView === 'all'}
-              onClick={() => { setSelectedHealth(null); setActiveView('all'); }}
+              active={!selectedHealth}
+              onClick={() => setSelectedHealth(null)}
             />
             <KPICard
               label="Critical" value={stats?.critical_tickets ?? 0}
               valueColor="text-red-400" subtitle="immediate action"
               subtitleColor="text-red-400/60"
               active={selectedHealth === 'critical'}
-              onClick={() => { setActiveView('all'); setSelectedHealth(selectedHealth === 'critical' ? null : 'critical'); }}
+              onClick={() => setSelectedHealth(selectedHealth === 'critical' ? null : 'critical')}
               accentBorder={stats?.critical_tickets > 0 ? 'border-red-500/30' : undefined}
             />
             <KPICard
@@ -378,40 +363,18 @@ export default function LiveQAPage() {
               valueColor="text-amber-400" subtitle="needs attention"
               subtitleColor="text-amber-400/60"
               active={selectedHealth === 'at_risk'}
-              onClick={() => { setActiveView('all'); setSelectedHealth(selectedHealth === 'at_risk' ? null : 'at_risk'); }}
+              onClick={() => setSelectedHealth(selectedHealth === 'at_risk' ? null : 'at_risk')}
             />
             <KPICard
               label="Healthy" value={stats?.healthy_tickets ?? 0}
               valueColor="text-green-400" subtitle="on track"
               subtitleColor="text-green-400/60"
               active={selectedHealth === 'healthy'}
-              onClick={() => { setActiveView('all'); setSelectedHealth(selectedHealth === 'healthy' ? null : 'healthy'); }}
+              onClick={() => setSelectedHealth(selectedHealth === 'healthy' ? null : 'healthy')}
             />
             <KPICard
               label="Total Flags" value={stats?.total_flags ?? 0}
               valueColor="text-purple-400"
-            />
-            {/* Coaching Required */}
-            <KPICard
-              label="Coaching Required"
-              value={stats?.coaching_required_count ?? 0}
-              valueColor="text-orange-400"
-              subtitle="needs training"
-              subtitleColor="text-orange-400/60"
-              active={activeView === 'coaching'}
-              onClick={() => { setSelectedHealth(null); setActiveView(activeView === 'coaching' ? 'all' : 'coaching'); }}
-              accentBorder={stats?.coaching_required_count > 0 ? 'border-orange-500/30' : undefined}
-            />
-            {/* Upsell Opportunity */}
-            <KPICard
-              label="Upsell Opportunity"
-              value={stats?.upsell_opportunity_count ?? 0}
-              valueColor="text-emerald-400"
-              subtitle="revenue potential"
-              subtitleColor="text-emerald-400/60"
-              active={activeView === 'upsell'}
-              onClick={() => { setSelectedHealth(null); setActiveView(activeView === 'upsell' ? 'all' : 'upsell'); }}
-              accentBorder={stats?.upsell_opportunity_count > 0 ? 'border-emerald-500/30' : undefined}
             />
             <div className="glass-panel p-5 text-center">
               <p className="text-text-secondary text-xs mb-1.5">Last Scan</p>
@@ -425,38 +388,6 @@ export default function LiveQAPage() {
               </p>
             </div>
           </div>
-
-          {/* Active view banner */}
-          {activeView !== 'all' && (
-            <div className={`mb-6 p-4 rounded-xl border flex items-center justify-between ${
-              activeView === 'coaching' ? 'bg-orange-500/10 border-orange-500/30' : 'bg-emerald-500/10 border-emerald-500/30'
-            }`}>
-              <div className="flex items-center gap-3">
-                {activeView === 'coaching' ? (
-                  <svg className="w-5 h-5 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342M6.75 15a.75.75 0 100-1.5.75.75 0 000 1.5zm0 0v-3.675A55.378 55.378 0 0112 8.443m-7.007 11.55A5.981 5.981 0 006.75 15.75v-1.5" />
-                  </svg>
-                ) : (
-                  <svg className="w-5 h-5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" />
-                  </svg>
-                )}
-                <div>
-                  <p className={`text-sm font-bold ${activeView === 'coaching' ? 'text-orange-400' : 'text-emerald-400'}`}>
-                    {activeView === 'coaching' ? 'Coaching Required' : 'Upsell Opportunities'} — Showing {filteredTickets.length} ticket{filteredTickets.length !== 1 ? 's' : ''}
-                  </p>
-                  <p className="text-xs text-text-secondary mt-0.5">
-                    {activeView === 'coaching'
-                      ? 'Tickets where technicians need coaching on process, documentation, or compliance.'
-                      : 'Tickets with identified MSP service upsell or cross-sell opportunities.'}
-                  </p>
-                </div>
-              </div>
-              <button onClick={() => setActiveView('all')} className="text-text-secondary hover:text-text-primary text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-white/10 transition-colors">
-                Show All
-              </button>
-            </div>
-          )}
 
           {/* Health filter pills */}
           <div className="flex items-center gap-2 mb-6">
@@ -552,8 +483,6 @@ export default function LiveQAPage() {
                 const criticalFlags = flags.filter(f => f.severity === 'critical');
                 const warningFlags = flags.filter(f => f.severity === 'warning');
                 const infoFlags = flags.filter(f => f.severity === 'info');
-                const coachingReasons = ticket.coaching_reasons || [];
-                const upsellOpportunities = ticket.upsell_opportunities || [];
 
                 return (
                   <div key={ticket.ticket_id}
@@ -608,18 +537,6 @@ export default function LiveQAPage() {
                             <span className="text-xs text-green-400 font-semibold flex items-center gap-1">
                               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
                               No issues
-                            </span>
-                          )}
-                          {ticket.coaching_required && (
-                            <span className="flex items-center gap-1 text-xs font-bold text-orange-400 bg-orange-500/15 px-2 py-0.5 rounded-lg">
-                              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342M6.75 15a.75.75 0 100-1.5.75.75 0 000 1.5zm0 0v-3.675A55.378 55.378 0 0112 8.443m-7.007 11.55A5.981 5.981 0 006.75 15.75v-1.5" /></svg>
-                              Coaching
-                            </span>
-                          )}
-                          {ticket.upsell_count > 0 && (
-                            <span className="flex items-center gap-1 text-xs font-bold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-lg">
-                              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
-                              {ticket.upsell_count} Upsell{ticket.upsell_count > 1 ? 's' : ''}
                             </span>
                           )}
                           <svg className={`w-4 h-4 text-text-secondary transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
@@ -733,84 +650,6 @@ export default function LiveQAPage() {
                             ))
                           )}
                         </div>
-
-                        {/* ── Coaching Required Section ────────────────── */}
-                        {coachingReasons.length > 0 && (
-                          <div className="p-5 border-t border-white/10">
-                            <h4 className="text-xs font-bold text-orange-400 uppercase tracking-wider mb-3 flex items-center gap-2">
-                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342M6.75 15a.75.75 0 100-1.5.75.75 0 000 1.5zm0 0v-3.675A55.378 55.378 0 0112 8.443m-7.007 11.55A5.981 5.981 0 006.75 15.75v-1.5" />
-                              </svg>
-                              Coaching Required ({coachingReasons.length})
-                            </h4>
-                            {coachingReasons.map((reason, i) => (
-                              <div key={i} className="p-4 rounded-xl bg-orange-500/5 border border-orange-500/20 mb-2">
-                                <div className="flex items-center gap-2 mb-1.5">
-                                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border tracking-wider ${
-                                    reason.severity === 'critical' ? 'bg-red-500/20 text-red-400 border-red-500/30' : 'bg-amber-500/20 text-amber-400 border-amber-500/30'
-                                  }`}>{reason.severity}</span>
-                                  <span className="text-sm font-bold text-text-primary">{reason.title}</span>
-                                  <span className="text-[10px] text-orange-400/70 ml-auto font-semibold px-2 py-0.5 rounded-full bg-orange-500/10">
-                                    {reason.coaching_type}
-                                  </span>
-                                </div>
-                                <p className="text-sm text-text-secondary leading-relaxed ml-6">{reason.detail}</p>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* ── Upsell Opportunities Section ────────────── */}
-                        {upsellOpportunities.length > 0 && (
-                          <div className="p-5 border-t border-white/10">
-                            <h4 className="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-3 flex items-center gap-2">
-                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" />
-                              </svg>
-                              Upsell Opportunities ({upsellOpportunities.length})
-                            </h4>
-                            {upsellOpportunities.map((opp, i) => (
-                              <div key={i} className="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/20 mb-2">
-                                <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase border tracking-wider bg-emerald-500/20 text-emerald-400 border-emerald-500/30">
-                                    {UPSELL_TYPE_LABELS[opp.type] || opp.type}
-                                  </span>
-                                  <span className="text-sm font-bold text-text-primary">{opp.title}</span>
-                                  <span className="ml-auto flex items-center gap-2">
-                                    {opp.confidence && (
-                                      <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
-                                        opp.confidence === 'high' ? 'bg-green-500/15 text-green-400' :
-                                        opp.confidence === 'medium' ? 'bg-amber-500/15 text-amber-400' :
-                                        'bg-gray-500/15 text-gray-400'
-                                      }`}>{opp.confidence}</span>
-                                    )}
-                                    {opp.estimated_value && (
-                                      <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
-                                        opp.estimated_value === 'premium' ? 'bg-purple-500/15 text-purple-400' :
-                                        opp.estimated_value === 'high' ? 'bg-emerald-500/15 text-emerald-400' :
-                                        opp.estimated_value === 'medium' ? 'bg-sky-500/15 text-sky-400' :
-                                        'bg-gray-500/15 text-gray-400'
-                                      }`}>💰 {opp.estimated_value}</span>
-                                    )}
-                                    {opp.urgency && (
-                                      <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
-                                        opp.urgency === 'immediate' ? 'bg-red-500/15 text-red-400' :
-                                        opp.urgency === 'short_term' ? 'bg-amber-500/15 text-amber-400' :
-                                        'bg-sky-500/15 text-sky-400'
-                                      }`}>{opp.urgency === 'short_term' ? 'Short Term' : opp.urgency === 'long_term' ? 'Long Term' : 'Immediate'}</span>
-                                    )}
-                                  </span>
-                                </div>
-                                <p className="text-sm text-text-secondary leading-relaxed ml-6">{opp.detail}</p>
-                                {opp.evidence && (
-                                  <p className="text-[10px] text-emerald-400/50 mt-1.5 ml-6 font-mono">
-                                    Evidence: {opp.evidence}
-                                  </p>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        )}
                       </div>
                     )}
                   </div>
