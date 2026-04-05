@@ -5,6 +5,9 @@ API endpoints for the Live Tickets QA feature.
 Provides configuration management, trigger analysis, and result retrieval.
 """
 
+import asyncio
+import logging
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
@@ -24,7 +27,16 @@ from services.live_qa_service import (
     update_prompt_template,
 )
 
+logger = logging.getLogger("live_qa")
+
 router = APIRouter(prefix="/live-qa")
+
+# ── Background analysis state ──────────────────────────────────────────────
+_analysis_state = {
+    "running": False,
+    "last_result": None,
+    "started_at": None,
+}
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -50,13 +62,51 @@ def live_qa_tickets(
 @router.post("/analyse")
 async def trigger_live_analysis():
     """
-    Trigger a live QA analysis run:
-    1. Fetch open tickets from HaloPSA for all enabled boards
-    2. Send each to GPT-4o for real-time compliance analysis
-    3. Persist flags and health status to the database
+    Trigger a live QA analysis run in the background.
+    Returns immediately with accepted status. Poll /analyse/status for results.
     """
-    result = await run_live_analysis()
-    return result
+    if _analysis_state["running"]:
+        return {
+            "status": "already_running",
+            "message": "Analysis is already in progress",
+            "started_at": _analysis_state["started_at"],
+        }
+
+    _analysis_state["running"] = True
+    _analysis_state["started_at"] = datetime.now(timezone.utc).isoformat()
+    _analysis_state["last_result"] = None
+
+    async def _run():
+        try:
+            result = await run_live_analysis()
+            _analysis_state["last_result"] = result
+        except Exception as exc:
+            logger.error(f"Background analysis failed: {exc}")
+            _analysis_state["last_result"] = {
+                "status": "error",
+                "error": str(exc),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+        finally:
+            _analysis_state["running"] = False
+
+    asyncio.create_task(_run())
+
+    return {
+        "status": "accepted",
+        "message": "Analysis started in background",
+        "started_at": _analysis_state["started_at"],
+    }
+
+
+@router.get("/analyse/status")
+def get_analysis_status():
+    """Return the current analysis run status."""
+    return {
+        "running": _analysis_state["running"],
+        "started_at": _analysis_state["started_at"],
+        "last_result": _analysis_state["last_result"],
+    }
 
 
 @router.post("/clear")

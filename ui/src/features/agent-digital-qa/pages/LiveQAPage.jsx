@@ -198,12 +198,36 @@ export default function LiveQAPage() {
     setLastRunResult(null);
     try {
       const res = await qaClient.post('/live-qa/analyse');
-      setLastRunResult(res.data);
-      await fetchData();
+      if (res.data?.status === 'already_running') {
+        setLastRunResult({ status: 'info', message: 'Analysis is already running in the background. Results will appear automatically.' });
+        return;
+      }
+      // Analysis is now running in background — show accepted status
+      setLastRunResult({ status: 'accepted', message: 'Analysis started. Tickets will update as they are processed.' });
+      // Poll for completion
+      const pollStatus = setInterval(async () => {
+        try {
+          const statusRes = await qaClient.get('/live-qa/analyse/status');
+          if (!statusRes.data.running) {
+            clearInterval(pollStatus);
+            setAnalysing(false);
+            const result = statusRes.data.last_result;
+            if (result) {
+              setLastRunResult(result);
+            }
+            await fetchData();
+          } else {
+            // Refresh data while analysis runs to show progressive results
+            await fetchData(true);
+          }
+        } catch {
+          clearInterval(pollStatus);
+          setAnalysing(false);
+        }
+      }, 5000);
     } catch (err) {
       console.error('Live analysis failed:', err);
       setLastRunResult({ status: 'error', error: String(err) });
-    } finally {
       setAnalysing(false);
     }
   };
@@ -285,17 +309,33 @@ export default function LiveQAPage() {
         <>
           {/* Run result toast */}
           {lastRunResult && (
-            <div className={`mb-6 p-4 rounded-xl border ${lastRunResult.status === 'error' ? 'bg-red-500/10 border-red-500/30' : 'bg-green-500/10 border-green-500/30'}`}>
+            <div className={`mb-6 p-4 rounded-xl border ${
+              lastRunResult.status === 'error' ? 'bg-red-500/10 border-red-500/30' :
+              lastRunResult.status === 'accepted' || lastRunResult.status === 'info' ? 'bg-blue-500/10 border-blue-500/30' :
+              'bg-green-500/10 border-green-500/30'
+            }`}>
               <div className="flex items-center justify-between">
-                <p className={`text-sm font-semibold ${lastRunResult.status === 'error' ? 'text-red-400' : 'text-green-400'}`}>
+                <p className={`text-sm font-semibold ${
+                  lastRunResult.status === 'error' ? 'text-red-400' :
+                  lastRunResult.status === 'accepted' || lastRunResult.status === 'info' ? 'text-blue-400' :
+                  'text-green-400'
+                }`}>
                   {lastRunResult.status === 'error'
-                    ? 'Analysis failed'
+                    ? `Analysis failed: ${lastRunResult.error || 'Unknown error'}`
+                    : lastRunResult.status === 'accepted' || lastRunResult.status === 'info'
+                    ? lastRunResult.message
                     : `Analysis complete \u2014 ${lastRunResult.analysed} tickets analysed across ${lastRunResult.boards_scanned} board(s)`}
                 </p>
                 <button onClick={() => setLastRunResult(null)} className="text-text-secondary hover:text-text-primary text-xs font-bold px-2 py-1 rounded hover:bg-white/10">
                   Dismiss
                 </button>
               </div>
+              {lastRunResult.status === 'accepted' && (
+                <div className="flex items-center gap-2 mt-2">
+                  <span className="animate-spin inline-block w-3 h-3 border-2 border-blue-400/30 border-t-blue-400 rounded-full" />
+                  <p className="text-xs text-blue-400/70">Processing tickets in background...</p>
+                </div>
+              )}
               {lastRunResult.errors > 0 && (
                 <p className="text-xs text-amber-400 mt-1">{lastRunResult.errors} ticket(s) failed analysis</p>
               )}

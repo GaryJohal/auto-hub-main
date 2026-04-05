@@ -22,25 +22,30 @@ import PartnerDetailPage  from './pages/PartnerDetailPage';
 import TechniciansPage    from './pages/TechniciansPage';
 import LiveQAPage         from './pages/LiveQAPage';
 import LiveQASettingsPage from './pages/LiveQASettingsPage';
+import QAChatButton       from './components/QAChatButton';
 
 export default function QARoutes() {
   return (
-    <Routes>
-      <Route index element={<QADashboardPage />} />
-      <Route path="ticket-qa" element={<TicketQAPage />} />
-      <Route path="service-call-qa" element={<ServiceCallQAPage />} />
-      <Route path="ticket-audit" element={<TicketAuditPage />} />
-      <Route path="audits" element={<AuditListPage />} />
-      <Route path="audits/:auditId" element={<AuditDetailPage />} />
-      <Route path="boards" element={<BoardsPage />} />
-      <Route path="boards/:boardName" element={<BoardDetailPage />} />
-      <Route path="partners" element={<PartnersPage />} />
-      <Route path="partners/:clientName" element={<PartnerDetailPage />} />
-      <Route path="technicians" element={<TechniciansPage />} />
-      <Route path="settings/parameters" element={<ParametersPage />} />
-      <Route path="thresholds" element={<SuperadminRoute><ThresholdsPage /></SuperadminRoute>} />
-      <Route path="live-qa" element={<LiveQAPage />} />
-      <Route path="live-qa/settings" element={<SuperadminRoute><LiveQASettingsPage /></SuperadminRoute>} />
-    </Routes>
+    <>
+      <Routes>
+        <Route index element={<QADashboardPage />} />
+        <Route path="ticket-qa" element={<TicketQAPage />} />
+        <Route path="service-call-qa" element={<ServiceCallQAPage />} />
+        <Route path="ticket-audit" element={<TicketAuditPage />} />
+        <Route path="audits" element={<AuditListPage />} />
+        <Route path="audits/:auditId" element={<AuditDetailPage />} />
+        <Route path="boards" element={<BoardsPage />} />
+        <Route path="boards/:boardName" element={<BoardDetailPage />} />
+        <Route path="partners" element={<PartnersPage />} />
+        <Route path="partners/:clientName" element={<PartnerDetailPage />} />
+        <Route path="technicians" element={<TechniciansPage />} />
+        <Route path="settings/parameters" element={<ParametersPage />} />
+        <Route path="thresholds" element={<SuperadminRoute><ThresholdsPage /></SuperadminRoute>} />
+        <Route path="live-qa" element={<LiveQAPage />} />
+        <Route path="live-qa/settings" element={<SuperadminRoute><LiveQASettingsPage /></SuperadminRoute>} />
+      </Routes>
+      {/* Chat assistant — available on ALL QA pages */}
+      <QAChatButton />
+    </>
   );
 }
