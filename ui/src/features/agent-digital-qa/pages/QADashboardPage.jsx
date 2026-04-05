@@ -48,15 +48,18 @@ export default function QADashboardPage() {
   const navigate = useNavigate();
   const [ticketStats, setTicketStats] = useState(null);
   const [scStats, setScStats] = useState(null);
+  const [liveStats, setLiveStats] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     Promise.all([
       qaClient.get('/dashboard').then(r => r.data).catch(() => null),
       qaClient.get('/dashboard/service-call').then(r => r.data).catch(() => null),
-    ]).then(([t, s]) => {
+      qaClient.get('/live-qa/dashboard').then(r => r.data).catch(() => null),
+    ]).then(([t, s, l]) => {
       setTicketStats(t);
       setScStats(s);
+      setLiveStats(l);
     }).finally(() => setLoading(false));
   }, []);
 
@@ -141,6 +144,69 @@ export default function QADashboardPage() {
               <GradeBar dist={scStats.collated.grade_distribution ?? {}} total={scTotal} gradeOrder={SC_GRADES} />
             ) : (
               <p className="text-text-secondary text-sm">No service call audits yet.</p>
+            )}
+          </div>
+
+          {/* ── Live QA Card ── */}
+          <div
+            className="glass-panel p-6 cursor-pointer hover:bg-white/5 transition-colors group lg:col-span-2 border border-red-500/10"
+            onClick={() => navigate('live-qa')}
+          >
+            <div className="flex items-center justify-between mb-5">
+              <div className="flex items-center gap-2.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-red-400 animate-pulse" />
+                <h2 className="text-xl font-bold text-text-primary">Live Tickets QA</h2>
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-red-500/20 text-red-400 border border-red-500/30">LIVE</span>
+              </div>
+              <span className="text-red-400 text-sm font-semibold group-hover:opacity-70 transition-opacity">Open →</span>
+            </div>
+
+            <div className="grid grid-cols-5 gap-3 mb-4">
+              <div className="glass-panel p-3 text-center">
+                <p className="text-xs text-text-secondary mb-1">Live Tickets</p>
+                <p className="text-2xl font-black text-text-primary">{liveStats?.total_tickets ?? 0}</p>
+              </div>
+              <div className="glass-panel p-3 text-center">
+                <p className="text-xs text-text-secondary mb-1">Critical</p>
+                <p className="text-2xl font-black text-red-400">{liveStats?.critical_tickets ?? 0}</p>
+              </div>
+              <div className="glass-panel p-3 text-center">
+                <p className="text-xs text-text-secondary mb-1">At Risk</p>
+                <p className="text-2xl font-black text-amber-400">{liveStats?.at_risk_tickets ?? 0}</p>
+              </div>
+              <div className="glass-panel p-3 text-center">
+                <p className="text-xs text-text-secondary mb-1">Healthy</p>
+                <p className="text-2xl font-black text-green-400">{liveStats?.healthy_tickets ?? 0}</p>
+              </div>
+              <div className="glass-panel p-3 text-center">
+                <p className="text-xs text-text-secondary mb-1">Total Flags</p>
+                <p className="text-2xl font-black text-purple-400">{liveStats?.total_flags ?? 0}</p>
+              </div>
+            </div>
+
+            {(liveStats?.total_tickets ?? 0) > 0 ? (
+              <div className="space-y-2">
+                {[
+                  { key: 'critical', label: 'Critical', color: 'bg-red-500', count: liveStats?.health_distribution?.critical ?? 0 },
+                  { key: 'at_risk',  label: 'At Risk',  color: 'bg-amber-500', count: liveStats?.health_distribution?.at_risk ?? 0 },
+                  { key: 'healthy',  label: 'Healthy',  color: 'bg-green-500', count: liveStats?.health_distribution?.healthy ?? 0 },
+                ].filter(h => h.count > 0).map(({ key, label, color, count }) => {
+                  const pct = liveStats.total_tickets > 0 ? Math.round((count / liveStats.total_tickets) * 100) : 0;
+                  return (
+                    <div key={key}>
+                      <div className="flex justify-between text-xs mb-0.5">
+                        <span className="text-text-secondary">{label}</span>
+                        <span className="text-text-primary font-semibold">{count}</span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-white/10">
+                        <div className={`h-1.5 rounded-full ${color}`} style={{ width: `${pct}%`, transition: 'width 0.6s ease' }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-text-secondary text-sm">No live tickets analysed yet. Run analysis to get started.</p>
             )}
           </div>
 

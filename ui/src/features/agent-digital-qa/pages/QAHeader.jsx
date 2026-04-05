@@ -6,6 +6,7 @@ const MODES = [
   { value: 'overview',         label: 'Overview',         dot: 'bg-white/40',  path: '/agents/agent-digital-qa' },
   { value: 'ticket-qa',        label: 'Ticket QA',        dot: 'bg-brand',     path: '/agents/agent-digital-qa/ticket-qa' },
   { value: 'service-call-qa',  label: 'Service Call QA',  dot: 'bg-green-400', path: '/agents/agent-digital-qa/service-call-qa' },
+  { value: 'live-qa',          label: 'Live QA',          dot: 'bg-red-400',   path: '/agents/agent-digital-qa/live-qa' },
 ];
 
 /**
@@ -75,7 +76,7 @@ export default function QAHeader({ activeMode, actions }) {
         </div>
 
         {/* Back button — shown only when a sub-mode is active */}
-        {(activeMode === 'ticket-qa' || activeMode === 'service-call-qa') && (
+        {(activeMode === 'ticket-qa' || activeMode === 'service-call-qa' || activeMode === 'live-qa') && (
           <button
             onClick={() => navigate('/agents/agent-digital-qa')}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg glass-panel text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors border border-white/10"

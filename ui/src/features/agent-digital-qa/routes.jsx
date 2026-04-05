@@ -20,6 +20,8 @@ import ThresholdsPage     from './pages/ThresholdsPage';
 import PartnersPage       from './pages/PartnersPage';
 import PartnerDetailPage  from './pages/PartnerDetailPage';
 import TechniciansPage    from './pages/TechniciansPage';
+import LiveQAPage         from './pages/LiveQAPage';
+import LiveQASettingsPage from './pages/LiveQASettingsPage';
 
 export default function QARoutes() {
   return (
@@ -37,6 +39,8 @@ export default function QARoutes() {
       <Route path="technicians" element={<TechniciansPage />} />
       <Route path="settings/parameters" element={<ParametersPage />} />
       <Route path="thresholds" element={<SuperadminRoute><ThresholdsPage /></SuperadminRoute>} />
+      <Route path="live-qa" element={<LiveQAPage />} />
+      <Route path="live-qa/settings" element={<SuperadminRoute><LiveQASettingsPage /></SuperadminRoute>} />
     </Routes>
   );
 }
