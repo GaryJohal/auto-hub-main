@@ -138,7 +138,7 @@ export default function TicketQAPage() {
       ) : (
         <>
           {/* KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 mb-8">
             <div className="glass-panel p-5">
               <p className="text-text-secondary text-sm mb-1">Total Audits</p>
               <p className="text-3xl font-black text-text-primary">{total}</p>
@@ -166,14 +166,26 @@ export default function TicketQAPage() {
               </p>
             </div>
             <div
-              className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors"
+              className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors border border-orange-500/20"
               onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
             >
-              <p className="text-text-secondary text-sm mb-1">Actionables</p>
-              <p className="text-3xl font-black text-purple-400">{alerts.total ?? 0}</p>
-              <p className="text-xs text-text-secondary mt-1">
-                {alerts.coaching_count ?? 0} coaching · {alerts.upsell_count ?? 0} revenue opp{(alerts.upsell_count ?? 0) !== 1 ? 's' : ''}
-              </p>
+              <div className="flex items-center gap-2 mb-1">
+                <svg className="w-4 h-4 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M4.26 10.147a60.438 60.438 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.636 50.636 0 00-2.658-.813A59.906 59.906 0 0112 3.493a59.903 59.903 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.717 50.717 0 0112 13.489a50.702 50.702 0 017.74-3.342M6.75 15a.75.75 0 100-1.5.75.75 0 000 1.5zm0 0v-3.675A55.378 55.378 0 0112 8.443m-7.007 11.55A5.981 5.981 0 006.75 15.75v-1.5" /></svg>
+                <p className="text-text-secondary text-sm">Coaching Required</p>
+              </div>
+              <p className="text-3xl font-black text-orange-400">{alerts.coaching_count ?? 0}</p>
+              <p className="text-xs text-text-secondary mt-1">technician training needed</p>
+            </div>
+            <div
+              className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors border border-emerald-500/20"
+              onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
+            >
+              <div className="flex items-center gap-2 mb-1">
+                <svg className="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                <p className="text-text-secondary text-sm">Upsell Opportunities</p>
+              </div>
+              <p className="text-3xl font-black text-emerald-400">{alerts.upsell_count ?? 0}</p>
+              <p className="text-xs text-text-secondary mt-1">revenue opportunities</p>
             </div>
           </div>
 

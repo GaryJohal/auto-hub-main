@@ -19,12 +19,14 @@ from services.live_qa_service import (
     get_live_dashboard_stats,
     get_parameters,
     get_prompt_template,
+    get_upsell_prompt_template,
     load_live_results,
     remove_board,
     run_live_analysis,
     set_board_enabled,
     update_parameter,
     update_prompt_template,
+    update_upsell_prompt_template,
 )
 
 logger = logging.getLogger("live_qa")
@@ -202,4 +204,29 @@ def update_live_prompt(body: PromptUpdateRequest):
             detail="Prompt template must contain {ticket_json} placeholder",
         )
     updated = update_prompt_template(body.prompt_template)
+    return {"prompt_template": updated}
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Configuration — Upsell Prompt Template
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+@router.get("/config/upsell-prompt")
+def get_upsell_prompt():
+    """Return the current upsell opportunity prompt template."""
+    return {"prompt_template": get_upsell_prompt_template()}
+
+
+@router.put("/config/upsell-prompt")
+def update_upsell_prompt(body: PromptUpdateRequest):
+    """Update the upsell opportunity prompt template."""
+    if not body.prompt_template.strip():
+        raise HTTPException(status_code=400, detail="Prompt template cannot be empty")
+    if "{ticket_json}" not in body.prompt_template:
+        raise HTTPException(
+            status_code=400,
+            detail="Prompt template must contain {ticket_json} placeholder",
+        )
+    updated = update_upsell_prompt_template(body.prompt_template)
     return {"prompt_template": updated}
