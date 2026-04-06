@@ -13,7 +13,7 @@ class ClientMetricCreate(BaseModel):
     target_value: Optional[float] = None
     warning_threshold: Optional[float] = None
     critical_threshold: Optional[float] = None
-    
+    sort_order: Optional[int] = None
     metric_mode: Optional[str] = None
     processing_config: Optional[dict] = None
     derivation_config: Optional[dict] = None
