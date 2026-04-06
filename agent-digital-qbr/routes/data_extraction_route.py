@@ -13,6 +13,10 @@ import pandas as pd
 
 router = APIRouter()
 
+# Vision model for image analysis - requires vision capabilities
+# gpt-4o is used for image/PDF analysis as it supports vision
+VISION_MODEL = os.getenv("OPENAI_VISION_MODEL", "gpt-4o")
+
 DOWNLOADS_ROOT = Path(__file__).resolve().parents[1] / "downloads" / "sharepoint"
 PATCH_BREAKDOWN_KEYS = [
     "fully_patched",
@@ -196,7 +200,7 @@ async def do_extract_patch_management(pdf_path: Path) -> dict:
         
     try:
         response = await client.chat.completions.create(
-            model="gpt-4o",
+            model=VISION_MODEL,  # Requires vision capabilities for image analysis
             messages=messages,
             response_format={
                 "type": "json_schema",

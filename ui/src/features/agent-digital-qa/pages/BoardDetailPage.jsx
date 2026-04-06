@@ -157,12 +157,8 @@ export default function BoardDetailPage() {
 
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-sm text-text-secondary mb-2">
-        <button onClick={() => navigate('/agents/agent-digital-qa')} className="hover:text-text-primary transition-colors">
-          Dashboard
-        </button>
-        <span>/</span>
-        <button onClick={() => navigate('/agents/agent-digital-qa/boards')} className="hover:text-text-primary transition-colors">
-          Boards
+        <button onClick={() => navigate(-1)} className="hover:text-text-primary transition-colors">
+          ← Back
         </button>
         <span>/</span>
         <span className="text-text-primary">{decodedName}</span>

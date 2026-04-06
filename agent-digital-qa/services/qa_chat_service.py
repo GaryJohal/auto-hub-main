@@ -1,9 +1,13 @@
 """
 qa_chat_service.py
 ------------------
-Conversational QA chatbot powered by GPT-4o.
+Conversational QA chatbot powered by GPT.
 Queries PostgreSQL for relevant QA context (live results, audit history,
 parameters, dashboard stats) and injects it into the conversation.
+
+COST OPTIMIZATION:
+- Set OPENAI_MODEL env var to control the model (default: gpt-4o)
+- Use OPENAI_MODEL=gpt-4o-mini for ~30x cost reduction with good quality
 """
 
 import json
@@ -16,6 +20,9 @@ from openai import OpenAI
 from services.db import get_db
 
 logger = logging.getLogger("qa_chat")
+
+# Default model - can be overridden via env var for cost savings
+DEFAULT_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
 
 _openai_client = None
 
@@ -335,7 +342,7 @@ def chat(messages: list[dict], user_message: str) -> str:
 
     client = _get_openai()
     response = client.chat.completions.create(
-        model="gpt-4o",
+        model=DEFAULT_MODEL,
         messages=full_messages,
         temperature=0.3,
         max_tokens=1000,

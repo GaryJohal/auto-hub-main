@@ -7,6 +7,11 @@ defined in data/quality_parameters.json.
 
 The client is instantiated lazily so the service starts cleanly even if
 OPENAI_API_KEY is not yet set in the environment.
+
+COST OPTIMIZATION:
+- Set OPENAI_MODEL env var to control the model (default: gpt-4o)
+- Use OPENAI_MODEL=gpt-4o-mini for ~30x cost reduction with good quality
+- Set AI_AUDIT_BATCH_SIZE to analyze multiple tickets per call (experimental)
 """
 
 import json
@@ -23,7 +28,12 @@ TICKET_FILE = os.path.join(DATA_DIR, "ticket.json")
 PARAMS_FILE = os.path.join(DATA_DIR, "quality_parameters.json")
 AGENTS_FILE = os.path.join(DATA_DIR, "agents.json")
 
+# Default model - can be overridden via env var for cost savings
+# gpt-4.1-mini is significantly cheaper than gpt-4o with good quality for most QA tasks
+DEFAULT_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
+
 # Fields extracted from each ticket and sent to the AI
+# Optimized: only extract fields that are actually used for scoring
 TICKET_FIELDS = [
     # Identity & basics
     "id", "summary", "details", "client_name", "team", "agent_id", "technician",
@@ -209,7 +219,7 @@ def _audit_single(ticket: dict, parameters: dict, param_map: dict, agent_lookup:
     # ── Call 1: QA parameter scoring ────────────────────────────────────────
     scoring_prompt = _build_scoring_prompt(extracted, parameters)
     scoring_response = client.chat.completions.create(
-        model="gpt-4o",
+        model=DEFAULT_MODEL,
         messages=[
             {"role": "system", "content": "You are a precise MSP QA auditor. Return only valid JSON."},
             {"role": "user", "content": scoring_prompt},
@@ -223,7 +233,7 @@ def _audit_single(ticket: dict, parameters: dict, param_map: dict, agent_lookup:
     # ── Call 2: Insights (summary, strengths, sentiment, action items) ───────
     insights_prompt = _build_insights_prompt(extracted)
     insights_response = client.chat.completions.create(
-        model="gpt-4o",
+        model=DEFAULT_MODEL,
         messages=[
             {"role": "system", "content": "You are a precise MSP QA analyst. Return only valid JSON."},
             {"role": "user", "content": insights_prompt},

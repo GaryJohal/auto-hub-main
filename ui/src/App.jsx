@@ -31,14 +31,17 @@ function App() {
               {/* Settings / User Management */}
               <Route path="settings" element={<SettingsPage />} />
 
+              {/* Generic Agent Settings — must come BEFORE wildcard agent routes */}
+              {/* Note: agent-digital-qa has its own settings page, so we exclude it here */}
+              <Route path="agents/agent-client-analyzer/settings" element={<AgentSettingsPage />} />
+              <Route path="agents/agent-digital-qbr/settings" element={<AgentSettingsPage />} />
+              <Route path="agents/agent-project-manager/settings" element={<AgentSettingsPage />} />
+
               {/* Agent Feature Modules (To be configured per agent) */}
               <Route path="agents/agent-client-analyzer/*" element={<ClientAnalyzerRoutes />} />
               <Route path="agents/agent-digital-qbr/*" element={<QBRAnalyzerRoutes />} />
               <Route path="agents/agent-project-manager/*" element={<ProjectManagerRoutes />} />
               <Route path="agents/agent-digital-qa/*" element={<QARoutes />} />
-
-              {/* Generic Agent Settings */}
-              <Route path="agents/:agentName/settings" element={<AgentSettingsPage />} />
 
               {/* Other apps can dynamically fall back, or be explicitly mapped */}
               <Route path="agents/:agentId" element={<div className="p-8 text-center text-xl mt-20">App Module UI Not Scaffolded Yet</div>} />

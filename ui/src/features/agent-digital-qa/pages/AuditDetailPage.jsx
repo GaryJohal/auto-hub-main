@@ -83,8 +83,8 @@ export default function AuditDetailPage() {
     return (
       <div className="p-8 text-center">
         <p className="text-text-secondary">Audit not found.</p>
-        <button onClick={() => navigate('/agents/agent-digital-qa')} className="mt-4 text-brand hover:opacity-80 transition-opacity">
-          ← Back to Dashboard
+        <button onClick={() => navigate(-1)} className="mt-4 text-brand hover:opacity-80 transition-opacity">
+          ← Go Back
         </button>
       </div>
     );
@@ -278,10 +278,10 @@ export default function AuditDetailPage() {
 
       <div className="flex gap-3 mt-6">
         <button
-          onClick={() => navigate('/agents/agent-digital-qa')}
+          onClick={() => navigate(-1)}
           className="px-5 py-2.5 rounded-lg glass-panel text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors"
         >
-          Dashboard
+          ← Back
         </button>
       </div>
     </div>

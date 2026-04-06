@@ -124,15 +124,7 @@ export default function TicketQAPage() {
           Actions {alerts.total > 0 && <span className="ml-0.5">({alerts.total})</span>}
         </button>
       )}
-      {user?.isSuperadmin && (
-        <button
-          onClick={() => navigate('/agents/agent-digital-qa/settings')}
-          className="px-4 py-2 rounded-lg glass-panel text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors flex items-center gap-1.5"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" /></svg>
-          Settings
-        </button>
-      )}
+
     </>
   );
 
@@ -147,7 +139,7 @@ export default function TicketQAPage() {
       ) : (
         <>
           {/* KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-4 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 mb-8">
             <div className="glass-panel p-5">
               <p className="text-text-secondary text-sm mb-1">Total Audits</p>
               <p className="text-3xl font-black text-text-primary">{total}</p>
@@ -195,16 +187,6 @@ export default function TicketQAPage() {
               </p>
               <p className="text-3xl font-black text-emerald-400">{alerts.upsell_count ?? 0}</p>
               <p className="text-xs text-text-secondary mt-1">revenue opportunities</p>
-            </div>
-            <div
-              className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors"
-              onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
-            >
-              <p className="text-text-secondary text-sm mb-1">Actionables</p>
-              <p className="text-3xl font-black text-purple-400">{alerts.total ?? 0}</p>
-              <p className="text-xs text-text-secondary mt-1">
-                {alerts.coaching_count ?? 0} coaching · {alerts.upsell_count ?? 0} revenue opp{(alerts.upsell_count ?? 0) !== 1 ? 's' : ''}
-              </p>
             </div>
           </div>
 

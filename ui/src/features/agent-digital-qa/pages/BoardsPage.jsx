@@ -59,10 +59,10 @@ export default function BoardsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
         <div>
           <button
-            onClick={() => navigate('/agents/agent-digital-qa')}
+            onClick={() => navigate(-1)}
             className="text-text-secondary hover:text-text-primary transition-colors text-sm mb-2 block"
           >
-            ← Dashboard
+            ← Back
           </button>
           <h1 className="text-3xl font-black text-text-primary">Boards</h1>
           <p className="text-text-secondary mt-1">Audit results grouped by team. Click a board to drill into engineer performance.</p>
@@ -73,10 +73,10 @@ export default function BoardsPage() {
         <div className="text-center py-20 glass-panel">
           <p className="text-text-secondary">No audit data yet. Run an AI audit first.</p>
           <button
-            onClick={() => navigate('/agents/agent-digital-qa')}
+            onClick={() => navigate(-1)}
             className="mt-4 text-brand hover:opacity-80 transition-opacity text-sm"
           >
-            ← Back to Dashboard
+            ← Go Back
           </button>
         </div>
       ) : (

@@ -3,6 +3,10 @@ ticket_qa_upsell_service.py
 ----------------------------
 Service layer for Ticket QA upsell prompt management and
 coaching/upsell detection during closed-ticket audits.
+
+COST OPTIMIZATION:
+- Set OPENAI_MODEL env var to control the model (default: gpt-4o)
+- Use OPENAI_MODEL=gpt-4o-mini for ~30x cost reduction with good quality
 """
 
 import json
@@ -13,6 +17,9 @@ from openai import OpenAI
 from services.db import get_db
 
 logger = logging.getLogger("ticket_qa_upsell")
+
+# Default model - can be overridden via env var for cost savings
+DEFAULT_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
 
 _openai_client = None
 
@@ -215,11 +222,41 @@ _UPSELL_FIELDS = [
     "resolution", "resolution_notes", "handover_notes",
     "ticket_notes", "notes", "time_entries", "email_thread",
     "category_1", "category_2", "category_3", "category_4",
+    # Additional fields from audit data
+    "ticket_title", "ticket_summary", "technician", "recommendations",
+    "areas_of_improvement", "strengths", "opportunities", "sentiment_summary",
 ]
 
 
 def _extract_upsell_fields(ticket: dict) -> dict:
     return {k: ticket.get(k) for k in _UPSELL_FIELDS if ticket.get(k) is not None}
+
+
+def build_ticket_from_audit(audit: dict) -> dict:
+    """
+    Build a pseudo-ticket from audit data for upsell analysis.
+    This allows AI analysis even when full ticket data is unavailable.
+    """
+    return {
+        "id": audit.get("ticket_id"),
+        "summary": audit.get("ticket_title", ""),
+        "details": audit.get("ticket_summary", ""),
+        "client_name": audit.get("client_name", ""),
+        "team": audit.get("team", ""),
+        "agent_id": audit.get("agent_id"),
+        "technician": audit.get("technician", ""),
+        "ticket_title": audit.get("ticket_title", ""),
+        "ticket_summary": audit.get("ticket_summary", ""),
+        # Include AI audit findings — rich context for upsell detection
+        "recommendations": audit.get("recommendations", []),
+        "areas_of_improvement": audit.get("areas_of_improvement", []),
+        "strengths": audit.get("strengths", []),
+        "opportunities": audit.get("opportunities", []),
+        "sentiment_summary": audit.get("sentiment_summary", {}),
+        "action_items": audit.get("action_items", []),
+        "grade": audit.get("grade", ""),
+        "percentage": audit.get("percentage", 0),
+    }
 
 
 def detect_upsell_opportunities(ticket: dict, actions: list = None) -> dict:
@@ -241,7 +278,7 @@ def detect_upsell_opportunities(ticket: dict, actions: list = None) -> dict:
     client = _get_openai()
     try:
         response = client.chat.completions.create(
-            model="gpt-4o",
+            model=DEFAULT_MODEL,
             messages=[
                 {
                     "role": "system",

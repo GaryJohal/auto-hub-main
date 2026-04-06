@@ -7,6 +7,10 @@ to data/audits.json.  Run from the agent-digital-qa directory:
     python seed.py
 
 Requires OPENAI_API_KEY — loaded automatically from .env if present.
+
+COST OPTIMIZATION:
+- Uses gpt-4.1-mini by default for cost efficiency
+- Set OPENAI_MODEL env var to override
 """
 
 import argparse
@@ -16,6 +20,9 @@ import sys
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+
+# Default model - can be overridden via env var
+DEFAULT_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
 
 # Load .env from the same directory as this script
 env_path = Path(__file__).parent / ".env"
@@ -125,7 +132,7 @@ def grade(pct: float) -> str:
 def audit_ticket(ticket: dict, parameters: dict, param_map: dict, client: OpenAI) -> dict:
     prompt = build_prompt(ticket, parameters)
     response = client.chat.completions.create(
-        model="gpt-4o",
+        model=DEFAULT_MODEL,
         messages=[
             {"role": "system", "content": "You are a precise MSP QA auditor. Return only valid JSON."},
             {"role": "user",   "content": prompt},

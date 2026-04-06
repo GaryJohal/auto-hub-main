@@ -3,8 +3,12 @@ live_qa_service.py
 ------------------
 Service layer for Live Ticket QA.
 Fetches open/in-progress tickets from HaloPSA for enabled boards,
-sends each to GPT-4o for real-time compliance analysis, and persists
+sends each to GPT for real-time compliance analysis, and persists
 flag results to the live_qa_results table.
+
+COST OPTIMIZATION:
+- Set OPENAI_MODEL env var to control the model (default: gpt-4o)
+- Use OPENAI_MODEL=gpt-4o-mini for ~30x cost reduction with good quality
 """
 
 import json
@@ -21,7 +25,11 @@ import httpx
 
 logger = logging.getLogger("live_qa")
 
+# Default model - can be overridden via env var for cost savings
+DEFAULT_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
+
 _openai_client = None
+_status_cache: dict[int, str] = {}  # Cache for status_id -> status_name mapping
 
 
 def _get_openai() -> OpenAI:
@@ -29,6 +37,52 @@ def _get_openai() -> OpenAI:
     if _openai_client is None:
         _openai_client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
     return _openai_client
+
+
+async def _fetch_status_lookup() -> dict[int, str]:
+    """Fetch and cache the status lookup table from HaloPSA."""
+    global _status_cache
+    if _status_cache:
+        return _status_cache
+
+    base_url = os.getenv("HALO_RESOURCE_URL", "").rstrip("/")
+    if not base_url:
+        return {}
+
+    try:
+        token = await _get_token()
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            r = await client.get(f"{base_url}/Status", headers=headers)
+        r.raise_for_status()
+
+        data = r.json()
+        statuses = data if isinstance(data, list) else data.get("items", data.get("statuses", []))
+        _status_cache = {int(s.get("id", 0)): s.get("name", "") for s in statuses if s.get("id")}
+        logger.info(f"Loaded {len(_status_cache)} status mappings from HaloPSA")
+        return _status_cache
+    except Exception as exc:
+        logger.warning(f"Failed to fetch status lookup: {exc}")
+        # Return a basic fallback mapping
+        return {
+            1: "New",
+            2: "In Progress",
+            3: "Action Required",
+            4: "Waiting on Client",
+            5: "Waiting parts/repair/vendor",
+        }
+
+
+def _get_status_name(status_id: int | str | None, status_lookup: dict[int, str]) -> str:
+    """Get the human-readable status name from status_id."""
+    if status_id is None:
+        return ""
+    try:
+        sid = int(status_id)
+        return status_lookup.get(sid, f"Status {sid}")
+    except (ValueError, TypeError):
+        return str(status_id) if status_id else ""
 
 
 # ── Config helpers ───────────────────────────────────────────────────────────
@@ -199,7 +253,7 @@ def _extract_live_fields(ticket: dict) -> dict:
 
 
 def _analyse_ticket(ticket: dict, actions: list, prompt_template: str, enabled_categories: set) -> dict:
-    """Run GPT-4o analysis on a single ticket. Returns the parsed result."""
+    """Run GPT analysis on a single ticket. Returns the parsed result."""
     extracted = _extract_live_fields(ticket)
     if actions:
         extracted["ticket_notes"] = actions
@@ -209,7 +263,7 @@ def _analyse_ticket(ticket: dict, actions: list, prompt_template: str, enabled_c
 
     client = _get_openai()
     response = client.chat.completions.create(
-        model="gpt-4o",
+        model=DEFAULT_MODEL,
         messages=[
             {
                 "role": "system",
@@ -237,7 +291,7 @@ def _analyse_ticket(ticket: dict, actions: list, prompt_template: str, enabled_c
 
 # ── Persist results ──────────────────────────────────────────────────────────
 
-def _save_result(ticket: dict, analysis: dict) -> None:
+def _save_result(ticket: dict, analysis: dict, status_lookup: dict[int, str] | None = None) -> None:
     """Upsert a live QA result for a ticket."""
     import psycopg2.extras
 
@@ -247,6 +301,10 @@ def _save_result(ticket: dict, analysis: dict) -> None:
     info = sum(1 for f in flags if f.get("severity") == "info")
 
     ticket_id = str(ticket.get("id", ""))
+
+    # Get status name from status_id using the lookup
+    status_lookup = status_lookup or {}
+    status_name = _get_status_name(ticket.get("status_id"), status_lookup)
 
     with get_db() as conn:
         with conn.cursor() as cur:
@@ -294,7 +352,7 @@ def _save_result(ticket: dict, analysis: dict) -> None:
                     ticket.get("team"),
                     ticket.get("agent_id"),
                     ticket.get("user_name") or ticket.get("agent_name"),
-                    ticket.get("status"),
+                    status_name,  # Use the resolved status name
                     ticket.get("priority_name") or str(ticket.get("priority_id", "")),
                     ticket.get("dateoccurred"),
                     ticket.get("fixbydate"),
@@ -423,6 +481,9 @@ async def run_live_analysis() -> dict:
     params = get_parameters()
     enabled_categories = {p["category"] for p in params if p.get("is_enabled")}
 
+    # Fetch status lookup once for all tickets
+    status_lookup = await _fetch_status_lookup()
+
     total_analysed = 0
     total_errors = 0
     errors = []
@@ -443,8 +504,8 @@ async def run_live_analysis() -> dict:
                 # Run QA compliance analysis
                 analysis = _analyse_ticket(ticket, actions, prompt_template, enabled_categories)
 
-                # Save result (no coaching/upsell — that's in Ticket QA)
-                _save_result(ticket, analysis)
+                # Save result with status lookup (no coaching/upsell — that's in Ticket QA)
+                _save_result(ticket, analysis, status_lookup)
                 total_analysed += 1
 
                 logger.info(

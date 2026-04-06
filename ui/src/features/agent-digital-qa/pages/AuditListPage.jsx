@@ -61,10 +61,10 @@ export default function AuditListPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
         <div>
           <button
-            onClick={() => navigate('/agents/agent-digital-qa')}
+            onClick={() => navigate(-1)}
             className="text-text-secondary hover:text-text-primary transition-colors text-sm mb-2 block"
           >
-            ← Dashboard
+            ← Back
           </button>
           <h1 className="text-3xl font-black text-text-primary">All Audits</h1>
           <p className="text-text-secondary mt-1">

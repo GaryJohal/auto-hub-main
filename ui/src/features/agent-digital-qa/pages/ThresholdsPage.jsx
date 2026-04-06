@@ -5,9 +5,11 @@ import { createAgentClient } from '@/lib/apiClient';
 const qaClient = createAgentClient('agent-digital-qa');
 
 const TRIGGER_LABELS = {
-  streak:  { label: 'Streak',   color: 'bg-red-500/20 text-red-400 border-red-500/30' },
-  volume:  { label: 'Volume',   color: 'bg-orange-500/20 text-orange-400 border-orange-500/30' },
-  average: { label: 'Avg Score', color: 'bg-amber-500/20 text-amber-400 border-amber-500/30' },
+  streak:           { label: 'Streak',         color: 'bg-red-500/20 text-red-400 border-red-500/30' },
+  volume:           { label: 'Volume',         color: 'bg-orange-500/20 text-orange-400 border-orange-500/30' },
+  average:          { label: 'Avg Score',      color: 'bg-amber-500/20 text-amber-400 border-amber-500/30' },
+  bottom_performer: { label: 'Bottom Perf.',   color: 'bg-pink-500/20 text-pink-400 border-pink-500/30' },
+  client_quality:   { label: 'Client Quality', color: 'bg-rose-500/20 text-rose-400 border-rose-500/30' },
 };
 
 function AlertTypeBadge({ type, triggerType, method }) {
@@ -204,10 +206,10 @@ export default function ThresholdsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
         <div>
           <button
-            onClick={() => navigate('/agents/agent-digital-qa')}
+            onClick={() => navigate(-1)}
             className="text-text-secondary text-sm hover:text-text-primary transition-colors mb-1"
           >
-            ← Dashboard
+            ← Back
           </button>
           <h1 className="text-3xl font-black tracking-tight text-text-primary">Threshold Alerts</h1>
           <p className="text-text-secondary mt-1">Coaching and upsell opportunities raised as HaloPSA tickets</p>

@@ -21,8 +21,6 @@ import PartnersPage       from './pages/PartnersPage';
 import PartnerDetailPage  from './pages/PartnerDetailPage';
 import TechniciansPage    from './pages/TechniciansPage';
 import LiveQAPage         from './pages/LiveQAPage';
-import LiveQASettingsPage from './pages/LiveQASettingsPage';
-import TicketQASettingsPage from './pages/TicketQASettingsPage';
 import QASettingsPage     from './pages/QASettingsPage';
 import QAChatButton       from './components/QAChatButton';
 
@@ -32,7 +30,7 @@ export default function QARoutes() {
       <Routes>
         <Route index element={<QADashboardPage />} />
         <Route path="ticket-qa" element={<TicketQAPage />} />
-        <Route path="ticket-qa/settings" element={<SuperadminRoute><TicketQASettingsPage /></SuperadminRoute>} />
+        <Route path="ticket-qa/settings" element={<Navigate to="/agents/agent-digital-qa/settings" replace />} />
         <Route path="service-call-qa" element={<ServiceCallQAPage />} />
         <Route path="ticket-audit" element={<TicketAuditPage />} />
         <Route path="audits" element={<AuditListPage />} />
@@ -46,7 +44,7 @@ export default function QARoutes() {
         <Route path="settings" element={<SuperadminRoute><QASettingsPage /></SuperadminRoute>} />
         <Route path="thresholds" element={<SuperadminRoute><ThresholdsPage /></SuperadminRoute>} />
         <Route path="live-qa" element={<LiveQAPage />} />
-        <Route path="live-qa/settings" element={<SuperadminRoute><LiveQASettingsPage /></SuperadminRoute>} />
+        <Route path="live-qa/settings" element={<Navigate to="/agents/agent-digital-qa/settings" replace />} />
       </Routes>
       {/* Chat assistant — available on ALL QA pages */}
       <QAChatButton />
