@@ -92,8 +92,8 @@ async def create_halo_ticket(summary: str, details: str, priority_id: int = 3) -
     Returns the created ticket dict from HaloPSA (includes 'id' and 'ref').
     """
     base_url = os.getenv("HALO_RESOURCE_URL", "").rstrip("/")
-    team = os.getenv("HALOPSA_QA_TEAM", "Service Management")
-    ticket_type_id = int(os.getenv("HALOPSA_QA_TICKETTYPE_ID", "1"))
+    team = os.getenv("HALOPSA_QA_TEAM", "Operational Training")
+    ticket_type_id = int(os.getenv("HALOPSA_QA_TICKETTYPE_ID", "150"))
 
     if not base_url:
         raise HTTPException(status_code=500, detail="HALO_RESOURCE_URL not configured in .env")
