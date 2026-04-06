@@ -1,23 +1,26 @@
 """
 threshold_service.py
 --------------------
-Analyses audit data and applies two QA thresholds.
+Analyses audit data and applies QA coaching & upsell thresholds.
 
-COACHING THRESHOLD — three trigger types:
-  1. Streak   : 5+ consecutive audits below COACHING_SCORE_THRESHOLD (70%)
-  2. Volume   : 10+ of the last 20 audits below threshold (chronic pattern)
-  3. Average  : overall avg below 60% for engineers with >= 10 audits
+COACHING THRESHOLD — five trigger types (all use DB config threshold):
+  1. Streak   : 3+ consecutive audits below threshold
+  2. Volume   : 5+ of the last 15 audits below threshold
+  3. Average  : engineer avg below (threshold - 10%) with >= 5 audits
+  4. Client   : client has 3+ audited tickets below threshold (client-level coaching)
+  5. Bottom   : engineer's avg is ≥15% below the global average (bottom performer)
 
-UPSELL OPPORTUNITY — two detection methods:
+UPSELL OPPORTUNITY — three detection methods:
   1. Category pattern : client has 3+ audited tickets in a high-signal category
-     (Backup>Failed, Server>Offline, Disk>Space Low, etc.)
   2. Recommendation   : AI recommendations mention expansion-related keywords
+  3. AI Prompt        : GPT-4o analysis using the configurable upsell prompt template
 
 HaloPSA tickets are created as fully formatted HTML for the Service Management board.
 All thresholds are idempotent — dedup_key prevents duplicate tickets.
 """
 
 import json
+import logging
 import uuid
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -27,16 +30,25 @@ from typing import Any
 from services.agents_service import get_agent_name
 from services.halo_service import create_halo_ticket
 from services.storage_service import load_audits, load_halo_tickets, save_halo_tickets
+from services.ticket_qa_upsell_service import (
+    get_coaching_config,
+    get_upsell_prompt_template,
+    detect_upsell_opportunities,
+    build_ticket_from_audit,
+)
+
+logger = logging.getLogger("threshold_service")
 
 # ---------------------------------------------------------------------------
-# Constants
+# Constants — coaching defaults (overridden by DB config at runtime)
 # ---------------------------------------------------------------------------
-COACHING_SCORE_THRESHOLD = 70.0
-COACHING_STREAK_MIN      = 5        # consecutive tickets below threshold
-COACHING_VOLUME_WINDOW   = 20       # look-back window size
-COACHING_VOLUME_MIN      = 10       # min bad tickets inside window
-COACHING_AVG_THRESHOLD   = 60.0     # overall avg below this → trigger
-COACHING_AVG_MIN_AUDITS  = 10       # min audits required for avg trigger
+COACHING_SCORE_THRESHOLD = 80.0     # default; DB value used when available
+COACHING_STREAK_MIN      = 3        # consecutive tickets below threshold
+COACHING_VOLUME_WINDOW   = 15       # look-back window size
+COACHING_VOLUME_MIN      = 5        # min bad tickets inside window
+COACHING_AVG_THRESHOLD   = 70.0     # overall avg below this → trigger
+COACHING_AVG_MIN_AUDITS  = 5        # min audits required for avg trigger
+COACHING_BOTTOM_GAP      = 15.0     # % below global avg to flag as bottom performer
 
 UPSELL_CATEGORY_SIGNALS: dict[str, str] = {
     # Backup & DR → Managed Backup Service
@@ -190,11 +202,11 @@ def _load_ticket_map() -> dict[str, dict]:
 # Coaching helpers
 # ---------------------------------------------------------------------------
 
-def _find_streak_triggers(audits: list[dict]) -> list[dict]:
+def _find_streak_triggers(audits: list[dict], threshold: float = COACHING_SCORE_THRESHOLD) -> list[dict]:
     """Contiguous runs of >= COACHING_STREAK_MIN tickets all below threshold."""
     results, streak_start, streak_buf = [], None, []
     for a in audits:
-        if (a.get("percentage") or 0) < COACHING_SCORE_THRESHOLD:
+        if (a.get("percentage") or 0) < threshold:
             if streak_start is None:
                 streak_start = a["audit_id"]
             streak_buf.append(a)
@@ -207,14 +219,14 @@ def _find_streak_triggers(audits: list[dict]) -> list[dict]:
     return results
 
 
-def _find_volume_triggers(audits: list[dict]) -> list[dict]:
+def _find_volume_triggers(audits: list[dict], threshold: float = COACHING_SCORE_THRESHOLD) -> list[dict]:
     """Sliding window: COACHING_VOLUME_MIN+ bad tickets in last COACHING_VOLUME_WINDOW audits."""
     results = []
     if len(audits) < COACHING_VOLUME_WINDOW:
         window = audits
     else:
         window = audits[-COACHING_VOLUME_WINDOW:]
-    bad = [a for a in window if (a.get("percentage") or 0) < COACHING_SCORE_THRESHOLD]
+    bad = [a for a in window if (a.get("percentage") or 0) < threshold]
     if len(bad) >= COACHING_VOLUME_MIN:
         results.append({
             "trigger": "volume",
@@ -225,19 +237,61 @@ def _find_volume_triggers(audits: list[dict]) -> list[dict]:
     return results
 
 
-def _find_average_triggers(audits: list[dict]) -> list[dict]:
-    """Overall average below COACHING_AVG_THRESHOLD with enough audits."""
+def _find_average_triggers(audits: list[dict], threshold: float = COACHING_AVG_THRESHOLD) -> list[dict]:
+    """Overall average below threshold with enough audits."""
     if len(audits) < COACHING_AVG_MIN_AUDITS:
         return []
     avg = _avg([a.get("percentage", 0) for a in audits])
-    if avg < COACHING_AVG_THRESHOLD:
+    if avg < threshold:
         return [{
             "trigger": "average",
             "run_start_audit_id": audits[0]["audit_id"],
-            "tickets": audits,
+            "tickets": [a for a in audits if (a.get("percentage") or 0) < threshold + 10],
             "avg_score": avg,
         }]
     return []
+
+
+def _find_bottom_performer_triggers(
+    eng_audits: list[dict], global_avg: float, threshold: float = COACHING_SCORE_THRESHOLD
+) -> list[dict]:
+    """Engineer avg is ≥ COACHING_BOTTOM_GAP below the global average."""
+    if len(eng_audits) < COACHING_AVG_MIN_AUDITS:
+        return []
+    eng_avg = _avg([a.get("percentage", 0) for a in eng_audits])
+    gap = global_avg - eng_avg
+    if gap >= COACHING_BOTTOM_GAP:
+        bad_tickets = [a for a in eng_audits if (a.get("percentage") or 0) < threshold]
+        if not bad_tickets:
+            bad_tickets = sorted(eng_audits, key=lambda x: x.get("percentage", 100))[:5]
+        return [{
+            "trigger": "bottom_performer",
+            "run_start_audit_id": eng_audits[0]["audit_id"],
+            "tickets": bad_tickets[:15],
+            "avg_score": eng_avg,
+            "global_avg": global_avg,
+        }]
+    return []
+
+
+def _find_client_coaching_triggers(audits: list[dict], threshold: float = COACHING_SCORE_THRESHOLD) -> list[dict]:
+    """Per-client: flag clients with 3+ tickets below threshold."""
+    client_buckets: dict[str, list[dict]] = defaultdict(list)
+    for a in audits:
+        if (a.get("percentage") or 0) < threshold:
+            client = a.get("client_name", "Unknown")
+            client_buckets[client].append(a)
+
+    results = []
+    for client, bad_tickets in client_buckets.items():
+        if len(bad_tickets) >= 3:
+            results.append({
+                "trigger": "client_quality",
+                "run_start_audit_id": bad_tickets[0]["audit_id"],
+                "tickets": sorted(bad_tickets, key=lambda x: x.get("percentage", 100))[:10],
+                "client_name": client,
+            })
+    return results
 
 
 def _parameter_breakdown(tickets: list[dict]) -> dict[str, dict]:
@@ -281,7 +335,7 @@ def _unique_recommendations(tickets: list[dict], limit: int = 12) -> list[str]:
 # HTML builders
 # ---------------------------------------------------------------------------
 
-def _html_coaching_ticket(trigger_type: str, engineer_name: str, tickets: list[dict], extra: dict) -> tuple[str, str]:
+def _html_coaching_ticket(trigger_type: str, engineer_name: str, tickets: list[dict], extra: dict, coaching_threshold: float = COACHING_SCORE_THRESHOLD) -> tuple[str, str]:
     """Return (summary, html_details) for a coaching HaloPSA ticket."""
     pcts  = [t.get("percentage", 0) for t in tickets]
     avg   = _avg(pcts)
@@ -290,11 +344,15 @@ def _html_coaching_ticket(trigger_type: str, engineer_name: str, tickets: list[d
     count = len(tickets)
 
     trigger_labels = {
-        "streak":  f"{count} consecutive tickets below {int(COACHING_SCORE_THRESHOLD)}%",
-        "volume":  f"{count} of last {extra.get('window_size') or COACHING_VOLUME_WINDOW} tickets below {int(COACHING_SCORE_THRESHOLD)}%",
-        "average": f"Overall average score {(extra.get('avg_score') or avg):.1f}% (threshold: {int(COACHING_AVG_THRESHOLD)}%)",
+        "streak":           f"{count} consecutive tickets below {int(coaching_threshold)}%",
+        "volume":           f"{count} of last {extra.get('window_size') or COACHING_VOLUME_WINDOW} tickets below {int(coaching_threshold)}%",
+        "average":          f"Overall average score {(extra.get('avg_score') or avg):.1f}% (threshold: {int(COACHING_AVG_THRESHOLD)}%)",
+        "bottom_performer": f"Average {(extra.get('avg_score') or avg):.1f}% — {(extra.get('global_avg', 0) - (extra.get('avg_score') or avg)):.0f}% below team average",
+        "client_quality":   f"{count} tickets below {int(coaching_threshold)}% for this client",
     }
-    summary = f"QA Coaching Required — {engineer_name} | {trigger_labels[trigger_type]}"
+    # Use the trigger_type if available, fallback to streak label
+    trigger_label = trigger_labels.get(trigger_type, trigger_labels["streak"])
+    summary = f"QA Coaching Required — {engineer_name} | {trigger_label}"
 
     params      = _parameter_breakdown(tickets)
     recs        = _unique_recommendations(tickets)
@@ -355,7 +413,7 @@ def _html_coaching_ticket(trigger_type: str, engineer_name: str, tickets: list[d
   <div style="background:#fffbeb;border-left:4px solid #d97706;padding:16px 20px;margin-bottom:20px;border-radius:0 8px 8px 0;">
     <h2 style="margin:0 0 6px 0;color:#b45309;font-size:20px;">&#9888;&#65039; QA Coaching Required</h2>
     <p style="margin:0;font-size:15px;">Engineer <strong>{engineer_name}</strong> has been flagged for coaching intervention.</p>
-    <p style="margin:4px 0 0 0;font-size:13px;color:#92400e;"><strong>Trigger:</strong> {trigger_labels[trigger_type]}</p>
+    <p style="margin:4px 0 0 0;font-size:13px;color:#92400e;"><strong>Trigger:</strong> {trigger_label}</p>
   </div>
 
   <!-- KPI bar -->
@@ -428,7 +486,7 @@ def _html_coaching_ticket(trigger_type: str, engineer_name: str, tickets: list[d
     <ul style="margin:0;padding-left:20px;">
       <li style="margin-bottom:5px;">Schedule a 1-on-1 coaching session with <strong>{engineer_name}</strong> within 5 business days</li>
       <li style="margin-bottom:5px;">Review the top 3 failing parameters with the engineer using this report</li>
-      <li style="margin-bottom:5px;">Set a 2-week improvement target: achieve &ge;{int(COACHING_SCORE_THRESHOLD)}% average on next 10 audits</li>
+      <li style="margin-bottom:5px;">Set a 2-week improvement target: achieve &ge;{int(coaching_threshold)}% average on next 10 audits</li>
       <li style="margin-bottom:5px;">Provide targeted training resources for the weakest parameters</li>
       <li>Re-audit 5 tickets after coaching to verify improvement and close this ticket</li>
     </ul>
@@ -473,6 +531,8 @@ def _html_upsell_ticket(client_name: str, opportunity: str, tickets_info: list[d
     method_note = (
         "Recurring category pattern detected across multiple tickets"
         if method == "category"
+        else "AI-driven analysis identified service expansion opportunities"
+        if method == "ai_prompt"
         else "AI-generated recommendations indicate service expansion opportunities"
     )
     pitch = UPSELL_SERVICE_PITCH.get(opportunity, "")
@@ -620,6 +680,111 @@ def _detect_upsell_recommendations(audits: list[dict]) -> list[dict]:
     return results
 
 
+def _detect_upsell_ai(audits: list[dict], ticket_map: dict, existing_keys: set) -> list[dict]:
+    """
+    AI-driven upsell detection using the configurable upsell prompt template.
+    Groups audits by client, picks representative tickets, and runs GPT analysis.
+    Only returns opportunities that are NOT already in existing_keys.
+    
+    Note: Uses audit data directly when full ticket is not available in ticket_map.
+    Note: Does NOT modify existing_keys; deduplication is handled by caller.
+    """
+    # Group audits by client
+    client_audits: dict[str, list[dict]] = defaultdict(list)
+    for a in audits:
+        client = a.get("client_name", "Unknown")
+        if client and client != "Unknown":
+            client_audits[client].append(a)
+
+    results = []
+    processed_clients = 0
+    max_clients = 20  # Limit to avoid overwhelming the API
+    
+    # Track keys within this function to avoid duplicates within same client
+    seen_in_this_run: set[str] = set()
+    
+    logger.info(f"AI upsell: found {len(client_audits)} clients with audits")
+    
+    for client, c_audits in client_audits.items():
+        if processed_clients >= max_clients:
+            break
+        if len(c_audits) < 2:
+            continue  # Need at least 2 tickets to justify AI analysis
+
+        # Pick the most representative tickets (lowest-scoring, most recent)
+        sorted_audits = sorted(c_audits, key=lambda x: (x.get("percentage", 100), -len(x.get("audited_at", ""))))
+        sample_audits = sorted_audits[:8]  # Analyse top-8 worst-scoring tickets per client
+
+        # Collect all opportunities found for this client
+        client_opportunities = []
+        
+        for sa in sample_audits:
+            tid = str(sa.get("ticket_id", ""))
+            
+            # Try to get ticket from ticket_map, fallback to building from audit
+            ticket = ticket_map.get(tid)
+            if not ticket:
+                # Build pseudo-ticket from audit data (contains rich context)
+                ticket = build_ticket_from_audit(sa)
+
+            try:
+                ai_result = detect_upsell_opportunities(ticket)
+                if ai_result.get("has_opportunities"):
+                    for opp in ai_result.get("upsell_opportunities", []):
+                        opp_type = opp.get("type", opp.get("service", opp.get("opportunity", "general")))
+                        opp_title = opp.get("title", opp_type)
+                        dedup_key = f"upsell_ai_{client}_{opp_type}"
+                        
+                        # Skip if already exists in DB OR already seen in this run
+                        if dedup_key in existing_keys or dedup_key in seen_in_this_run:
+                            continue
+                        
+                        # Build ticket info with full AI details
+                        ticket_info = {
+                            "ticket_id": tid,
+                            "title": sa.get("ticket_title", ""),
+                            "category": ticket.get("category_2", "") or sa.get("team", ""),
+                            "pct": sa.get("percentage", 0),
+                            "date": sa.get("audited_at", "")[:10],
+                            "recommendations": sa.get("recommendations", []),
+                            "ai_reasoning": opp.get("detail", opp.get("reasoning", "")),
+                            "ai_confidence": opp.get("confidence", "medium"),
+                            "ai_urgency": opp.get("urgency", ""),
+                            "ai_value": opp.get("estimated_value", ""),
+                            "ai_evidence": opp.get("evidence", ""),
+                        }
+                        
+                        # Check if we already have this opportunity type for this client in current run
+                        existing_opp = next((o for o in client_opportunities if o["dedup_key"] == dedup_key), None)
+                        if existing_opp:
+                            # Add this ticket to existing opportunity
+                            existing_opp["tickets_info"].append(ticket_info)
+                        else:
+                            # New opportunity - mark as seen
+                            seen_in_this_run.add(dedup_key)
+                            client_opportunities.append({
+                                "client_name": client,
+                                "opportunity": opp_title,
+                                "opportunity_type": opp_type,
+                                "method": "ai_prompt",
+                                "tickets_info": [ticket_info],
+                                "ai_summary": ai_result.get("summary", ""),
+                                "dedup_key": dedup_key,
+                            })
+                        
+            except Exception as exc:
+                logger.warning(f"AI upsell analysis failed for {client} ticket #{tid}: {exc}")
+                continue
+        
+        results.extend(client_opportunities)
+        if client_opportunities:
+            processed_clients += 1
+            logger.info(f"AI upsell: {client} -> {len(client_opportunities)} opportunities")
+
+    logger.info(f"AI upsell detection: processed {processed_clients} clients, found {len(results)} opportunities")
+    return results
+
+
 # ---------------------------------------------------------------------------
 # Main entry point
 # ---------------------------------------------------------------------------
@@ -633,16 +798,29 @@ async def run_thresholds() -> dict[str, Any]:
     coaching_created = upsell_created = 0
     errors: list[dict] = []
 
+    # ── Read coaching threshold from DB config (single source of truth) ──
+    try:
+        coaching_cfg = get_coaching_config()
+        coaching_threshold = coaching_cfg.get("coaching_threshold", COACHING_SCORE_THRESHOLD)
+    except Exception:
+        coaching_threshold = COACHING_SCORE_THRESHOLD
+    logger.info(f"Using coaching threshold from DB: {coaching_threshold}%")
+
+    # Compute global average for bottom-performer detection
+    all_pcts = [a.get("percentage", 0) for a in audits]
+    global_avg = _avg(all_pcts)
+
     # ------------------------------------------------------------------ #
-    # 1. COACHING                                                          #
+    # 1. COACHING — per engineer                                           #
     # ------------------------------------------------------------------ #
     for agent_id_str, eng_audits in _group_by_agent(audits).items():
         engineer_name = _engineer_label(eng_audits[0])
 
         triggers = (
-            _find_streak_triggers(eng_audits)
-            + _find_volume_triggers(eng_audits)
-            + _find_average_triggers(eng_audits)
+            _find_streak_triggers(eng_audits, coaching_threshold)
+            + _find_volume_triggers(eng_audits, coaching_threshold)
+            + _find_average_triggers(eng_audits, coaching_threshold - 10)
+            + _find_bottom_performer_triggers(eng_audits, global_avg, coaching_threshold)
         )
 
         for trig in triggers:
@@ -655,7 +833,8 @@ async def run_thresholds() -> dict[str, Any]:
             pcts    = [t.get("percentage", 0) for t in tickets]
             halo_summary, halo_details = _html_coaching_ticket(
                 trigger_type, engineer_name, tickets,
-                {"window_size": trig.get("window_size"), "avg_score": trig.get("avg_score")},
+                {"window_size": trig.get("window_size"), "avg_score": trig.get("avg_score"), "global_avg": trig.get("global_avg", global_avg)},
+                coaching_threshold,
             )
 
             try:
@@ -672,6 +851,18 @@ async def run_thresholds() -> dict[str, Any]:
                     "agent_name": engineer_name,
                     "streak_length": len(tickets),
                     "ticket_ids": [t["ticket_id"] for t in tickets],
+                    "tickets_detail": [
+                        {
+                            "ticket_id": t["ticket_id"],
+                            "title": t.get("ticket_title", ""),
+                            "percentage": t.get("percentage", 0),
+                            "date": t.get("audited_at", "")[:10],
+                            "technician": t.get("technician", ""),
+                            "client_name": t.get("client_name", ""),
+                            "recommendations": (t.get("recommendations") or [])[:3],
+                        }
+                        for t in tickets
+                    ],
                     "score_range": {"min": min(pcts), "max": max(pcts), "avg": _avg(pcts)},
                     "created_at": datetime.now(timezone.utc).isoformat(),
                     "summary": halo_summary,
@@ -683,13 +874,79 @@ async def run_thresholds() -> dict[str, Any]:
                 errors.append({"type": "coaching", "agent_id": agent_id_str, "trigger": trigger_type, "error": str(exc)})
 
     # ------------------------------------------------------------------ #
-    # 2. UPSELL                                                            #
+    # 1b. COACHING — per client (client quality)                           #
+    # ------------------------------------------------------------------ #
+    client_triggers = _find_client_coaching_triggers(audits, coaching_threshold)
+    for trig in client_triggers:
+        client_name = trig["client_name"]
+        dedup_key = f"coaching_client_{client_name}"
+        if dedup_key in existing_keys:
+            continue
+
+        tickets = trig["tickets"]
+        pcts = [t.get("percentage", 0) for t in tickets]
+        engineer_name = f"Client: {client_name}"
+        halo_summary, halo_details = _html_coaching_ticket(
+            "client_quality", engineer_name, tickets,
+            {"window_size": len(tickets), "avg_score": _avg(pcts), "global_avg": global_avg},
+            coaching_threshold,
+        )
+        try:
+            halo = await create_halo_ticket(halo_summary, halo_details, priority_id=3)
+            alert: dict[str, Any] = {
+                "id": str(uuid.uuid4()),
+                "type": "coaching",
+                "trigger_type": "client_quality",
+                "dedup_key": dedup_key,
+                "halo_ticket_id": halo.get("id"),
+                "halo_ticket_ref": halo.get("ref", ""),
+                "run_start_audit_id": trig["run_start_audit_id"],
+                "agent_id": "client",
+                "agent_name": f"Client: {client_name}",
+                "streak_length": len(tickets),
+                "ticket_ids": [t["ticket_id"] for t in tickets],
+                "tickets_detail": [
+                    {
+                        "ticket_id": t["ticket_id"],
+                        "title": t.get("ticket_title", ""),
+                        "percentage": t.get("percentage", 0),
+                        "date": t.get("audited_at", "")[:10],
+                        "technician": t.get("technician", ""),
+                        "client_name": t.get("client_name", ""),
+                        "recommendations": (t.get("recommendations") or [])[:3],
+                    }
+                    for t in tickets
+                ],
+                "score_range": {"min": min(pcts), "max": max(pcts), "avg": _avg(pcts)},
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "summary": halo_summary,
+            }
+            new_alerts.append(alert)
+            existing_keys.add(dedup_key)
+            coaching_created += 1
+        except Exception as exc:
+            errors.append({"type": "coaching", "client": client_name, "trigger": "client_quality", "error": str(exc)})
+
+    # ------------------------------------------------------------------ #
+    # 2. UPSELL — AI prompt is the PRIMARY detection method              #
     # ------------------------------------------------------------------ #
     ticket_map    = _load_ticket_map()
-    upsell_opps   = (
-        _detect_upsell_category(audits, ticket_map)
-        + _detect_upsell_recommendations(audits)
-    )
+    upsell_opps   = []
+
+    # ── AI-driven upsell via configurable prompt (PRIMARY METHOD) ──
+    # This uses the editable upsell prompt template from the database.
+    upsell_prompt = get_upsell_prompt_template()
+    if upsell_prompt and upsell_prompt.strip():
+        logger.info("Using AI prompt for upsell detection (primary method)")
+        ai_opps = _detect_upsell_ai(audits, ticket_map, existing_keys)
+        upsell_opps += ai_opps
+    else:
+        logger.warning("No upsell prompt configured — falling back to pattern matching")
+        # Fallback: use old category/keyword methods if no AI prompt set
+        upsell_opps = (
+            _detect_upsell_category(audits, ticket_map)
+            + _detect_upsell_recommendations(audits)
+        )
 
     for opp in upsell_opps:
         dedup_key = opp["dedup_key"]
@@ -712,6 +969,8 @@ async def run_thresholds() -> dict[str, Any]:
                 "opportunity": opp["opportunity"],
                 "ticket_count": len(opp["tickets_info"]),
                 "ticket_ids": [t["ticket_id"] for t in opp["tickets_info"]],
+                "tickets_detail": opp["tickets_info"],
+                "ai_summary": opp.get("ai_summary", ""),
                 "created_at": datetime.now(timezone.utc).isoformat(),
                 "summary": halo_summary,
             }

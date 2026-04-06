@@ -124,6 +124,7 @@ export default function TicketQAPage() {
           Actions {alerts.total > 0 && <span className="ml-0.5">({alerts.total})</span>}
         </button>
       )}
+
     </>
   );
 
@@ -138,7 +139,7 @@ export default function TicketQAPage() {
       ) : (
         <>
           {/* KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 mb-8">
             <div className="glass-panel p-5">
               <p className="text-text-secondary text-sm mb-1">Total Audits</p>
               <p className="text-3xl font-black text-text-primary">{total}</p>
@@ -166,14 +167,26 @@ export default function TicketQAPage() {
               </p>
             </div>
             <div
-              className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors"
+              className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors border border-orange-500/20"
               onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
             >
-              <p className="text-text-secondary text-sm mb-1">Actionables</p>
-              <p className="text-3xl font-black text-purple-400">{alerts.total ?? 0}</p>
-              <p className="text-xs text-text-secondary mt-1">
-                {alerts.coaching_count ?? 0} coaching · {alerts.upsell_count ?? 0} revenue opp{(alerts.upsell_count ?? 0) !== 1 ? 's' : ''}
+              <p className="text-text-secondary text-sm mb-1 flex items-center gap-1.5">
+                <svg className="w-3.5 h-3.5 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342M6.75 15a.75.75 0 100-1.5.75.75 0 000 1.5zm0 0v-3.675A55.378 55.378 0 0112 8.443m-7.007 11.55A5.981 5.981 0 006.75 15.75v-1.5" /></svg>
+                Coaching Required
               </p>
+              <p className="text-3xl font-black text-orange-400">{alerts.coaching_count ?? 0}</p>
+              <p className="text-xs text-text-secondary mt-1">technicians flagged</p>
+            </div>
+            <div
+              className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors border border-emerald-500/20"
+              onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
+            >
+              <p className="text-text-secondary text-sm mb-1 flex items-center gap-1.5">
+                <svg className="w-3.5 h-3.5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
+                Upsell Opportunity
+              </p>
+              <p className="text-3xl font-black text-emerald-400">{alerts.upsell_count ?? 0}</p>
+              <p className="text-xs text-text-secondary mt-1">revenue opportunities</p>
             </div>
           </div>
 
@@ -236,41 +249,6 @@ export default function TicketQAPage() {
               )}
             </div>
           </div>
-
-          {/* HaloPSA Alerts */}
-          {alerts.total > 0 && (
-            <div className="glass-panel p-6 mb-6">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-bold text-text-primary">Recent Actionables</h2>
-                <button
-                  onClick={() => navigate('/agents/agent-digital-qa/thresholds')}
-                  className="text-sm text-purple-400 hover:opacity-80 transition-opacity"
-                >
-                  View all →
-                </button>
-              </div>
-              <div className="space-y-2">
-                {(alerts.recent ?? []).map(alert => (
-                  <div key={alert.id} className="flex items-start gap-3 p-3 rounded-lg bg-white/5">
-                    <span className={`mt-0.5 px-2 py-0.5 rounded text-xs font-semibold shrink-0 ${
-                      alert.type === 'coaching'
-                        ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                        : 'bg-purple-500/20 text-purple-400 border border-purple-500/30'
-                    }`}>
-                      {alert.type === 'coaching' ? 'Coaching' : 'Upsell'}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-text-primary text-sm font-medium truncate">{alert.summary}</p>
-                      <p className="text-text-secondary text-xs mt-0.5">
-                        {alert.halo_ticket_ref && <span className="mr-2">Ref: {alert.halo_ticket_ref}</span>}
-                        {new Date(alert.created_at).toLocaleDateString()}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* Partners */}
           <div className="glass-panel p-6 mb-6 border border-cyan-500/20">

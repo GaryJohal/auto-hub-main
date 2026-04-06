@@ -6,11 +6,18 @@ Service responsible for sending report metrics to OpenAI
 and returning actionable operational insights.
 
 This keeps AI logic separate from FastAPI routers.
+
+COST OPTIMIZATION:
+- Uses gpt-4.1-mini by default for cost efficiency
+- Set OPENAI_MODEL env var to override
 """
 
 import os
 from typing import Dict, Any, List
 from openai import OpenAI
+
+# Default model - can be overridden via env var
+DEFAULT_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
 
 # Initialize client using env variable
 client = OpenAI(
@@ -110,7 +117,7 @@ Output in structured markdown with clear sections.
 """
 
     response = client.chat.completions.create(
-        model="gpt-4o",
+        model=DEFAULT_MODEL,
         temperature=0.2,
         messages=[
             {"role": "system", "content": system_prompt},

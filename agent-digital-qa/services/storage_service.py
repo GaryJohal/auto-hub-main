@@ -149,13 +149,15 @@ def save_halo_tickets(tickets: list) -> None:
                         summary, created_at,
                         trigger_type, run_start_audit_id,
                         agent_id, agent_name, streak_length, ticket_ids, score_range,
-                        method, client_name, opportunity, ticket_count
+                        method, client_name, opportunity, ticket_count,
+                        tickets_detail, ai_summary
                     ) VALUES (
                         %s, %s, %s, %s, %s,
                         %s, %s,
                         %s, %s,
                         %s, %s, %s, %s, %s,
-                        %s, %s, %s, %s
+                        %s, %s, %s, %s,
+                        %s, %s
                     )
                     """,
                     (
@@ -177,6 +179,8 @@ def save_halo_tickets(tickets: list) -> None:
                         t.get("client_name"),
                         t.get("opportunity"),
                         t.get("ticket_count"),
+                        psycopg2.extras.Json(t.get("tickets_detail") or []),
+                        t.get("ai_summary"),
                     ),
                 )
 

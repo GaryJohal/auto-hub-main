@@ -289,7 +289,7 @@ export default function ParametersPage() {
       {/* Header */}
       <div className="flex items-center gap-4 mb-8">
         <button
-          onClick={() => navigate('/agents/agent-digital-qa')}
+          onClick={() => navigate(-1)}
           className="text-text-secondary hover:text-text-primary transition-colors text-sm"
         >
           ← Back

@@ -1,0 +1,106 @@
+{
+  "fetched_at": "2026-04-03T16:16:00.582144+00:00",
+  "date": "2026-04-03",
+  "onedrive_user": "3f79ace1-8cf8-4033-9432-3e4243b3c8c8",
+  "folder": "Recordings",
+  "blob_url": "https://qasg1.blob.core.windows.net/call-recordings/ITBD%20%20Co-Managed%20%20Archtech%20%20Weekly%20Service%20Call-20260403_125844UTC-Meeting%20Recording.mp4",
+  "item": {
+    "@microsoft.graph.downloadUrl": "https://itbydesign614-my.sharepoint.com/personal/desmanagement_itbd_net/_layouts/15/download.aspx?UniqueId=3b8d190f-b057-4a11-b7de-f01ffc5383b8&Translate=false&tempauth=v1.eyJzaXRlaWQiOiIyODkyODBhZi0zZmNjLTRjZGUtYjVjZi00NTIxYjllOTM5N2QiLCJhcHBfZGlzcGxheW5hbWUiOiJuOG4tY2xvdWQiLCJuYW1laWQiOiJiZWU1ZWQ2Ni04NWMyLTQyMDktYTg3YS1hMDlmODQ0Y2Y4MDlAZDNjZTczNzQtMDQzZC00MmFkLTlkNTQtYjY4NjMzZjI0NGM5IiwiYXVkIjoiMDAwMDAwMDMtMDAwMC0wZmYxLWNlMDAtMDAwMDAwMDAwMDAwL2l0YnlkZXNpZ242MTQtbXkuc2hhcmVwb2ludC5jb21AZDNjZTczNzQtMDQzZC00MmFkLTlkNTQtYjY4NjMzZjI0NGM5IiwiZXhwIjoiMTc3NTIzNjQxOCJ9.CkAKDGVudHJhX2NsYWltcxIwQ0lQTXY4NEdFQUFhRmtKMVJuSnRORFJGU0ZVMk1YSTBObkpJVTJkS1FVRXFBQT09CjIKCmFjdG9yYXBwaWQSJDAwMDAwMDAzLTAwMDAtMDAwMC1jMDAwLTAwMDAwMDAwMDAwMAoKCgRzbmlkEgI2NBILCNjVqfm_6Yg_EAUaDjIwLjE5MC4xNzUuMTUyKixuczZia1AwYlNkQnU3VWppY3VmNXFQelFlQlB5dkRtcWthdW0zd1N1QjNVPTCfATgBQhCiBmS-_pAAwHItVSRfoiRRShBoYXNoZWRwcm9vZnRva2VuegExugFKYWxsc2l0ZXMucmVhZCBhbGxzaXRlcy53cml0ZSBhbGxmaWxlcy53cml0ZSBhbGxmaWxlcy5yZWFkIGFsbHByb2ZpbGVzLnJlYWTIAQE.8sReHZQ5p3sVI14zQ3q4PUJ-Fz_7wa1UaW6waj7s844&ApiVersion=2.0",
+    "createdBy": {
+      "application": {
+        "id": "7084e364-df71-4a4a-9e8f-d375b5529913",
+        "displayName": "Messaging Async Media"
+      },
+      "user": {
+        "displayName": "SharePoint App"
+      }
+    },
+    "createdDateTime": "2026-04-03T12:58:44Z",
+    "eTag": "\"{3B8D190F-B057-4A11-B7DE-F01FFC5383B8},44\"",
+    "id": "01KSUDHHQPDGGTWV5QCFFLPXXQD76FHA5Y",
+    "lastModifiedBy": {
+      "application": {
+        "id": "944f0bd1-117b-4b1c-af26-804ed95e767e",
+        "displayName": "Media Analysis and Transformation Service"
+      },
+      "user": {
+        "displayName": "SharePoint App"
+      }
+    },
+    "lastModifiedDateTime": "2026-04-03T13:32:23Z",
+    "name": "ITBD  Co-Managed  Archtech  Weekly Service Call-20260403_125844UTC-Meeting Recording.mp4",
+    "parentReference": {
+      "driveType": "business",
+      "driveId": "b!r4CSKMw_3ky1z0Uhuek5fZlZDy-u9eVNjBKaDNP_q_IxUKEBi2k1R72y_Z3l_z_L",
+      "id": "01KSUDHHQ2Q7TCPG3G5RG3KQ27RE32PPCK",
+      "name": "Recordings",
+      "path": "/drive/root:/Recordings",
+      "siteId": "289280af-3fcc-4cde-b5cf-4521b9e9397d"
+    },
+    "webUrl": "https://itbydesign614-my.sharepoint.com/personal/desmanagement_itbd_net/Documents/Recordings/ITBD%20%20Co-Managed%20%20Archtech%20%20Weekly%20Service%20Call-20260403_125844UTC-Meeting%20Recording.mp4",
+    "cTag": "\"c:{3B8D190F-B057-4A11-B7DE-F01FFC5383B8},2\"",
+    "source": {
+      "application": "Teams",
+      "externalId": "302ceaef-fe7e-474b-96dd-91435ad82d5b",
+      "iCalUid": "040000008200E00074C5B7101A82E00807EA04024C06D2D6E28ADC010000000000000000100000008476EB8272E3C441A29578DAE385C80E",
+      "meetingOrganizerId": "3f79ace1-8cf8-4033-9432-3e4243b3c8c8",
+      "meetingOrganizerTenantId": "d3ce7374-043d-42ad-9d54-b68633f244c9",
+      "supportsTeamsPremiumFeatures": true,
+      "threadId": "19:meeting_ZDZjYWJjNGItMDg5Ni00MjdjLWI4ODUtNThiNWMzNWU1ODkz@thread.v2"
+    },
+    "file": {
+      "fileExtension": ".mp4",
+      "hashes": {
+        "quickXorHash": "ntd5BbTSyOZZCs5u+GW8c9FhGRU="
+      },
+      "mimeType": "video/mp4"
+    },
+    "fileSystemInfo": {
+      "createdDateTime": "2026-04-03T12:58:44Z",
+      "lastModifiedDateTime": "2026-04-03T13:32:23Z"
+    },
+    "media": {
+      "aboutVisibility": "all",
+      "analyticsVisibility": "all",
+      "chatVisibility": "all",
+      "interactivity": {
+        "isInteractiveContentShown": true
+      },
+      "isNoiseSuppressionControlShown": true,
+      "isWatermarkEnabled": false,
+      "mediaSource": {
+        "contentCategory": "Meeting",
+        "contentType": "Recording"
+      },
+      "noiseSuppressionEnabledByDefault": false,
+      "notesVisibility": "all",
+      "recordingEndDateTime": "2026-04-03T13:27:26.2380205Z",
+      "recordingStartDateTime": "2026-04-03T12:58:44.8780205Z",
+      "tableOfContentsVisibility": "all",
+      "viewpoint": {
+        "areReactionsAllowed": true,
+        "isAutomaticTranscriptionAllowed": true,
+        "isTranscriptionAllowed": true,
+        "isTranscriptionTranslationAllowed": false
+      }
+    },
+    "photo": {
+      "takenDateTime": "2026-04-03T12:58:49Z"
+    },
+    "shared": {
+      "scope": "users"
+    },
+    "size": 231454353,
+    "video": {
+      "audioBitsPerSample": 16,
+      "audioChannels": 1,
+      "audioSamplesPerSecond": 16000,
+      "bitRate": 1007617,
+      "duration": 1721408,
+      "fourCC": "H264",
+      "frameRate": 16.0,
+      "height": 1080,
+      "width": 1920
+    }
+  }
+}

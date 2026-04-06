@@ -65,10 +65,10 @@ export default function TicketAuditPage() {
       {/* Header */}
       <div className="flex items-center gap-3 mb-2">
         <button
-          onClick={() => navigate('/agents/agent-digital-qa')}
+          onClick={() => navigate(-1)}
           className="text-text-secondary hover:text-text-primary transition-colors text-sm"
         >
-          ← Dashboard
+          ← Back
         </button>
       </div>
       <h1 className="text-3xl font-black text-text-primary mb-1">Ticket Audit</h1>
@@ -202,7 +202,7 @@ export default function TicketAuditPage() {
         <div className="flex gap-3 pt-2">
           <button
             type="button"
-            onClick={() => navigate('/agents/agent-digital-qa')}
+            onClick={() => navigate(-1)}
             className="px-6 py-2.5 rounded-lg glass-panel text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors"
           >
             Cancel
