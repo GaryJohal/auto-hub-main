@@ -680,7 +680,7 @@ def _detect_upsell_recommendations(audits: list[dict]) -> list[dict]:
     return results
 
 
-def _detect_upsell_ai(audits: list[dict], ticket_map: dict, existing_keys: set) -> list[dict]:
+def _detect_upsell_ai(audits: list[dict], ticket_map: dict, existing_keys: set, progress_callback=None) -> list[dict]:
     """
     AI-driven upsell detection using the configurable upsell prompt template.
     Groups audits by client, picks representative tickets, and runs GPT analysis.
@@ -688,7 +688,14 @@ def _detect_upsell_ai(audits: list[dict], ticket_map: dict, existing_keys: set) 
     
     Note: Uses audit data directly when full ticket is not available in ticket_map.
     Note: Does NOT modify existing_keys; deduplication is handled by caller.
+    
+    OPTIMIZED: Limits clients and tickets to prevent timeout.
     """
+    def _progress(msg: str):
+        if progress_callback:
+            progress_callback(msg)
+        logger.info(f"AI upsell: {msg}")
+    
     # Group audits by client
     client_audits: dict[str, list[dict]] = defaultdict(list)
     for a in audits:
@@ -698,25 +705,30 @@ def _detect_upsell_ai(audits: list[dict], ticket_map: dict, existing_keys: set) 
 
     results = []
     processed_clients = 0
-    max_clients = 20  # Limit to avoid overwhelming the API
+    max_clients = 10  # Reduced from 20 to prevent timeout
+    max_tickets_per_client = 3  # Reduced from 8 to speed up
     
     # Track keys within this function to avoid duplicates within same client
     seen_in_this_run: set[str] = set()
     
-    logger.info(f"AI upsell: found {len(client_audits)} clients with audits")
+    # Sort clients by number of audits (prioritize clients with more data)
+    sorted_clients = sorted(client_audits.items(), key=lambda x: -len(x[1]))
+    eligible_clients = [(c, a) for c, a in sorted_clients if len(a) >= 2]
     
-    for client, c_audits in client_audits.items():
+    _progress(f"Scanning {min(max_clients, len(eligible_clients))} clients for upsell opportunities...")
+    
+    for client, c_audits in eligible_clients:
         if processed_clients >= max_clients:
             break
-        if len(c_audits) < 2:
-            continue  # Need at least 2 tickets to justify AI analysis
 
         # Pick the most representative tickets (lowest-scoring, most recent)
         sorted_audits = sorted(c_audits, key=lambda x: (x.get("percentage", 100), -len(x.get("audited_at", ""))))
-        sample_audits = sorted_audits[:8]  # Analyse top-8 worst-scoring tickets per client
+        sample_audits = sorted_audits[:max_tickets_per_client]
 
         # Collect all opportunities found for this client
         client_opportunities = []
+        
+        _progress(f"Analysing {client} ({processed_clients + 1}/{min(max_clients, len(eligible_clients))} clients)...")
         
         for sa in sample_audits:
             tid = str(sa.get("ticket_id", ""))
@@ -789,7 +801,13 @@ def _detect_upsell_ai(audits: list[dict], ticket_map: dict, existing_keys: set) 
 # Main entry point
 # ---------------------------------------------------------------------------
 
-async def run_thresholds() -> dict[str, Any]:
+async def run_thresholds(progress_callback=None) -> dict[str, Any]:
+    def _progress(msg: str):
+        if progress_callback:
+            progress_callback(msg)
+        logger.info(f"Progress: {msg}")
+    
+    _progress("Loading audits...")
     audits          = load_audits()
     existing_alerts = load_halo_tickets()
     existing_keys   = {a.get("dedup_key") for a in existing_alerts}
@@ -813,7 +831,12 @@ async def run_thresholds() -> dict[str, Any]:
     # ------------------------------------------------------------------ #
     # 1. COACHING — per engineer                                           #
     # ------------------------------------------------------------------ #
-    for agent_id_str, eng_audits in _group_by_agent(audits).items():
+    _progress(f"Analysing {len(audits)} audits for coaching triggers...")
+    agent_groups = _group_by_agent(audits)
+    agent_count = len(agent_groups)
+    processed_agents = 0
+    
+    for agent_id_str, eng_audits in agent_groups.items():
         engineer_name = _engineer_label(eng_audits[0])
 
         triggers = (
@@ -876,6 +899,7 @@ async def run_thresholds() -> dict[str, Any]:
     # ------------------------------------------------------------------ #
     # 1b. COACHING — per client (client quality)                           #
     # ------------------------------------------------------------------ #
+    _progress(f"Checking client quality triggers ({coaching_created} coaching alerts so far)...")
     client_triggers = _find_client_coaching_triggers(audits, coaching_threshold)
     for trig in client_triggers:
         client_name = trig["client_name"]
@@ -930,6 +954,7 @@ async def run_thresholds() -> dict[str, Any]:
     # ------------------------------------------------------------------ #
     # 2. UPSELL — AI prompt is the PRIMARY detection method              #
     # ------------------------------------------------------------------ #
+    _progress(f"Starting upsell analysis ({coaching_created} coaching alerts created)...")
     ticket_map    = _load_ticket_map()
     upsell_opps   = []
 
@@ -938,7 +963,7 @@ async def run_thresholds() -> dict[str, Any]:
     upsell_prompt = get_upsell_prompt_template()
     if upsell_prompt and upsell_prompt.strip():
         logger.info("Using AI prompt for upsell detection (primary method)")
-        ai_opps = _detect_upsell_ai(audits, ticket_map, existing_keys)
+        ai_opps = _detect_upsell_ai(audits, ticket_map, existing_keys, progress_callback=_progress)
         upsell_opps += ai_opps
     else:
         logger.warning("No upsell prompt configured — falling back to pattern matching")
@@ -948,6 +973,7 @@ async def run_thresholds() -> dict[str, Any]:
             + _detect_upsell_recommendations(audits)
         )
 
+    _progress(f"Creating HaloPSA tickets for {len(upsell_opps)} upsell opportunities...")
     for opp in upsell_opps:
         dedup_key = opp["dedup_key"]
         if dedup_key in existing_keys:
@@ -980,6 +1006,7 @@ async def run_thresholds() -> dict[str, Any]:
         except Exception as exc:
             errors.append({"type": "upsell", "client": opp["client_name"], "error": str(exc)})
 
+    _progress(f"Finalizing... ({coaching_created} coaching, {upsell_created} upsell alerts)")
     if new_alerts:
         save_halo_tickets(existing_alerts + new_alerts)
 

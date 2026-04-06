@@ -1,27 +1,32 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { createAgentClient } from '@/lib/apiClient';
 
 const qaClient = createAgentClient('agent-digital-qa');
 
 /**
- * QA Chat Panel — a compact chat bubble/popup assistant (like ElevenLabs style).
- * Uses GPT-4.1-mini with live QA data context injected server-side.
- * Has compact and expanded modes.
+ * QA Chat Panel — Expert MSP QA Assistant
+ * Features:
+ * - Typing effect for responses
+ * - Rich markdown rendering (tables, headers, lists, code)
+ * - Auto-scroll on new content
+ * - Expanded/compact modes
  */
 export default function QAChatPanel({ isOpen, onClose }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [typingMessage, setTypingMessage] = useState(null); // For typing effect
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
+  const typingRef = useRef(null);
 
-  // Auto-scroll to bottom on new messages
+  // Auto-scroll to bottom on new messages or typing
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages, loading]);
+  }, [messages, loading, typingMessage]);
 
   // Focus input when panel opens
   useEffect(() => {
@@ -29,6 +34,37 @@ export default function QAChatPanel({ isOpen, onClose }) {
       setTimeout(() => inputRef.current?.focus(), 200);
     }
   }, [isOpen]);
+
+  // Cleanup typing animation on unmount
+  useEffect(() => {
+    return () => {
+      if (typingRef.current) clearInterval(typingRef.current);
+    };
+  }, []);
+
+  // Typing effect function
+  const typeMessage = useCallback((fullText, onComplete) => {
+    if (typingRef.current) clearInterval(typingRef.current);
+    
+    let index = 0;
+    const chunkSize = 3; // Characters per tick
+    const speed = 15; // ms per tick
+    
+    setTypingMessage('');
+    
+    typingRef.current = setInterval(() => {
+      if (index < fullText.length) {
+        const nextIndex = Math.min(index + chunkSize, fullText.length);
+        setTypingMessage(fullText.slice(0, nextIndex));
+        index = nextIndex;
+      } else {
+        clearInterval(typingRef.current);
+        typingRef.current = null;
+        setTypingMessage(null);
+        onComplete(fullText);
+      }
+    }, speed);
+  }, []);
 
   const sendMessage = useCallback(async () => {
     const text = input.trim();
@@ -44,17 +80,23 @@ export default function QAChatPanel({ isOpen, onClose }) {
         messages: messages.map(m => ({ role: m.role, content: m.content })),
         message: text,
       });
-      setMessages(prev => [...prev, { role: 'assistant', content: res.data.content }]);
+      
+      setLoading(false);
+      
+      // Start typing effect
+      typeMessage(res.data.content, (fullText) => {
+        setMessages(prev => [...prev, { role: 'assistant', content: fullText }]);
+      });
+      
     } catch (err) {
       console.error('Chat error:', err);
+      setLoading(false);
       setMessages(prev => [
         ...prev,
-        { role: 'assistant', content: 'I was unable to process that request. Please try again.' },
+        { role: 'assistant', content: '⚠️ I encountered an error processing your request. Please try again.' },
       ]);
-    } finally {
-      setLoading(false);
     }
-  }, [input, loading, messages]);
+  }, [input, loading, messages, typeMessage]);
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -65,50 +107,61 @@ export default function QAChatPanel({ isOpen, onClose }) {
 
   const clearChat = () => {
     setMessages([]);
+    setTypingMessage(null);
+    if (typingRef.current) clearInterval(typingRef.current);
+  };
+
+  // Skip typing animation
+  const skipTyping = () => {
+    if (typingRef.current && typingMessage) {
+      clearInterval(typingRef.current);
+      typingRef.current = null;
+      // We need to get the full message - store it in a ref
+    }
   };
 
   const SUGGESTIONS = [
-    'Critical tickets?',
-    'Technician flags?',
-    'SLA breaches?',
+    'QA score of last 30 days?',
+    'List low performers',
+    'What are improvement areas?',
+    'Show critical tickets',
+    'Engineer performance summary',
   ];
 
   if (!isOpen) return null;
 
   // Compact popup dimensions vs expanded
-  const popupWidth = isExpanded ? 'w-[500px]' : 'w-[360px]';
-  const popupHeight = isExpanded ? 'h-[600px]' : 'h-[480px]';
+  const popupWidth = isExpanded ? 'w-[600px]' : 'w-[420px]';
+  const popupHeight = isExpanded ? 'h-[700px]' : 'h-[540px]';
 
   return (
     <>
-      {/* Chat Popup - positioned at bottom right like a chat bubble */}
       <div 
         className={`fixed bottom-24 right-6 z-50 ${popupWidth} ${popupHeight} flex flex-col bg-[#0f1117] border border-white/10 rounded-2xl shadow-2xl shadow-black/50 animate-popup-in overflow-hidden transition-all duration-200`}
       >
-        {/* Header - Compact */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#0f1117]/80 backdrop-blur-sm shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-brand/20 flex items-center justify-center">
-              <svg className="w-3.5 h-3.5 text-brand" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        {/* Header */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-gradient-to-r from-[#0f1117] to-purple-900/10 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-purple-500/30 to-blue-500/30 flex items-center justify-center ring-1 ring-purple-500/20">
+              <svg className="w-4 h-4 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
               </svg>
             </div>
             <div>
-              <h2 className="text-xs font-bold text-text-primary leading-tight">QA Assistant</h2>
-              <p className="text-[9px] text-text-secondary leading-tight">Live QA data</p>
+              <h2 className="text-sm font-bold text-text-primary leading-tight">QA Analyst</h2>
+              <p className="text-[10px] text-text-secondary leading-tight">MSP Quality Intelligence</p>
             </div>
           </div>
           <div className="flex items-center gap-1">
             {messages.length > 0 && (
               <button
                 onClick={clearChat}
-                className="px-2 py-1 rounded-md text-[9px] font-semibold text-text-secondary hover:text-text-primary hover:bg-white/5 transition-colors"
+                className="px-2.5 py-1 rounded-md text-[10px] font-semibold text-text-secondary hover:text-text-primary hover:bg-white/5 transition-colors"
                 title="Clear conversation"
               >
                 Clear
               </button>
             )}
-            {/* Expand/Collapse button */}
             <button
               onClick={() => setIsExpanded(!isExpanded)}
               className="p-1.5 rounded-md text-text-secondary hover:text-text-primary hover:bg-white/10 transition-colors"
@@ -125,7 +178,6 @@ export default function QAChatPanel({ isOpen, onClose }) {
                 </svg>
               )}
             </button>
-            {/* Close button */}
             <button
               onClick={onClose}
               className="p-1.5 rounded-md text-text-secondary hover:text-text-primary hover:bg-white/10 transition-colors"
@@ -138,25 +190,26 @@ export default function QAChatPanel({ isOpen, onClose }) {
           </div>
         </div>
 
-        {/* Messages - Scrollable area */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
-          {messages.length === 0 && !loading && (
+        {/* Messages */}
+        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-4 scroll-smooth">
+          {/* Welcome state */}
+          {messages.length === 0 && !loading && !typingMessage && (
             <div className="flex flex-col items-center justify-center h-full text-center py-6">
-              <div className="w-10 h-10 rounded-xl bg-brand/10 flex items-center justify-center mb-3">
-                <svg className="w-5 h-5 text-brand" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-500/20 to-blue-500/20 flex items-center justify-center mb-4 ring-1 ring-purple-500/20">
+                <svg className="w-7 h-7 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456z" />
                 </svg>
               </div>
-              <h3 className="text-xs font-bold text-text-primary mb-1">How can I help?</h3>
-              <p className="text-[10px] text-text-secondary mb-4 max-w-[200px]">
-                Ask about tickets, flags, SLA status, and more
+              <h3 className="text-sm font-bold text-text-primary mb-1">QA Analyst at your service</h3>
+              <p className="text-xs text-text-secondary mb-5 max-w-[280px]">
+                Ask me about QA scores, engineer performance, improvement areas, and more
               </p>
-              <div className="flex flex-wrap gap-1.5 justify-center">
+              <div className="flex flex-wrap gap-2 justify-center max-w-[360px]">
                 {SUGGESTIONS.map((s, i) => (
                   <button
                     key={i}
                     onClick={() => { setInput(s); setTimeout(() => inputRef.current?.focus(), 50); }}
-                    className="px-2.5 py-1.5 rounded-lg bg-white/[0.03] border border-white/5 text-[10px] text-text-secondary hover:text-text-primary hover:bg-white/[0.06] hover:border-white/10 transition-all"
+                    className="px-3 py-2 rounded-xl bg-white/[0.03] border border-white/5 text-[11px] text-text-secondary hover:text-text-primary hover:bg-white/[0.06] hover:border-purple-500/20 transition-all"
                   >
                     {s}
                   </button>
@@ -165,77 +218,66 @@ export default function QAChatPanel({ isOpen, onClose }) {
             </div>
           )}
 
+          {/* Message history */}
           {messages.map((msg, i) => (
-            <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-              <div className={`max-w-[85%] ${msg.role === 'user' ? 'order-2' : ''}`}>
-                {msg.role === 'assistant' && (
-                  <div className="flex items-center gap-1 mb-0.5">
-                    <div className="w-4 h-4 rounded bg-brand/20 flex items-center justify-center">
-                      <svg className="w-2.5 h-2.5 text-brand" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
-                      </svg>
-                    </div>
-                    <span className="text-[9px] text-text-secondary font-semibold">QA Assistant</span>
+            <ChatMessage key={i} message={msg} />
+          ))}
+
+          {/* Typing indicator (while waiting for response) */}
+          {loading && (
+            <div className="flex justify-start">
+              <div className="max-w-[90%]">
+                <MessageHeader />
+                <div className="px-4 py-3 rounded-2xl bg-white/[0.03] border border-white/5 rounded-tl-sm">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 bg-purple-400/60 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <span className="w-1.5 h-1.5 bg-purple-400/60 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <span className="w-1.5 h-1.5 bg-purple-400/60 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                    <span className="ml-2 text-[10px] text-text-secondary">Analyzing data...</span>
                   </div>
-                )}
-                <div className={`px-3 py-2 rounded-xl text-xs leading-relaxed ${
-                  msg.role === 'user'
-                    ? 'bg-brand/20 text-text-primary rounded-tr-sm'
-                    : 'bg-white/[0.04] text-text-primary border border-white/5 rounded-tl-sm'
-                }`}>
-                  <MessageContent content={msg.content} />
                 </div>
               </div>
             </div>
-          ))}
+          )}
 
-          {loading && (
+          {/* Typing effect message */}
+          {typingMessage !== null && (
             <div className="flex justify-start">
-              <div className="max-w-[85%]">
-                <div className="flex items-center gap-1 mb-0.5">
-                  <div className="w-4 h-4 rounded bg-brand/20 flex items-center justify-center">
-                    <svg className="w-2.5 h-2.5 text-brand" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
-                    </svg>
-                  </div>
-                  <span className="text-[9px] text-text-secondary font-semibold">QA Assistant</span>
-                </div>
-                <div className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/5 rounded-tl-sm">
-                  <div className="flex items-center gap-1">
-                    <span className="w-1 h-1 bg-text-secondary/50 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <span className="w-1 h-1 bg-text-secondary/50 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <span className="w-1 h-1 bg-text-secondary/50 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                  </div>
+              <div className="max-w-[90%]">
+                <MessageHeader />
+                <div className="px-4 py-3 rounded-2xl bg-white/[0.03] border border-white/5 rounded-tl-sm">
+                  <MessageContent content={typingMessage} />
+                  <span className="inline-block w-0.5 h-4 bg-purple-400 ml-0.5 animate-pulse" />
                 </div>
               </div>
             </div>
           )}
         </div>
 
-        {/* Input area - Compact */}
-        <div className="px-3 py-3 border-t border-white/10 bg-[#0f1117]/80 backdrop-blur-sm shrink-0">
+        {/* Input area */}
+        <div className="px-4 py-3 border-t border-white/10 bg-[#0f1117]/90 backdrop-blur-sm shrink-0">
           <div className="flex items-end gap-2">
             <textarea
               ref={inputRef}
               value={input}
               onChange={e => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Ask about QA data..."
+              placeholder="Ask about QA scores, engineers, improvements..."
               rows={1}
-              className="flex-1 resize-none bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-text-primary placeholder-text-secondary/50 focus:outline-none focus:border-brand/50 focus:ring-1 focus:ring-brand/20 transition-all"
-              style={{ maxHeight: '80px', minHeight: '38px' }}
+              className="flex-1 resize-none bg-white/[0.04] border border-white/10 rounded-xl px-4 py-3 text-sm text-text-primary placeholder-text-secondary/50 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/10 transition-all"
+              style={{ maxHeight: '100px', minHeight: '44px' }}
               onInput={e => {
                 e.target.style.height = 'auto';
-                e.target.style.height = Math.min(e.target.scrollHeight, 80) + 'px';
+                e.target.style.height = Math.min(e.target.scrollHeight, 100) + 'px';
               }}
             />
             <button
               onClick={sendMessage}
-              disabled={!input.trim() || loading}
-              className="p-2.5 rounded-xl bg-brand hover:bg-brand/80 text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
+              disabled={!input.trim() || loading || typingMessage !== null}
+              className="p-3 rounded-xl bg-gradient-to-r from-purple-600 to-purple-500 hover:from-purple-500 hover:to-purple-400 text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed shrink-0 shadow-lg shadow-purple-500/20"
               aria-label="Send message"
             >
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
               </svg>
             </button>
@@ -254,88 +296,335 @@ export default function QAChatPanel({ isOpen, onClose }) {
             transform: translateY(0) scale(1);
           }
         }
-        .animate-popup-in { animation: popup-in 0.2s ease-out; }
+        .animate-popup-in { animation: popup-in 0.25s ease-out; }
       `}</style>
     </>
   );
 }
 
 
-/* ── Markdown-lite renderer for assistant messages ───────────────── */
+/* ── Chat Message Component ────────────────────────────────────────────────── */
+function ChatMessage({ message }) {
+  const isUser = message.role === 'user';
+  
+  return (
+    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
+      <div className={`max-w-[90%] ${isUser ? 'order-2' : ''}`}>
+        {!isUser && <MessageHeader />}
+        <div className={`px-4 py-3 rounded-2xl text-sm leading-relaxed ${
+          isUser
+            ? 'bg-gradient-to-r from-purple-600/30 to-purple-500/20 text-text-primary rounded-tr-sm border border-purple-500/20'
+            : 'bg-white/[0.03] text-text-primary border border-white/5 rounded-tl-sm'
+        }`}>
+          <MessageContent content={message.content} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MessageHeader() {
+  return (
+    <div className="flex items-center gap-1.5 mb-1.5">
+      <div className="w-5 h-5 rounded-md bg-gradient-to-br from-purple-500/30 to-blue-500/30 flex items-center justify-center">
+        <svg className="w-2.5 h-2.5 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+        </svg>
+      </div>
+      <span className="text-[10px] text-purple-400/80 font-semibold">QA Analyst</span>
+    </div>
+  );
+}
+
+
+/* ── Enhanced Markdown Renderer ──────────────────────────────────────────────── */
 function MessageContent({ content }) {
   if (!content) return null;
 
-  // Split by double newlines for paragraphs
-  const paragraphs = content.split(/\n\n+/);
+  // Parse content into blocks
+  const blocks = useMemo(() => parseMarkdown(content), [content]);
 
   return (
-    <div className="space-y-2">
-      {paragraphs.map((para, pi) => {
-        // Check if this paragraph is a bullet list
-        const lines = para.split('\n');
-        const isList = lines.every(l => /^\s*[-*]\s/.test(l) || l.trim() === '');
+    <div className="space-y-3 qa-chat-content">
+      {blocks.map((block, i) => renderBlock(block, i))}
+    </div>
+  );
+}
 
-        if (isList) {
-          return (
-            <ul key={pi} className="space-y-1 ml-1">
-              {lines.filter(l => l.trim()).map((line, li) => (
-                <li key={li} className="flex items-start gap-2 text-sm">
-                  <span className="w-1 h-1 rounded-full bg-text-secondary/50 mt-2 shrink-0" />
-                  <span>{formatInlineText(line.replace(/^\s*[-*]\s+/, ''))}</span>
-                </li>
-              ))}
-            </ul>
-          );
+function parseMarkdown(text) {
+  const blocks = [];
+  const lines = text.split('\n');
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    
+    // Table detection
+    if (line.includes('|') && i + 1 < lines.length && lines[i + 1].includes('---')) {
+      const tableLines = [];
+      while (i < lines.length && lines[i].includes('|')) {
+        tableLines.push(lines[i]);
+        i++;
+      }
+      if (tableLines.length >= 2) {
+        blocks.push({ type: 'table', lines: tableLines });
+        continue;
+      }
+    }
+
+    // Header detection (## or ###)
+    if (/^#{1,4}\s/.test(line)) {
+      const level = line.match(/^(#{1,4})/)[1].length;
+      const text = line.replace(/^#{1,4}\s+/, '').replace(/\*\*/g, '');
+      blocks.push({ type: 'header', level, text });
+      i++;
+      continue;
+    }
+
+    // Bold line (entire line is bold like **Something**)
+    if (/^\*\*[^*]+\*\*$/.test(line.trim())) {
+      blocks.push({ type: 'boldLine', text: line.trim().slice(2, -2) });
+      i++;
+      continue;
+    }
+
+    // Bullet list detection
+    if (/^\s*[-*•]\s/.test(line)) {
+      const listItems = [];
+      while (i < lines.length && (/^\s*[-*•]\s/.test(lines[i]) || lines[i].trim() === '')) {
+        if (lines[i].trim()) {
+          listItems.push(lines[i].replace(/^\s*[-*•]\s+/, ''));
         }
+        i++;
+      }
+      blocks.push({ type: 'bulletList', items: listItems });
+      continue;
+    }
 
-        // Check for numbered list
-        const isNumbered = lines.every(l => /^\s*\d+[.)]\s/.test(l) || l.trim() === '');
-        if (isNumbered) {
-          return (
-            <ol key={pi} className="space-y-1 ml-1">
-              {lines.filter(l => l.trim()).map((line, li) => (
-                <li key={li} className="flex items-start gap-2 text-sm">
-                  <span className="text-text-secondary/60 font-mono text-xs mt-0.5 shrink-0">{li + 1}.</span>
-                  <span>{formatInlineText(line.replace(/^\s*\d+[.)]\s+/, ''))}</span>
-                </li>
-              ))}
-            </ol>
-          );
+    // Numbered list detection
+    if (/^\s*\d+[.)]\s/.test(line)) {
+      const listItems = [];
+      while (i < lines.length && (/^\s*\d+[.)]\s/.test(lines[i]) || lines[i].trim() === '')) {
+        if (lines[i].trim()) {
+          listItems.push(lines[i].replace(/^\s*\d+[.)]\s+/, ''));
         }
+        i++;
+      }
+      blocks.push({ type: 'numberedList', items: listItems });
+      continue;
+    }
 
-        // Regular paragraph — handle single newlines within it
-        return (
-          <p key={pi} className="text-sm leading-relaxed">
-            {lines.map((line, li) => (
-              <span key={li}>
-                {li > 0 && <br />}
-                {formatInlineText(line)}
-              </span>
+    // Code block
+    if (line.startsWith('```')) {
+      const codeLines = [];
+      i++;
+      while (i < lines.length && !lines[i].startsWith('```')) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      blocks.push({ type: 'code', content: codeLines.join('\n') });
+      i++;
+      continue;
+    }
+
+    // Empty line
+    if (!line.trim()) {
+      i++;
+      continue;
+    }
+
+    // Regular paragraph (collect consecutive non-special lines)
+    const paragraphLines = [];
+    while (i < lines.length && lines[i].trim() && 
+           !lines[i].startsWith('#') && 
+           !/^\s*[-*•]\s/.test(lines[i]) &&
+           !/^\s*\d+[.)]\s/.test(lines[i]) &&
+           !lines[i].includes('|') &&
+           !lines[i].startsWith('```')) {
+      paragraphLines.push(lines[i]);
+      i++;
+    }
+    if (paragraphLines.length) {
+      blocks.push({ type: 'paragraph', text: paragraphLines.join(' ') });
+    }
+  }
+
+  return blocks;
+}
+
+function renderBlock(block, key) {
+  switch (block.type) {
+    case 'header':
+      const HeaderTag = `h${Math.min(block.level + 2, 6)}`;
+      const headerClasses = {
+        1: 'text-base font-bold text-text-primary mt-2',
+        2: 'text-sm font-bold text-text-primary mt-2',
+        3: 'text-sm font-semibold text-text-primary mt-1.5',
+        4: 'text-xs font-semibold text-text-secondary mt-1',
+      };
+      return (
+        <div key={key} className={headerClasses[block.level] || headerClasses[2]}>
+          {formatInlineText(block.text)}
+        </div>
+      );
+
+    case 'boldLine':
+      return (
+        <div key={key} className="text-sm font-bold text-text-primary mt-1">
+          {formatInlineText(block.text)}
+        </div>
+      );
+
+    case 'table':
+      return <MarkdownTable key={key} lines={block.lines} />;
+
+    case 'bulletList':
+      return (
+        <ul key={key} className="space-y-1.5 ml-1">
+          {block.items.map((item, i) => (
+            <li key={i} className="flex items-start gap-2 text-sm">
+              <span className="w-1.5 h-1.5 rounded-full bg-purple-400/60 mt-2 shrink-0" />
+              <span className="text-text-primary/90">{formatInlineText(item)}</span>
+            </li>
+          ))}
+        </ul>
+      );
+
+    case 'numberedList':
+      return (
+        <ol key={key} className="space-y-1.5 ml-1">
+          {block.items.map((item, i) => (
+            <li key={i} className="flex items-start gap-2.5 text-sm">
+              <span className="text-purple-400/80 font-mono text-xs font-semibold mt-0.5 shrink-0 w-4">{i + 1}.</span>
+              <span className="text-text-primary/90">{formatInlineText(item)}</span>
+            </li>
+          ))}
+        </ol>
+      );
+
+    case 'code':
+      return (
+        <pre key={key} className="bg-black/30 rounded-lg px-3 py-2 text-xs font-mono text-text-secondary overflow-x-auto border border-white/5">
+          {block.content}
+        </pre>
+      );
+
+    case 'paragraph':
+    default:
+      return (
+        <p key={key} className="text-sm leading-relaxed text-text-primary/90">
+          {formatInlineText(block.text)}
+        </p>
+      );
+  }
+}
+
+function MarkdownTable({ lines }) {
+  if (lines.length < 2) return null;
+
+  const parseRow = (line) => 
+    line.split('|')
+      .map(cell => cell.trim())
+      .filter((cell, i, arr) => i > 0 && i < arr.length - 1 || cell);
+
+  const headers = parseRow(lines[0]);
+  const rows = lines.slice(2).map(parseRow).filter(row => row.length > 0);
+
+  return (
+    <div className="overflow-x-auto my-2">
+      <table className="w-full text-xs border-collapse">
+        <thead>
+          <tr className="border-b border-white/10">
+            {headers.map((h, i) => (
+              <th key={i} className="text-left py-1.5 px-2 font-semibold text-purple-300/90 bg-white/[0.02]">
+                {formatInlineText(h)}
+              </th>
             ))}
-          </p>
-        );
-      })}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, ri) => (
+            <tr key={ri} className="border-b border-white/5 hover:bg-white/[0.02]">
+              {row.map((cell, ci) => (
+                <td key={ci} className="py-1.5 px-2 text-text-primary/80">
+                  {formatInlineText(cell)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
 
 function formatInlineText(text) {
-  // Bold: **text** or __text__
-  const parts = text.split(/(\*\*[^*]+\*\*|__[^_]+__)/g);
-  return parts.map((part, i) => {
-    if (/^\*\*.*\*\*$/.test(part) || /^__.*__$/.test(part)) {
-      return <strong key={i} className="font-bold text-text-primary">{part.slice(2, -2)}</strong>;
+  if (!text) return text;
+  
+  // Process patterns in order: bold, italic, ticket refs, percentages
+  const parts = [];
+  let remaining = text;
+  let key = 0;
+
+  // Bold: **text**
+  while (remaining) {
+    const boldMatch = remaining.match(/\*\*([^*]+)\*\*/);
+    if (boldMatch) {
+      const before = remaining.slice(0, boldMatch.index);
+      if (before) parts.push(...processInnerText(before, key++));
+      parts.push(
+        <strong key={`bold-${key++}`} className="font-bold text-text-primary">
+          {boldMatch[1]}
+        </strong>
+      );
+      remaining = remaining.slice(boldMatch.index + boldMatch[0].length);
+    } else {
+      parts.push(...processInnerText(remaining, key));
+      break;
     }
-    // Ticket reference: #123456
-    const ticketParts = part.split(/(#\d{4,})/g);
-    if (ticketParts.length > 1) {
-      return ticketParts.map((tp, ti) => {
-        if (/^#\d{4,}$/.test(tp)) {
-          return <span key={`${i}-${ti}`} className="font-mono text-brand font-semibold">{tp}</span>;
+  }
+
+  return parts;
+}
+
+function processInnerText(text, keyBase) {
+  const parts = [];
+  let key = keyBase;
+
+  // Ticket reference: #123456
+  const segments = text.split(/(#\d{5,})/g);
+  
+  for (const seg of segments) {
+    if (/^#\d{5,}$/.test(seg)) {
+      parts.push(
+        <span key={`ticket-${key++}`} className="font-mono text-purple-400 font-semibold bg-purple-500/10 px-1 rounded">
+          {seg}
+        </span>
+      );
+    } else if (seg) {
+      // Highlight percentages
+      const pctSegments = seg.split(/(\d+\.?\d*%)/g);
+      for (const pctSeg of pctSegments) {
+        if (/^\d+\.?\d*%$/.test(pctSeg)) {
+          // Color based on percentage value
+          const value = parseFloat(pctSeg);
+          let colorClass = 'text-green-400';
+          if (value < 70) colorClass = 'text-red-400';
+          else if (value < 80) colorClass = 'text-yellow-400';
+          else if (value < 90) colorClass = 'text-blue-400';
+          
+          parts.push(
+            <span key={`pct-${key++}`} className={`font-semibold ${colorClass}`}>
+              {pctSeg}
+            </span>
+          );
+        } else if (pctSeg) {
+          // Highlight emojis
+          parts.push(pctSeg);
         }
-        return tp;
-      });
+      }
     }
-    return part;
-  });
+  }
+
+  return parts.length ? parts : [text];
 }

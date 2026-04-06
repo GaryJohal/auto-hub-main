@@ -1,9 +1,31 @@
+import time
+from threading import Lock
 from typing import Optional
 
 from fastapi import APIRouter, Query
 
 from services.agents_service import get_agent, get_agent_name
 from services.storage_service import load_audits, load_halo_tickets, load_service_call_score, load_service_call_audits
+
+# ── In-memory cache for fast reads ───────────────────────────────────────────
+_cache: dict = {}
+_cache_lock = Lock()
+_CACHE_TTL = 30  # seconds - cache results for 30 seconds
+
+
+def _get_cached(key: str):
+    """Get a cached value if still valid."""
+    with _cache_lock:
+        entry = _cache.get(key)
+        if entry and (time.time() - entry["ts"]) < _CACHE_TTL:
+            return entry["data"]
+    return None
+
+
+def _set_cached(key: str, data):
+    """Set a cached value."""
+    with _cache_lock:
+        _cache[key] = {"data": data, "ts": time.time()}
 
 
 def _grade_distribution(audits: list) -> dict:
@@ -25,6 +47,12 @@ router = APIRouter(prefix="/dashboard")
 
 @router.get("")
 def get_dashboard(board: Optional[str] = Query(default=None)):
+    # Check cache first
+    cache_key = f"dashboard:{board}"
+    cached = _get_cached(cache_key)
+    if cached is not None:
+        return cached
+
     audits = load_audits()
     if board:
         audits = [a for a in audits if (a.get("team") or "Unassigned").strip() == board]
@@ -89,7 +117,7 @@ def get_dashboard(board: Optional[str] = Query(default=None)):
     upsell_alerts = [a for a in all_alerts if a.get("type") == "upsell"]
     recent_alerts = sorted(all_alerts, key=lambda x: x.get("created_at", ""), reverse=True)[:5]
 
-    return {
+    result = {
         "total_audits": total,
         "average_percentage": average_percentage,
         "below_70_count": below_70_count,
@@ -103,10 +131,18 @@ def get_dashboard(board: Optional[str] = Query(default=None)):
             "recent": recent_alerts,
         },
     }
+    _set_cached(cache_key, result)
+    return result
 
 
 @router.get("/partners")
 def get_partners_dashboard(board: Optional[str] = Query(default=None)):
+    # Check cache first
+    cache_key = f"partners:{board}"
+    cached = _get_cached(cache_key)
+    if cached is not None:
+        return cached
+
     audits = load_audits()
     if board:
         audits = [a for a in audits if (a.get("team") or "Unassigned").strip() == board]

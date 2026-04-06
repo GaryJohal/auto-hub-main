@@ -160,13 +160,62 @@ export default function ThresholdsPage() {
     setRunResult(null);
     try {
       const res = await qaClient.post('/thresholds/run');
-      setRunResult(res.data);
-      fetchAlerts();
+      if (res.data?.status === 'already_running') {
+        setRunResult({ status: 'info', message: 'Analysis is already running in the background.', progress: res.data.progress || 'Processing...' });
+        // Still start polling to track progress
+        startPolling();
+      } else if (res.data?.status === 'accepted') {
+        setRunResult({ status: 'info', message: 'Analysis started. This may take a few minutes...', progress: 'Starting...' });
+        startPolling();
+      } else {
+        // Legacy: direct result
+        setRunResult(res.data);
+        fetchAlerts();
+        setRunning(false);
+      }
     } catch (err) {
       setRunResult({ error: err?.response?.data?.detail ?? 'Run failed' });
-    } finally {
       setRunning(false);
     }
+  };
+
+  const startPolling = () => {
+    const startTime = Date.now();
+    const MAX_POLL_TIME = 5 * 60 * 1000; // 5 minutes max
+    
+    const pollStatus = setInterval(async () => {
+      try {
+        // Timeout protection
+        if (Date.now() - startTime > MAX_POLL_TIME) {
+          clearInterval(pollStatus);
+          setRunning(false);
+          setRunResult({ status: 'timeout', message: 'Analysis is taking too long. It may still be running in the background. Refresh the page to check results.' });
+          fetchAlerts();
+          return;
+        }
+
+        const statusRes = await qaClient.get('/thresholds/status');
+        const { running: isRunning, progress, last_result } = statusRes.data;
+        
+        // Update progress in real-time
+        if (isRunning && progress) {
+          setRunResult(prev => ({ ...prev, progress }));
+        }
+        
+        if (!isRunning) {
+          clearInterval(pollStatus);
+          setRunning(false);
+          if (last_result) {
+            setRunResult(last_result);
+          }
+          fetchAlerts();
+        }
+      } catch (err) {
+        clearInterval(pollStatus);
+        setRunning(false);
+        setRunResult({ error: 'Failed to check analysis status. Please refresh.' });
+      }
+    }, 2000); // Poll every 2 seconds for better responsiveness
   };
 
   const handleReset = async () => {
@@ -239,8 +288,19 @@ export default function ThresholdsPage() {
         </div>
       </div>
 
-      {/* Run result banner */}
-      {runResult && !runResult.error && (
+      {/* Run progress/result banner */}
+      {running && runResult?.progress && (
+        <div className="glass-panel p-4 mb-6 border border-blue-500/30 bg-blue-500/5">
+          <div className="flex items-center gap-3">
+            <div className="w-5 h-5 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
+            <div>
+              <p className="text-blue-400 text-sm font-semibold">Analysis in progress...</p>
+              <p className="text-text-secondary text-sm mt-1">{runResult.progress}</p>
+            </div>
+          </div>
+        </div>
+      )}
+      {runResult && !runResult.error && !running && runResult.total_new_alerts !== undefined && (
         <div className="glass-panel p-4 mb-6 border border-green-500/30 bg-green-500/5">
           <p className="text-green-400 text-sm font-semibold">Analysis complete</p>
           <p className="text-text-secondary text-sm mt-1">
@@ -251,6 +311,12 @@ export default function ThresholdsPage() {
           {runResult.errors?.length > 0 && (
             <p className="text-amber-400 text-xs mt-2">{runResult.errors.length} error(s) — check logs.</p>
           )}
+        </div>
+      )}
+      {runResult?.status === 'timeout' && (
+        <div className="glass-panel p-4 mb-6 border border-amber-500/30 bg-amber-500/5">
+          <p className="text-amber-400 text-sm font-semibold">Analysis timeout</p>
+          <p className="text-text-secondary text-sm mt-1">{runResult.message}</p>
         </div>
       )}
       {runResult?.error && (
