@@ -7,7 +7,7 @@ sends each to GPT for real-time compliance analysis, and persists
 flag results to the live_qa_results table.
 
 COST OPTIMIZATION:
-- Set OPENAI_MODEL env var to control the model (default: gpt-4o)
+- Set OPENAI_MODEL env var to control the model (default: gpt-4.1-mini)
 - Use OPENAI_MODEL=gpt-4o-mini for ~30x cost reduction with good quality
 """
 
@@ -15,6 +15,7 @@ import json
 import logging
 import os
 from datetime import datetime, timezone
+from threading import Lock
 
 from openai import OpenAI
 
@@ -368,12 +369,47 @@ def _save_result(ticket: dict, analysis: dict, status_lookup: dict[int, str] | N
                 ),
             )
 
+    # Invalidate cache after write
+    invalidate_cache()
+
+
+# ── In-memory cache for fast reads ───────────────────────────────────────────
+import time as _time
+_cache: dict = {}
+_cache_lock = Lock()
+_CACHE_TTL = 10  # seconds - cache results for 10 seconds
+
+
+def _get_cached(key: str):
+    """Get a cached value if still valid."""
+    with _cache_lock:
+        entry = _cache.get(key)
+        if entry and (_time.time() - entry["ts"]) < _CACHE_TTL:
+            return entry["data"]
+    return None
+
+
+def _set_cached(key: str, data):
+    """Set a cached value."""
+    with _cache_lock:
+        _cache[key] = {"data": data, "ts": _time.time()}
+
+
+def invalidate_cache():
+    """Clear the cache (call after writes)."""
+    global _cache
+    with _cache_lock:
+        _cache = {}
+
 
 # ── Load results ─────────────────────────────────────────────────────────────
 
 def load_live_results(board: str = None, health: str = None) -> list[dict]:
-    """Load all live QA results with optional filters."""
-    from decimal import Decimal
+    """Load live QA results with optional filters. Uses caching for speed."""
+    cache_key = f"tickets:{board}:{health}"
+    cached = _get_cached(cache_key)
+    if cached is not None:
+        return cached
 
     clauses = []
     vals = []
@@ -388,10 +424,20 @@ def load_live_results(board: str = None, health: str = None) -> list[dict]:
     if clauses:
         where = "WHERE " + " AND ".join(clauses)
 
+    # Only select needed columns - exclude heavy raw_ticket for list view
+    columns = """
+        id, ticket_id, ticket_summary, client_name, team,
+        agent_id, technician, status, priority,
+        date_occurred, sla_fix_by, sla_respond_by,
+        flags, flag_count, critical_count, warning_count, info_count,
+        overall_health, health_summary, analysed_at,
+        coaching_required, coaching_reasons, has_upsell, upsell_opportunities, upsell_count
+    """
+
     with get_db() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                f"SELECT * FROM live_qa_results {where} ORDER BY critical_count DESC, warning_count DESC, analysed_at DESC",
+                f"SELECT {columns} FROM live_qa_results {where} ORDER BY critical_count DESC, warning_count DESC, analysed_at DESC LIMIT 200",
                 vals,
             )
             rows = []
@@ -406,15 +452,54 @@ def load_live_results(board: str = None, health: str = None) -> list[dict]:
                 if d.get("sla_respond_by"):
                     d["sla_respond_by"] = d["sla_respond_by"].isoformat()
                 rows.append(d)
-            return rows
+
+    _set_cached(cache_key, rows)
+    return rows
 
 
 def get_live_dashboard_stats(board: str = None) -> dict:
-    """Aggregate stats for the live QA dashboard."""
-    results = load_live_results(board=board)
+    """
+    Aggregate stats for the live QA dashboard.
+    Uses database-level aggregation for speed.
+    """
+    cache_key = f"stats:{board}"
+    cached = _get_cached(cache_key)
+    if cached is not None:
+        return cached
 
-    if not results:
-        return {
+    where_clause = ""
+    vals = []
+    if board:
+        where_clause = "WHERE team = %s"
+        vals = [board]
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            # Fast aggregate query
+            cur.execute(
+                f"""
+                SELECT
+                    COUNT(*) as total,
+                    COUNT(*) FILTER (WHERE overall_health = 'critical') as critical,
+                    COUNT(*) FILTER (WHERE overall_health = 'at_risk') as at_risk,
+                    COUNT(*) FILTER (WHERE overall_health = 'healthy') as healthy,
+                    COALESCE(SUM(flag_count), 0) as total_flags,
+                    MAX(analysed_at) as last_analysis_at
+                FROM live_qa_results
+                {where_clause}
+                """,
+                vals,
+            )
+            row = cur.fetchone()
+            total = row["total"] or 0
+            critical = row["critical"] or 0
+            at_risk = row["at_risk"] or 0
+            healthy = row["healthy"] or 0
+            total_flags = int(row["total_flags"] or 0)
+            last_at = row["last_analysis_at"].isoformat() if row["last_analysis_at"] else None
+
+    if total == 0:
+        result = {
             "total_tickets": 0,
             "critical_tickets": 0,
             "at_risk_tickets": 0,
@@ -427,40 +512,34 @@ def get_live_dashboard_stats(board: str = None) -> dict:
             "health_distribution": {"critical": 0, "at_risk": 0, "healthy": 0},
             "last_analysis_at": None,
         }
+        _set_cached(cache_key, result)
+        return result
 
-    total = len(results)
-    critical = sum(1 for r in results if r["overall_health"] == "critical")
-    at_risk = sum(1 for r in results if r["overall_health"] == "at_risk")
-    healthy = sum(1 for r in results if r["overall_health"] == "healthy")
-    total_flags = sum(r["flag_count"] for r in results)
+    # Get top 10 flagged tickets (lightweight query)
+    top_tickets = load_live_results(board=board)[:10]
 
-    # Coaching & upsell counts
-    coaching_required_count = 0
-    upsell_opportunity_count = 0
-
-    # Count by flag category
+    # Count flags by category from top tickets (fast since we limit to cached results)
     category_counts: dict[str, int] = {}
-    for r in results:
-        for f in (r.get("flags") or []):
+    for t in top_tickets:
+        for f in (t.get("flags") or []):
             cat = f.get("category", "unknown")
             category_counts[cat] = category_counts.get(cat, 0) + 1
 
-    # Most recent analysis timestamp
-    last_at = max((r.get("analysed_at", "") for r in results), default=None)
-
-    return {
+    result = {
         "total_tickets": total,
         "critical_tickets": critical,
         "at_risk_tickets": at_risk,
         "healthy_tickets": healthy,
         "total_flags": total_flags,
-        "coaching_required_count": coaching_required_count,
-        "upsell_opportunity_count": upsell_opportunity_count,
+        "coaching_required_count": 0,
+        "upsell_opportunity_count": 0,
         "flag_category_counts": dict(sorted(category_counts.items(), key=lambda x: -x[1])),
-        "top_flagged_tickets": results[:10],
+        "top_flagged_tickets": top_tickets,
         "health_distribution": {"critical": critical, "at_risk": at_risk, "healthy": healthy},
         "last_analysis_at": last_at,
     }
+    _set_cached(cache_key, result)
+    return result
 
 
 # ── Run analysis ─────────────────────────────────────────────────────────────
