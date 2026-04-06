@@ -43,39 +43,14 @@ _LOGO_CACHE: dict[str, bytes | None] = {}
 _BACKGROUND_CACHE: bytes | None = None
 _PUBLIC_IMAGE_CACHE: dict[str, bytes | None] = {}
 SERVICES_CONTENT = [
-    {
-        "category": "White Label Talent",
-        "name": "MDE",
-        "description": (
-            "Our MSP trained engineers offer a solution for you to scale. "
-            "All engineers complete a 60-day MSP Way Bootcamp and come to you ready to work!"
-        ),
-        "image": "mde-logo.png",
-    },
-    {
-        "category": "Shared Services",
-        "name": "NOC",
-        "description": "Flexible options for NOC, SOC, Helpdesk, RMM and Professional Services support.",
-        "image": "one-stop.png",
-    },
-    {
-        "category": "Optimize Talent",
-        "name": "Team GPS",
-        "description": (
-            "Create an employee experience that makes your entire team more loyal, motivated, "
-            "and excited about performing every day."
-        ),
-        "image": "team-gps.png",
-    },
-    {
-        "category": "Develop Talent",
-        "name": "Build IT",
-        "description": (
-            "Peer groups and training, offered virtually or in person, all combined to provide "
-            "top-notch professional development and leadership training."
-        ),
-        "image": "build-it.png",
-    },
+    {"name": "MDE", "image": "mde-logo.png", "accent": ACCENT_BLUE},
+    {"name": "One Stop NOC", "image": "one-stop.png", "accent": ACCENT_TEAL},
+    {"name": "Team GPS", "image": "team-gps.png", "accent": ACCENT_BLUE},
+    {"name": "Build IT", "image": "build-it.png", "accent": ACCENT_GREEN},
+    {"name": "Help Desk", "image": "helpdesk.png", "accent": ACCENT_GREEN},
+    {"name": "Pro Services", "image": "pro-services.png", "accent": ACCENT_TEAL},
+    {"name": "RMM Admin", "image": "rmm-admin.png", "accent": ACCENT_BLUE},
+    {"name": "Shield IT", "image": "shield-it.png", "accent": ACCENT_BLUE},
 ]
 ITBD_SITES_MAP_IMAGE = "itbd-sites.webp"
 QUESTIONS_IMAGE = "itbd-questions.png"
@@ -84,14 +59,14 @@ ITBD_LOCATIONS_CONTENT = [
         "name": "NJ, USA",
         "type": "Headquarters",
         "country": "United States",
-        "address": "PO Box 149, Marlboro, NJ 07746, United States",
+        "address": "3441 US Highway 9, Freehold, NJ 07728",
         "image": "/images/locations/location_01.png",
     },
     {
         "name": "Chandigarh, India",
         "type": "Office",
         "country": "India",
-        "address": "Plot No-13 A 3rd Floor, Rajiv Gandhi IT Park, Chandigarh, 160101",
+        "address": "Plot No- C-04, Rajiv Gandhi Chandigarh Technology Park, 160101",
         "image": "/images/locations/location_02.png",
     },
     {
@@ -667,54 +642,6 @@ def _add_metric_card(slide, *, x: float, y: float, w: float, h: float, label: st
     value_paragraph.alignment = PP_ALIGN.LEFT
 
 
-def _add_compact_metric_card(
-    slide,
-    *,
-    x: float,
-    y: float,
-    w: float,
-    h: float,
-    label: str,
-    value: str,
-    accent: str,
-) -> None:
-    _, _, AUTO_SHAPE, MSO_VERTICAL_ANCHOR, PP_ALIGN, Inches, Pt = _load_pptx_modules()
-    _add_panel(slide, x, y, w, h)
-
-    accent_bar = slide.shapes.add_shape(AUTO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(0.06), Inches(h))
-    accent_bar.fill.solid()
-    accent_bar.fill.fore_color.rgb = _rgb(accent)
-    accent_bar.line.fill.background()
-
-    label_box = slide.shapes.add_textbox(Inches(x + 0.14), Inches(y + 0.045), Inches(w - 0.22), Inches(0.14))
-    label_frame = label_box.text_frame
-    label_frame.word_wrap = True
-    label_frame.vertical_anchor = MSO_VERTICAL_ANCHOR.MIDDLE
-    label_frame.margin_top = 0
-    label_frame.margin_bottom = 0
-    label_paragraph = label_frame.paragraphs[0]
-    label_run = label_paragraph.add_run()
-    label_run.text = label
-    label_run.font.size = Pt(7.5)
-    label_run.font.color.rgb = _rgb(TEXT_MUTED)
-    label_paragraph.alignment = PP_ALIGN.LEFT
-
-    value_box = slide.shapes.add_textbox(Inches(x + 0.14), Inches(y + 0.205), Inches(w - 0.22), Inches(0.20))
-    value_frame = value_box.text_frame
-    value_frame.vertical_anchor = MSO_VERTICAL_ANCHOR.MIDDLE
-    value_frame.margin_top = 0
-    value_frame.margin_bottom = 0
-    value_frame.margin_left = 0
-    value_frame.margin_right = 0
-    value_paragraph = value_frame.paragraphs[0]
-    value_run = value_paragraph.add_run()
-    value_run.text = value
-    value_run.font.size = Pt(13)
-    value_run.font.bold = True
-    value_run.font.color.rgb = _rgb(TEXT_PRIMARY)
-    value_paragraph.alignment = PP_ALIGN.LEFT
-
-
 def _add_bullets(slide, lines: list[str], *, x: float, y: float, w: float, h: float, font_size: int = 12) -> None:
     _, _, _, _, PP_ALIGN, Inches, Pt = _load_pptx_modules()
     box = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
@@ -825,162 +752,81 @@ def _add_resources_content(slide) -> None:
         mob_run.font.color.rgb = _rgb(TEXT_PRIMARY)
 
 
-def _add_service_card(
-    slide,
-    *,
-    x: float,
-    y: float,
-    w: float,
-    h: float,
-    category: str,
-    name: str,
-    description: str,
-    accent: str,
-    image: str | None = None,
-) -> None:
-    _, _, AUTO_SHAPE, _, PP_ALIGN, Inches, Pt = _load_pptx_modules()
-
-    card = slide.shapes.add_shape(AUTO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
-    card.fill.solid()
-    card.fill.fore_color.rgb = _rgb(PANEL_ALT)
-    card.line.color.rgb = _rgb(PANEL_BORDER)
-    card.line.width = Pt(1.25)
-
-    accent_bar = slide.shapes.add_shape(AUTO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(0.09))
-    accent_bar.fill.solid()
-    accent_bar.fill.fore_color.rgb = _rgb(accent)
-    accent_bar.line.fill.background()
-
-    category_box = slide.shapes.add_textbox(Inches(x + 0.2), Inches(y + 0.18), Inches(w - 0.4), Inches(0.28))
-    category_paragraph = category_box.text_frame.paragraphs[0]
-    category_paragraph.alignment = PP_ALIGN.CENTER
-    category_run = category_paragraph.add_run()
-    category_run.text = category.upper()
-    category_run.font.size = Pt(9)
-    category_run.font.bold = True
-    category_run.font.color.rgb = _rgb(accent)
-
-    logo_bytes = _load_public_image_bytes(image)
-    placeholder_x = x + 0.3
-    placeholder_y = y + 0.55
-    placeholder_w = w - 0.6
-    placeholder_h = 1.0
-
-    if logo_bytes:
-        image_w, image_h = _fit_image_within_box(
-            logo_bytes,
-            box_w=placeholder_w,
-            box_h=placeholder_h,
-            padding=0.08,
-        )
-        slide.shapes.add_picture(
-            BytesIO(logo_bytes),
-            Inches(placeholder_x + ((placeholder_w - image_w) / 2)),
-            Inches(placeholder_y + ((placeholder_h - image_h) / 2)),
-            Inches(image_w),
-            Inches(image_h),
-        )
-
-    placeholder = slide.shapes.add_shape(
-        AUTO_SHAPE.ROUNDED_RECTANGLE,
-        Inches(placeholder_x),
-        Inches(placeholder_y),
-        Inches(placeholder_w),
-        Inches(placeholder_h),
-    )
-    placeholder.fill.background()
-    placeholder.line.color.rgb = _rgb(accent)
-    placeholder.line.width = Pt(1.5)
-
-    name_box = slide.shapes.add_textbox(Inches(x + 0.18), Inches(placeholder_y + placeholder_h + 0.25), Inches(w - 0.36), Inches(0.32))
-    name_paragraph = name_box.text_frame.paragraphs[0]
-    name_paragraph.alignment = PP_ALIGN.CENTER
-    name_run = name_paragraph.add_run()
-    name_run.text = name
-    name_run.font.size = Pt(16)
-    name_run.font.bold = True
-    name_run.font.color.rgb = _rgb(TEXT_PRIMARY)
-
-    desc_box = slide.shapes.add_textbox(Inches(x + 0.22), Inches(placeholder_y + placeholder_h + 0.63), Inches(w - 0.44), Inches(h - 2.85))
-    desc_frame = desc_box.text_frame
-    desc_frame.word_wrap = True
-    desc_paragraph = desc_frame.paragraphs[0]
-    desc_paragraph.alignment = PP_ALIGN.CENTER
-    desc_run = desc_paragraph.add_run()
-    desc_run.text = description
-    desc_run.font.size = Pt(9)
-    desc_run.font.color.rgb = _rgb(TEXT_SECONDARY)
-
-
 def _add_services_content(slide) -> None:
     _, _, AUTO_SHAPE, _, PP_ALIGN, Inches, Pt = _load_pptx_modules()
-    accents = [ACCENT_BLUE, ACCENT_TEAL, ACCENT_GOLD, ACCENT_GREEN]
 
-    root_x = 4.56
-    root_y = 1.2
-    root_w = 4.2
-    root_h = 0.68
-    _add_panel(slide, root_x, root_y, root_w, root_h, fill_color=PANEL_ALT)
+    # Heading — centered at the top, same position as old slide title
+    heading_y = 0.28
+    heading_box = slide.shapes.add_textbox(Inches(0.5), Inches(heading_y), Inches(12.33), Inches(0.52))
+    heading_paragraph = heading_box.text_frame.paragraphs[0]
+    heading_paragraph.alignment = PP_ALIGN.CENTER
+    heading_run = heading_paragraph.add_run()
+    heading_run.text = "Our Services"
+    heading_run.font.size = Pt(32)
+    heading_run.font.bold = True
+    heading_run.font.color.rgb = _rgb(TEXT_PRIMARY)
 
-    root_box = slide.shapes.add_textbox(Inches(root_x), Inches(root_y + 0.16), Inches(root_w), Inches(0.24))
-    root_paragraph = root_box.text_frame.paragraphs[0]
-    root_paragraph.alignment = PP_ALIGN.CENTER
-    root_run = root_paragraph.add_run()
-    root_run.text = "IT By Design Service Portfolio"
-    root_run.font.size = Pt(15)
-    root_run.font.bold = True
-    root_run.font.color.rgb = _rgb(TEXT_PRIMARY)
+    # 4×2 grid of individual dark cards — ~20% smaller than previous
+    margin_x = 1.2
+    cards_top = 1.1
+    gap_x = 0.3
+    gap_y = 0.3
+    total_w = SLIDE_WIDTH_INCHES - 2 * margin_x
+    card_w = (total_w - 3 * gap_x) / 4
+    # tighter bottom bound to shrink height ~20%
+    total_card_h = 6.2 - cards_top
+    card_h = (total_card_h - gap_y) / 2
 
-    root_subtitle_box = slide.shapes.add_textbox(Inches(root_x), Inches(root_y + 0.4), Inches(root_w), Inches(0.18))
-    root_subtitle_paragraph = root_subtitle_box.text_frame.paragraphs[0]
-    root_subtitle_paragraph.alignment = PP_ALIGN.CENTER
-    root_subtitle_run = root_subtitle_paragraph.add_run()
-    root_subtitle_run.text = "Flexible support across staffing, operations, culture, and development"
-    root_subtitle_run.font.size = Pt(8)
-    root_subtitle_run.font.color.rgb = _rgb(TEXT_MUTED)
-
-    trunk = slide.shapes.add_shape(AUTO_SHAPE.RECTANGLE, Inches(6.64), Inches(1.88), Inches(0.03), Inches(0.36))
-    trunk.fill.solid()
-    trunk.fill.fore_color.rgb = _rgb(ACCENT_BLUE)
-    trunk.line.fill.background()
-
-    branch_y = 2.23
-    branch = slide.shapes.add_shape(AUTO_SHAPE.RECTANGLE, Inches(1.8), Inches(branch_y), Inches(9.7), Inches(0.03))
-    branch.fill.solid()
-    branch.fill.fore_color.rgb = _rgb(ACCENT_BLUE)
-    branch.line.fill.background()
-
-    card_y = 2.42
-    card_w = 2.8
-    card_h = 3.55
-    card_positions = [0.72, 3.9, 7.08, 10.26]
-    connector_centers = [x + (card_w / 2) for x in card_positions]
-    connector_height = card_y - (branch_y + 0.03)
+    name_h = 0.28
+    img_top_pad = 0.12
+    img_h = card_h - name_h - img_top_pad - 0.18
 
     for index, service in enumerate(SERVICES_CONTENT):
-        connector = slide.shapes.add_shape(
-            AUTO_SHAPE.RECTANGLE,
-            Inches(connector_centers[index] - 0.015),
-            Inches(branch_y + 0.03),
-            Inches(0.03),
-            Inches(connector_height),
-        )
-        connector.fill.solid()
-        connector.fill.fore_color.rgb = _rgb(ACCENT_BLUE)
-        connector.line.fill.background()
+        row = index // 4
+        col = index % 4
+        cx = margin_x + col * (card_w + gap_x)
+        cy = cards_top + row * (card_h + gap_y)
 
-        _add_service_card(
-            slide,
-            x=card_positions[index],
-            y=card_y,
-            w=card_w,
-            h=card_h,
-            category=str(service["category"]),
-            name=str(service["name"]),
-            description=str(service["description"]),
-            accent=accents[index % len(accents)],
-            image=str(service.get("image") or ""),
+        # Dark card background
+        card = slide.shapes.add_shape(
+            AUTO_SHAPE.ROUNDED_RECTANGLE,
+            Inches(cx), Inches(cy), Inches(card_w), Inches(card_h),
         )
+        card.fill.solid()
+        card.fill.fore_color.rgb = _rgb(PANEL_ALT)
+        card.line.fill.background()
+
+        # Logo image
+        img_bytes = _load_public_image_bytes(str(service.get("image") or ""))
+        if img_bytes:
+            image_w, image_h = _fit_image_within_box(
+                img_bytes,
+                box_w=card_w - 0.3,
+                box_h=img_h,
+                padding=0.08,
+            )
+            slide.shapes.add_picture(
+                BytesIO(img_bytes),
+                Inches(cx + (card_w - image_w) / 2),
+                Inches(cy + img_top_pad + (img_h - image_h) / 2),
+                Inches(image_w),
+                Inches(image_h),
+            )
+
+        # Service name
+        name_box = slide.shapes.add_textbox(
+            Inches(cx + 0.1),
+            Inches(cy + card_h - name_h - 0.05),
+            Inches(card_w - 0.2),
+            Inches(name_h),
+        )
+        name_paragraph = name_box.text_frame.paragraphs[0]
+        name_paragraph.alignment = PP_ALIGN.CENTER
+        name_run = name_paragraph.add_run()
+        name_run.text = str(service["name"])
+        name_run.font.size = Pt(12)
+        name_run.font.bold = True
+        name_run.font.color.rgb = _rgb(str(service.get("accent") or ACCENT_BLUE))
 
 
 def _add_sites_content(slide) -> None:
@@ -1412,201 +1258,109 @@ def _clean_asset_type(raw: Any) -> str:
     return text or str(raw or "-").strip()
 
 
-def _add_inventory_raw_table(
-    slide,
-    row_chunk: list[dict[str, Any]],
-    *,
-    x: float,
-    y: float,
-    w: float,
-    h: float,
-) -> None:
-    """Draw a styled 3-column table on the slide for the given row chunk."""
-    _, RGBColor, _, _, PP_ALIGN, Inches, Pt = _load_pptx_modules()
-
-    col_headers = ["MSP-Client", "Asset Type", "Device Count"]
-    # column width ratios within the available width
-    col_ratios = [0.38, 0.42, 0.20]
-    num_cols = len(col_headers)
-    num_rows = 1 + len(row_chunk)   # header + data
-
-    table = slide.shapes.add_table(
-        num_rows, num_cols,
-        Inches(x), Inches(y),
-        Inches(w), Inches(h),
-    ).table
-
-    # Set column widths
-    total_w_emu = int(Inches(w))
-    for col_idx, ratio in enumerate(col_ratios):
-        table.columns[col_idx].width = int(total_w_emu * ratio)
-
-    # Row height: distribute evenly
-    row_h_emu = int(Inches(h) / num_rows)
-    for row_idx in range(num_rows):
-        table.rows[row_idx].height = row_h_emu
-
-    def _set_cell(row_idx: int, col_idx: int, text: str, *, bold: bool = False,
-                  bg_hex: str | None = None, align=None, font_size: int = 9) -> None:
-        cell = table.cell(row_idx, col_idx)
-        cell.text = text
-        tf = cell.text_frame
-        tf.word_wrap = True
-        para = tf.paragraphs[0]
-        para.alignment = align or PP_ALIGN.LEFT
-        run = para.runs[0] if para.runs else para.add_run()
-        run.font.size = Pt(font_size)
-        run.font.bold = bold
-        run.font.color.rgb = _rgb(TEXT_PRIMARY)
-        fill = cell.fill
-        fill.solid()
-        if bg_hex:
-            fill.fore_color.rgb = _rgb(bg_hex)
-        else:
-            fill.fore_color.rgb = _rgb(PANEL_ALT)
-        # remove thick default border — make it subtle
-        for border in (cell._tc.tcPr,):
-            pass  # borders handled via table style
-
-    # Header row
-    for col_idx, hdr in enumerate(col_headers):
-        _set_cell(0, col_idx, hdr, bold=True, bg_hex=ACCENT_CORAL,
-                  align=PP_ALIGN.CENTER, font_size=9)
-
-    # Data rows
-    for row_idx, row in enumerate(row_chunk, start=1):
-        bg = PANEL_COLOR if row_idx % 2 == 0 else PANEL_ALT
-        msp_client = str(_get_inventory_value(row, "MSP-Client") or "-").strip()
-        asset_type = _clean_asset_type(_get_inventory_value(row, "Asset Type Name (Asset Type)"))
-        device_count = str(int(_to_number(_get_inventory_value(row, "Device Count"))))
-        _set_cell(row_idx, 0, msp_client, bg_hex=bg)
-        _set_cell(row_idx, 1, asset_type, bg_hex=bg)
-        _set_cell(row_idx, 2, device_count, bg_hex=bg, align=PP_ALIGN.CENTER)
-
-
 def _add_inventory_slide(
     slide,
     inventory_data: dict[str, Any] | None,
     *,
     distribution_chart: bytes | None,
-    row_chunk: list[dict[str, Any]],
-    is_first: bool = True,
 ) -> None:
-    _, _, _, MSO_VERTICAL_ANCHOR, PP_ALIGN, Inches, Pt = _load_pptx_modules()
+    _, _, AUTO_SHAPE, _, PP_ALIGN, Inches, Pt = _load_pptx_modules()
     inventory_total = _format_inventory_value(inventory_data)
     inventory_rows = _normalize_inventory_rows(inventory_data)
     distribution = _build_inventory_distribution(inventory_rows)
 
     _add_title(slide, "Inventory True-up")
 
-    if is_first:
-        # ── Slide 1: left = pie chart + metric cards, right = single table ──
-        _add_panel(slide, 0.62, 1.2, 5.95, 5.3, transparent=True)
+    # Subtitle
+    sub_box = slide.shapes.add_textbox(Inches(0.65), Inches(0.9), Inches(8.5), Inches(0.28))
+    sub_run = sub_box.text_frame.paragraphs[0].add_run()
+    sub_run.text = "A clear snapshot of your managed infrastructure"
+    sub_run.font.size = Pt(11)
+    sub_run.font.color.rgb = _rgb(TEXT_MUTED)
 
-        chart_title_box = slide.shapes.add_textbox(Inches(0.95), Inches(1.32), Inches(4.5), Inches(0.24))
-        chart_title_run = chart_title_box.text_frame.paragraphs[0].add_run()
-        chart_title_run.text = "Device Type Distribution"
-        chart_title_run.font.size = Pt(11)
-        chart_title_run.font.bold = True
-        chart_title_run.font.color.rgb = _rgb(TEXT_PRIMARY)
+    palette = [ACCENT_GREEN, ACCENT_TEAL, ACCENT_CORAL, ACCENT_GOLD, "8B5CF6", "EC4899", "14B8A6", "F97316"]
+    total_count = sum(distribution.values()) or 1
 
-        if distribution_chart:
-            slide.shapes.add_picture(BytesIO(distribution_chart), Inches(1.02), Inches(1.62), Inches(4.75), Inches(3.15))
-        else:
-            no_chart_box = slide.shapes.add_textbox(Inches(1.0), Inches(3.0), Inches(4.5), Inches(0.45))
-            no_chart_run = no_chart_box.text_frame.paragraphs[0].add_run()
-            no_chart_run.text = "No distribution data available."
-            no_chart_run.font.size = Pt(11)
-            no_chart_run.font.color.rgb = _rgb(TEXT_MUTED)
+    # items: (label, count_str, pct_str, accent)
+    items: list[tuple[str, str, str, str]] = [("Total Devices", inventory_total, "100%", ACCENT_BLUE)]
+    for i, (type_label, type_count) in enumerate(distribution.items()):
+        pct = f"{round(type_count / total_count * 100)}%"
+        items.append((type_label, str(type_count), pct, palette[i % len(palette)]))
 
-        # Metric tags below the chart: Total Devices + ALL device types in distribution
-        tag_items: list[tuple[str, str, str]] = [("Total Devices", inventory_total, ACCENT_BLUE)]
-        palette = [
-            ACCENT_GREEN,
-            ACCENT_TEAL,
-            ACCENT_CORAL,
-            ACCENT_GOLD,
-            ACCENT_BLUE,
-            "8B5CF6",
-            "EC4899",
-            "14B8A6",
-            "F97316",
-            "6366F1",
-            "B7D34B",
-        ]
-        for index, (type_label, type_count) in enumerate(distribution.items()):
-            tag_items.append((type_label, str(type_count), palette[index % len(palette)]))
+    # ── Upper section: pie chart centered ──
+    chart_w = 6.5
+    chart_h = 4.0
+    chart_x = (SLIDE_WIDTH_INCHES - chart_w) / 2
+    chart_y = 1.1
 
-        tag_x = 0.72
-        tag_y = 4.88
-        tag_w = 1.24
-        tag_h = 0.44
-        tag_gap_x = 0.08
-        tag_gap_y = 0.07
-        tag_columns = 4
-        for index, (label, value, accent) in enumerate(tag_items):
-            row_index = index // tag_columns
-            column_index = index % tag_columns
-            _add_compact_metric_card(
-                slide,
-                x=tag_x + column_index * (tag_w + tag_gap_x),
-                y=tag_y + row_index * (tag_h + tag_gap_y),
-                w=tag_w,
-                h=tag_h,
-                label=label,
-                value=value,
-                accent=accent,
-            )
-
-        # Single table on the right
-        _add_panel(slide, 6.78, 1.2, 6.0, 5.3, transparent=True)
-        table_label_box = slide.shapes.add_textbox(Inches(6.92), Inches(1.32), Inches(5.6), Inches(0.24))
-        table_label_run = table_label_box.text_frame.paragraphs[0].add_run()
-        table_label_run.text = "Raw Inventory Data"
-        table_label_run.font.size = Pt(11)
-        table_label_run.font.bold = True
-        table_label_run.font.color.rgb = _rgb(TEXT_PRIMARY)
-
-        avail_h = 6.18 - 1.62
-        row_h_each = 0.30
-        table_h = min(avail_h, (len(row_chunk) + 1) * row_h_each)
-        if row_chunk:
-            _add_inventory_raw_table(slide, row_chunk, x=6.85, y=1.62, w=5.85, h=table_h)
-        else:
-            empty_box = slide.shapes.add_textbox(Inches(7.2), Inches(3.6), Inches(5.0), Inches(0.4))
-            empty_run = empty_box.text_frame.paragraphs[0].add_run()
-            empty_run.text = "No inventory row data available."
-            empty_run.font.size = Pt(11)
-            empty_run.font.color.rgb = _rgb(TEXT_MUTED)
-
+    if distribution_chart:
+        slide.shapes.add_picture(BytesIO(distribution_chart), Inches(chart_x), Inches(chart_y), Inches(chart_w), Inches(chart_h))
     else:
-        # ── Continuation slides: two tables side-by-side spanning full slide ──
-        half = len(row_chunk) // 2
-        left_chunk = row_chunk[:half] if half > 0 else row_chunk
-        right_chunk = row_chunk[half:] if half > 0 else []
+        no_chart_box = slide.shapes.add_textbox(Inches(chart_x), Inches(2.8), Inches(chart_w), Inches(0.45))
+        no_chart_run = no_chart_box.text_frame.paragraphs[0].add_run()
+        no_chart_run.text = "No distribution data available."
+        no_chart_run.font.size = Pt(13)
+        no_chart_run.font.color.rgb = _rgb(TEXT_MUTED)
 
-        # Two panels side by side
-        _add_panel(slide, 0.42, 1.2, 6.35, 5.3, transparent=True)
-        _add_panel(slide, 6.88, 1.2, 6.35, 5.3, transparent=True)
+    # ── Bottom section: large metric cards ──
+    cards_y = chart_y + chart_h + 0.12
+    card_h = 6.55 - cards_y
+    card_margin = 0.32
+    card_gap = 0.18
+    total_cards_w = SLIDE_WIDTH_INCHES - 2 * card_margin
+    card_w = (total_cards_w - (len(items) - 1) * card_gap) / len(items)
 
-        # Left table label
-        lbl_left = slide.shapes.add_textbox(Inches(0.55), Inches(1.32), Inches(6.0), Inches(0.24))
-        lbl_left_run = lbl_left.text_frame.paragraphs[0].add_run()
-        lbl_left_run.text = "Raw Inventory Data (continued)"
-        lbl_left_run.font.size = Pt(11)
-        lbl_left_run.font.bold = True
-        lbl_left_run.font.color.rgb = _rgb(TEXT_PRIMARY)
+    for i, (label, count, pct, accent) in enumerate(items):
+        cx = card_margin + i * (card_w + card_gap)
 
-        avail_h = 6.18 - 1.62
-        row_h_each = 0.30
+        # card with colored border
+        card = slide.shapes.add_shape(
+            AUTO_SHAPE.ROUNDED_RECTANGLE, Inches(cx), Inches(cards_y), Inches(card_w), Inches(card_h),
+        )
+        card.fill.solid()
+        card.fill.fore_color.rgb = _rgb(PANEL_ALT)
+        card.line.color.rgb = _rgb(accent)
+        card.line.width = Pt(1.5)
 
-        if left_chunk:
-            left_h = min(avail_h, (len(left_chunk) + 1) * row_h_each)
-            _add_inventory_raw_table(slide, left_chunk, x=0.48, y=1.62, w=6.25, h=left_h)
+        # label (small caps, muted)
+        lbl_box = slide.shapes.add_textbox(Inches(cx + 0.12), Inches(cards_y + 0.16), Inches(card_w - 0.24), Inches(0.22))
+        lbl_para = lbl_box.text_frame.paragraphs[0]
+        lbl_para.alignment = PP_ALIGN.CENTER
+        lbl_run = lbl_para.add_run()
+        lbl_run.text = label.upper()
+        lbl_run.font.size = Pt(8.5)
+        lbl_run.font.bold = True
+        lbl_run.font.color.rgb = _rgb(TEXT_MUTED)
 
-        if right_chunk:
-            right_h = min(avail_h, (len(right_chunk) + 1) * row_h_each)
-            _add_inventory_raw_table(slide, right_chunk, x=6.92, y=1.62, w=6.25, h=right_h)
+        # large count
+        val_box = slide.shapes.add_textbox(Inches(cx + 0.1), Inches(cards_y + 0.38), Inches(card_w - 0.2), Inches(0.52))
+        val_para = val_box.text_frame.paragraphs[0]
+        val_para.alignment = PP_ALIGN.CENTER
+        val_run = val_para.add_run()
+        val_run.text = count
+        val_run.font.size = Pt(30)
+        val_run.font.bold = True
+        val_run.font.color.rgb = _rgb(TEXT_PRIMARY)
+
+        # percentage badge
+        pbadge_w = 0.58
+        pbadge_h = 0.24
+        pbadge_x = cx + (card_w - pbadge_w) / 2
+        pbadge_y = cards_y + card_h - pbadge_h - 0.14
+        pbadge = slide.shapes.add_shape(
+            AUTO_SHAPE.ROUNDED_RECTANGLE, Inches(pbadge_x), Inches(pbadge_y), Inches(pbadge_w), Inches(pbadge_h),
+        )
+        pbadge.fill.solid()
+        pbadge.fill.fore_color.rgb = _rgb(accent)
+        pbadge.line.fill.background()
+        pbadge_box = slide.shapes.add_textbox(Inches(pbadge_x), Inches(pbadge_y), Inches(pbadge_w), Inches(pbadge_h))
+        pbadge_para = pbadge_box.text_frame.paragraphs[0]
+        pbadge_para.alignment = PP_ALIGN.CENTER
+        pbadge_run = pbadge_para.add_run()
+        pbadge_run.text = pct
+        pbadge_run.font.size = Pt(8)
+        pbadge_run.font.bold = True
+        pbadge_run.font.color.rgb = _rgb(TEXT_PRIMARY)
 
 
 
@@ -1820,18 +1574,15 @@ def build_qbr_ppt(data_source: dict[str, Any], *, output_dir: Path | None = None
     _add_manual_table(recap_slide, title="Recap", rows_data=recap_rows)
     _add_footer(recap_slide, logo_bytes=logo_bytes, page_label=f"{slide_count:02d}")
 
-    for chunk_idx, chunk in enumerate(inventory_chunks):
-        inv_slide = presentation.slides.add_slide(presentation.slide_layouts[6])
-        slide_count += 1
-        _set_slide_background(inv_slide, logo_bytes=logo_bytes)
-        _add_inventory_slide(
-            inv_slide,
-            inventory_data,
-            distribution_chart=inventory_distribution_chart,
-            row_chunk=chunk,
-            is_first=(chunk_idx == 0),
-        )
-        _add_footer(inv_slide, logo_bytes=logo_bytes, page_label=f"{slide_count:02d}")
+    inv_slide = presentation.slides.add_slide(presentation.slide_layouts[6])
+    slide_count += 1
+    _set_slide_background(inv_slide, logo_bytes=logo_bytes)
+    _add_inventory_slide(
+        inv_slide,
+        inventory_data,
+        distribution_chart=inventory_distribution_chart,
+    )
+    _add_footer(inv_slide, logo_bytes=logo_bytes, page_label=f"{slide_count:02d}")
 
     sla_slide = presentation.slides.add_slide(presentation.slide_layouts[6])
     slide_count += 1
@@ -1962,7 +1713,6 @@ def build_qbr_ppt(data_source: dict[str, Any], *, output_dir: Path | None = None
                 font_size=18,
             )
         elif static_title == "Our Services":
-            _add_title(static_slide, static_title)
             _add_services_content(static_slide)
         elif static_title == "Your Dedicated Resources":
             _add_title(static_slide, static_title)
