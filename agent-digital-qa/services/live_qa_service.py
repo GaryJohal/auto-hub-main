@@ -373,33 +373,25 @@ def _save_result(ticket: dict, analysis: dict, status_lookup: dict[int, str] | N
     invalidate_cache()
 
 
-# ── In-memory cache for fast reads ───────────────────────────────────────────
-import time as _time
-_cache: dict = {}
-_cache_lock = Lock()
-_CACHE_TTL = 10  # seconds - cache results for 10 seconds
+# ── Redis-backed cache for fast reads (shared across workers) ────────────────
+from services import cache_service
+
+_CACHE_TTL = 15  # seconds - cache results for 15 seconds
 
 
 def _get_cached(key: str):
     """Get a cached value if still valid."""
-    with _cache_lock:
-        entry = _cache.get(key)
-        if entry and (_time.time() - entry["ts"]) < _CACHE_TTL:
-            return entry["data"]
-    return None
+    return cache_service.get(f"live:{key}")
 
 
 def _set_cached(key: str, data):
     """Set a cached value."""
-    with _cache_lock:
-        _cache[key] = {"data": data, "ts": _time.time()}
+    cache_service.set(f"live:{key}", data, _CACHE_TTL)
 
 
 def invalidate_cache():
-    """Clear the cache (call after writes)."""
-    global _cache
-    with _cache_lock:
-        _cache = {}
+    """Clear the live QA cache (call after writes)."""
+    cache_service.invalidate_pattern("live:*")
 
 
 # ── Load results ─────────────────────────────────────────────────────────────

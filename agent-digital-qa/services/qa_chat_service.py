@@ -89,7 +89,7 @@ def _get_audit_stats_by_period(days: int = 30) -> dict:
                         SUM(CASE WHEN percentage >= 80 AND percentage < 90 THEN 1 ELSE 0 END) AS good_count,
                         SUM(CASE WHEN percentage >= 70 AND percentage < 80 THEN 1 ELSE 0 END) AS fair_count,
                         SUM(CASE WHEN percentage < 70 THEN 1 ELSE 0 END) AS poor_count
-                    FROM ticket_qa_audits
+                    FROM ticket_audits
                     WHERE audited_at >= %s
                 """, (cutoff,))
                 stats = dict(cur.fetchone())
@@ -100,7 +100,7 @@ def _get_audit_stats_by_period(days: int = 30) -> dict:
                         DATE_TRUNC('week', audited_at) AS week,
                         COUNT(*) AS audit_count,
                         ROUND(AVG(percentage)::numeric, 1) AS avg_score
-                    FROM ticket_qa_audits
+                    FROM ticket_audits
                     WHERE audited_at >= %s
                     GROUP BY DATE_TRUNC('week', audited_at)
                     ORDER BY week DESC
@@ -135,7 +135,7 @@ def _get_parameter_analysis(days: int = 30) -> list[dict]:
                             AVG((value->>'score')::numeric) / NULLIF(AVG((value->>'max_score')::numeric), 0) * 100
                         , 1) AS score_percentage,
                         SUM(CASE WHEN (value->>'score')::numeric < (value->>'max_score')::numeric * 0.6 THEN 1 ELSE 0 END) AS fail_count
-                    FROM ticket_qa_audits,
+                    FROM ticket_audits,
                          jsonb_each(scores) AS s(key, value)
                     WHERE audited_at >= %s
                       AND value->>'na' IS DISTINCT FROM 'true'
@@ -170,7 +170,7 @@ def _get_engineer_performance(days: int = 30, limit: int = 20) -> list[dict]:
                         SUM(CASE WHEN percentage < 70 THEN 1 ELSE 0 END) AS poor_tickets,
                         SUM(CASE WHEN percentage >= 90 THEN 1 ELSE 0 END) AS excellent_tickets,
                         ROUND(STDDEV(percentage)::numeric, 1) AS consistency
-                    FROM ticket_qa_audits
+                    FROM ticket_audits
                     WHERE audited_at >= %s
                       AND technician IS NOT NULL
                       AND technician != ''
@@ -200,7 +200,7 @@ def _get_engineer_weak_areas(engineer_name: str, days: int = 30) -> list[dict]:
                         ROUND(AVG((value->>'score')::numeric)::numeric, 1) AS avg_score,
                         ROUND(AVG((value->>'max_score')::numeric)::numeric, 1) AS max_possible,
                         COUNT(*) AS occurrences
-                    FROM ticket_qa_audits,
+                    FROM ticket_audits,
                          jsonb_each(scores) AS s(key, value)
                     WHERE audited_at >= %s
                       AND (LOWER(technician) ILIKE %s OR agent_id::text = %s)
@@ -237,7 +237,7 @@ def _get_low_performers(days: int = 30, threshold: float = 75.0) -> list[dict]:
                             ROUND(MIN(percentage)::numeric, 1) AS min_score,
                             SUM(CASE WHEN percentage < 70 THEN 1 ELSE 0 END) AS poor_tickets,
                             ARRAY_AGG(DISTINCT client_name) FILTER (WHERE client_name IS NOT NULL) AS clients
-                        FROM ticket_qa_audits
+                        FROM ticket_audits
                         WHERE audited_at >= %s
                           AND technician IS NOT NULL
                           AND technician != ''
@@ -274,7 +274,7 @@ def _get_improvement_recommendations(days: int = 30) -> list[dict]:
                     SELECT 
                         rec AS recommendation,
                         COUNT(*) AS frequency
-                    FROM ticket_qa_audits,
+                    FROM ticket_audits,
                          jsonb_array_elements_text(recommendations) AS rec
                     WHERE audited_at >= %s
                     GROUP BY rec
@@ -421,7 +421,7 @@ def _get_recent_audits(limit: int = 10, days: int = 7) -> list[dict]:
                     SELECT id, ticket_id, ticket_title, client_name, technician,
                            percentage, grade, audited_at,
                            recommendations
-                    FROM ticket_qa_audits
+                    FROM ticket_audits
                     WHERE audited_at >= %s
                     ORDER BY audited_at DESC
                     LIMIT %s

@@ -6,7 +6,7 @@ const qaClient = createAgentClient('agent-digital-qa');
 /**
  * QA Chat Panel — Expert MSP QA Assistant
  * Features:
- * - Typing effect for responses
+ * - Instant response display with CSS fade-in (no JS typing loop)
  * - Rich markdown rendering (tables, headers, lists, code)
  * - Auto-scroll on new content
  * - Expanded/compact modes
@@ -16,17 +16,16 @@ export default function QAChatPanel({ isOpen, onClose }) {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
-  const [typingMessage, setTypingMessage] = useState(null); // For typing effect
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
-  const typingRef = useRef(null);
+  const bottomRef = useRef(null);
 
-  // Auto-scroll to bottom on new messages or typing
+  // Auto-scroll only when messages change (not on every render)
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    if (bottomRef.current) {
+      bottomRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }
-  }, [messages, loading, typingMessage]);
+  }, [messages, loading]);
 
   // Focus input when panel opens
   useEffect(() => {
@@ -34,37 +33,6 @@ export default function QAChatPanel({ isOpen, onClose }) {
       setTimeout(() => inputRef.current?.focus(), 200);
     }
   }, [isOpen]);
-
-  // Cleanup typing animation on unmount
-  useEffect(() => {
-    return () => {
-      if (typingRef.current) clearInterval(typingRef.current);
-    };
-  }, []);
-
-  // Typing effect function
-  const typeMessage = useCallback((fullText, onComplete) => {
-    if (typingRef.current) clearInterval(typingRef.current);
-    
-    let index = 0;
-    const chunkSize = 3; // Characters per tick
-    const speed = 15; // ms per tick
-    
-    setTypingMessage('');
-    
-    typingRef.current = setInterval(() => {
-      if (index < fullText.length) {
-        const nextIndex = Math.min(index + chunkSize, fullText.length);
-        setTypingMessage(fullText.slice(0, nextIndex));
-        index = nextIndex;
-      } else {
-        clearInterval(typingRef.current);
-        typingRef.current = null;
-        setTypingMessage(null);
-        onComplete(fullText);
-      }
-    }, speed);
-  }, []);
 
   const sendMessage = useCallback(async () => {
     const text = input.trim();
@@ -80,14 +48,9 @@ export default function QAChatPanel({ isOpen, onClose }) {
         messages: messages.map(m => ({ role: m.role, content: m.content })),
         message: text,
       });
-      
+
       setLoading(false);
-      
-      // Start typing effect
-      typeMessage(res.data.content, (fullText) => {
-        setMessages(prev => [...prev, { role: 'assistant', content: fullText }]);
-      });
-      
+      setMessages(prev => [...prev, { role: 'assistant', content: res.data.content, fresh: true }]);
     } catch (err) {
       console.error('Chat error:', err);
       setLoading(false);
@@ -96,7 +59,7 @@ export default function QAChatPanel({ isOpen, onClose }) {
         { role: 'assistant', content: '⚠️ I encountered an error processing your request. Please try again.' },
       ]);
     }
-  }, [input, loading, messages, typeMessage]);
+  }, [input, loading, messages]);
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -107,17 +70,6 @@ export default function QAChatPanel({ isOpen, onClose }) {
 
   const clearChat = () => {
     setMessages([]);
-    setTypingMessage(null);
-    if (typingRef.current) clearInterval(typingRef.current);
-  };
-
-  // Skip typing animation
-  const skipTyping = () => {
-    if (typingRef.current && typingMessage) {
-      clearInterval(typingRef.current);
-      typingRef.current = null;
-      // We need to get the full message - store it in a ref
-    }
   };
 
   const SUGGESTIONS = [
@@ -193,7 +145,7 @@ export default function QAChatPanel({ isOpen, onClose }) {
         {/* Messages */}
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-4 scroll-smooth">
           {/* Welcome state */}
-          {messages.length === 0 && !loading && !typingMessage && (
+          {messages.length === 0 && !loading && (
             <div className="flex flex-col items-center justify-center h-full text-center py-6">
               <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-500/20 to-blue-500/20 flex items-center justify-center mb-4 ring-1 ring-purple-500/20">
                 <svg className="w-7 h-7 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -223,7 +175,7 @@ export default function QAChatPanel({ isOpen, onClose }) {
             <ChatMessage key={i} message={msg} />
           ))}
 
-          {/* Typing indicator (while waiting for response) */}
+          {/* Thinking indicator (while waiting for backend response) */}
           {loading && (
             <div className="flex justify-start">
               <div className="max-w-[90%]">
@@ -240,18 +192,8 @@ export default function QAChatPanel({ isOpen, onClose }) {
             </div>
           )}
 
-          {/* Typing effect message */}
-          {typingMessage !== null && (
-            <div className="flex justify-start">
-              <div className="max-w-[90%]">
-                <MessageHeader />
-                <div className="px-4 py-3 rounded-2xl bg-white/[0.03] border border-white/5 rounded-tl-sm">
-                  <MessageContent content={typingMessage} />
-                  <span className="inline-block w-0.5 h-4 bg-purple-400 ml-0.5 animate-pulse" />
-                </div>
-              </div>
-            </div>
-          )}
+          {/* Scroll anchor */}
+          <div ref={bottomRef} />
         </div>
 
         {/* Input area */}
@@ -273,7 +215,7 @@ export default function QAChatPanel({ isOpen, onClose }) {
             />
             <button
               onClick={sendMessage}
-              disabled={!input.trim() || loading || typingMessage !== null}
+              disabled={!input.trim() || loading}
               className="p-3 rounded-xl bg-gradient-to-r from-purple-600 to-purple-500 hover:from-purple-500 hover:to-purple-400 text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed shrink-0 shadow-lg shadow-purple-500/20"
               aria-label="Send message"
             >
@@ -297,6 +239,11 @@ export default function QAChatPanel({ isOpen, onClose }) {
           }
         }
         .animate-popup-in { animation: popup-in 0.25s ease-out; }
+        @keyframes msg-fade-in {
+          from { opacity: 0; transform: translateY(6px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+        .animate-msg-in { animation: msg-fade-in 0.22s ease-out; }
       `}</style>
     </>
   );
@@ -308,7 +255,7 @@ function ChatMessage({ message }) {
   const isUser = message.role === 'user';
   
   return (
-    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
+    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} ${message.fresh ? 'animate-msg-in' : ''}`}>
       <div className={`max-w-[90%] ${isUser ? 'order-2' : ''}`}>
         {!isUser && <MessageHeader />}
         <div className={`px-4 py-3 rounded-2xl text-sm leading-relaxed ${

@@ -1,31 +1,23 @@
-import time
-from threading import Lock
 from typing import Optional
 
 from fastapi import APIRouter, Query
 
 from services.agents_service import get_agent, get_agent_name
 from services.storage_service import load_audits, load_halo_tickets, load_service_call_score, load_service_call_audits
+from services import cache_service
 
-# ── In-memory cache for fast reads ───────────────────────────────────────────
-_cache: dict = {}
-_cache_lock = Lock()
+# ── Redis-backed cache for fast reads (shared across workers) ────────────────
 _CACHE_TTL = 30  # seconds - cache results for 30 seconds
 
 
 def _get_cached(key: str):
     """Get a cached value if still valid."""
-    with _cache_lock:
-        entry = _cache.get(key)
-        if entry and (time.time() - entry["ts"]) < _CACHE_TTL:
-            return entry["data"]
-    return None
+    return cache_service.get(f"dashboard:{key}")
 
 
 def _set_cached(key: str, data):
     """Set a cached value."""
-    with _cache_lock:
-        _cache[key] = {"data": data, "ts": time.time()}
+    cache_service.set(f"dashboard:{key}", data, _CACHE_TTL)
 
 
 def _grade_distribution(audits: list) -> dict:

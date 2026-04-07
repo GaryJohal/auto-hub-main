@@ -20,6 +20,21 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+  redis:
+    image: redis:7-alpine
+    container_name: agent_redis
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    networks:
+      - agent-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
 
   caddy:
     image: caddy:2-alpine
@@ -49,6 +64,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
 
   agent-authentication:
     build:
@@ -63,6 +80,8 @@ services:
       - agent-net
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   automation-hub-service:
@@ -84,6 +103,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
 
   agent-client-analyzer:
     build:
@@ -103,6 +124,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
 
   agent-project-manager:
     build:
@@ -115,6 +138,8 @@ services:
       - agent-net
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   agent-digital-qbr:
@@ -137,6 +162,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
 
   agent-digital-qa:
     build:
@@ -145,12 +172,16 @@ services:
     container_name: agent_digital_qa_service
     env_file:
       - ./agent-digital-qa/.env
+    environment:
+      - REDIS_URL=redis://redis:6379/0
     ports:
       - "8003:8003"
     networks:
       - agent-net
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   agent-data-embedder:
