@@ -8,10 +8,7 @@ http://localhost {
     handle /webhook/* {
         reverse_proxy agent-digital-qa:8003
     }
-    handle /api/webhook {
-        reverse_proxy agent-data-embedder:8004
-    }
-    handle /rag/* {
+    handle /agent-data-embedder-api/* {
         reverse_proxy agent-data-embedder:8004
     }
     handle /api/* {
@@ -32,10 +29,7 @@ autohub.itbd.dev {
     handle /webhook/* {
         reverse_proxy agent-digital-qa:8003
     }
-    handle /api/webhook {
-        reverse_proxy agent-data-embedder:8004
-    }
-    handle /rag/* {
+    handle /agent-data-embedder-api/* {
         reverse_proxy agent-data-embedder:8004
     }
     handle /api/* {

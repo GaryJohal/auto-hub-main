@@ -17,7 +17,7 @@ from services.vector_db.vector_store import get_pinecone_index, upsert_chunk_rec
 
 load_dotenv()
 
-router = APIRouter(prefix="/api", tags=["webhook"])
+router = APIRouter(prefix="/agent-data-embedder-api", tags=["webhook"])
 cwd = os.getcwd()
 
 class Ticket(BaseModel):

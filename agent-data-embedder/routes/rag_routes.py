@@ -13,7 +13,7 @@ from services.vector_db.vector_store import (
     get_tickets_index,
 )
 
-router = APIRouter(prefix="/rag", tags=["RAG"])
+router = APIRouter(prefix="/agent-data-embedder-api/rag", tags=["RAG"])
 
 # Lazy-initialised index handles
 _kb_index = None
