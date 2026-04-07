@@ -163,6 +163,7 @@ export default function LiveQAPage() {
   const [expandedTicket, setExpandedTicket] = useState(null);
   const [lastRunResult, setLastRunResult] = useState(null);
   const pollRef = useRef(null);
+  const autoRunRef = useRef(false); // prevent double auto-run
 
   const fetchData = useCallback(async (silent = false) => {
     try {
@@ -179,11 +180,27 @@ export default function LiveQAPage() {
       setStats(statsRes.data);
       setTickets(ticketsRes.data);
       setBoards(boardsRes.data);
+
+      // Auto-run analysis if no data and not already analysing
+      const total = statsRes.data?.total_tickets ?? 0;
+      const lastAt = statsRes.data?.last_analysis_at;
+      const isStale = !lastAt || (() => {
+        try {
+          const age = Date.now() - new Date(lastAt).getTime();
+          return age > 10 * 60 * 1000; // > 10 minutes
+        } catch { return true; }
+      })();
+
+      if ((total === 0 || isStale) && !analysing && !autoRunRef.current) {
+        autoRunRef.current = true;
+        runAnalysis(true); // silent auto-run
+      }
     } catch (err) {
       console.error('Failed to load live QA data:', err);
     } finally {
       setLoading(false);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedBoard, selectedHealth]);
 
   // Initial load + polling
@@ -193,42 +210,43 @@ export default function LiveQAPage() {
     return () => clearInterval(pollRef.current);
   }, [fetchData]);
 
-  const runAnalysis = async () => {
+  const runAnalysis = async (silent = false) => {
+    if (analysing) return;
     setAnalysing(true);
-    setLastRunResult(null);
+    if (!silent) setLastRunResult(null);
     try {
       const res = await qaClient.post('/live-qa/analyse');
       if (res.data?.status === 'already_running') {
-        setLastRunResult({ status: 'info', message: 'Analysis is already running in the background. Results will appear automatically.' });
-        return;
+        if (!silent) setLastRunResult({ status: 'info', message: 'Analysis is already running in the background. Results will appear automatically.' });
+        // Still poll so we pick up results when done
+      } else if (!silent) {
+        setLastRunResult({ status: 'accepted', message: 'Analysis started. Tickets will update as they are processed.' });
       }
-      // Analysis is now running in background — show accepted status
-      setLastRunResult({ status: 'accepted', message: 'Analysis started. Tickets will update as they are processed.' });
-      // Poll for completion
+      // Poll for completion every 5s
       const pollStatus = setInterval(async () => {
         try {
           const statusRes = await qaClient.get('/live-qa/analyse/status');
           if (!statusRes.data.running) {
             clearInterval(pollStatus);
             setAnalysing(false);
+            autoRunRef.current = false;
             const result = statusRes.data.last_result;
-            if (result) {
-              setLastRunResult(result);
-            }
-            await fetchData();
-          } else {
-            // Refresh data while analysis runs to show progressive results
+            if (result && !silent) setLastRunResult(result);
             await fetchData(true);
+          } else {
+            await fetchData(true); // show progressive results
           }
         } catch {
           clearInterval(pollStatus);
           setAnalysing(false);
+          autoRunRef.current = false;
         }
       }, 5000);
     } catch (err) {
       console.error('Live analysis failed:', err);
-      setLastRunResult({ status: 'error', error: String(err) });
+      if (!silent) setLastRunResult({ status: 'error', error: String(err) });
       setAnalysing(false);
+      autoRunRef.current = false;
     }
   };
 
@@ -272,18 +290,16 @@ export default function LiveQAPage() {
         )}
       </div>
 
-      {/* Run analysis button */}
-      {user?.isSuperadmin && (
-        <button onClick={runAnalysis} disabled={analysing}
-          className="px-4 py-2 rounded-lg bg-brand/90 hover:bg-brand text-white text-sm font-semibold transition-colors flex items-center gap-2 disabled:opacity-50"
-        >
-          {analysing ? (
-            <><span className="animate-spin inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full" /> Analysing...</>
-          ) : (
-            <><svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg> Run Live Analysis</>
-          )}
-        </button>
-      )}
+      {/* Run analysis button — visible to all users */}
+      <button onClick={() => runAnalysis(false)} disabled={analysing}
+        className="px-4 py-2 rounded-lg bg-brand/90 hover:bg-brand text-white text-sm font-semibold transition-colors flex items-center gap-2 disabled:opacity-50"
+      >
+        {analysing ? (
+          <><span className="animate-spin inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full" /> Analysing...</>
+        ) : (
+          <><svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg> Run Live Analysis</>
+        )}
+      </button>
 
 
     </>
@@ -440,9 +456,13 @@ export default function LiveQAPage() {
           {filteredTickets.length === 0 ? (
             <div className="glass-panel p-16 text-center">
               <div className="flex justify-center mb-4">
-                <svg className="w-12 h-12 text-text-secondary/40" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-                </svg>
+                {analysing ? (
+                  <span className="animate-spin inline-block w-12 h-12 border-4 border-brand/30 border-t-brand rounded-full" />
+                ) : (
+                  <svg className="w-12 h-12 text-text-secondary/40" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                  </svg>
+                )}
               </div>
               {selectedCategory ? (
                 <>
@@ -450,17 +470,22 @@ export default function LiveQAPage() {
                   <p className="text-text-secondary text-sm mb-6">Try clearing the category filter to see all tickets.</p>
                   <button onClick={() => setSelectedCategory(null)} className="px-6 py-3 rounded-xl glass-panel text-text-primary font-semibold transition-colors hover:bg-white/10">Clear Filter</button>
                 </>
+              ) : analysing ? (
+                <>
+                  <p className="text-text-primary text-lg font-semibold mb-2">Scanning open tickets…</p>
+                  <p className="text-text-secondary text-sm">Fetching and analysing tickets from HaloPSA. This takes 1–2 minutes.</p>
+                </>
               ) : (
                 <>
                   <p className="text-text-primary text-lg font-semibold mb-2">No live tickets analysed yet</p>
                   <p className="text-text-secondary text-sm mb-6">
                     {boards.some(b => b.is_enabled)
                       ? 'Click "Run Live Analysis" to scan open tickets on enabled boards.'
-                      : 'No boards are enabled. Configure boards in settings first.'
+                      : 'No boards are enabled. Configure boards in Live QA Settings first.'
                     }
                   </p>
-                  {user?.isSuperadmin && boards.some(b => b.is_enabled) && (
-                    <button onClick={runAnalysis} disabled={analysing}
+                  {boards.some(b => b.is_enabled) && (
+                    <button onClick={() => runAnalysis(false)} disabled={analysing}
                       className="px-6 py-3 rounded-xl bg-brand/90 hover:bg-brand text-white font-semibold transition-colors"
                     >Run Live Analysis</button>
                   )}

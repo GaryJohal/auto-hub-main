@@ -31,12 +31,21 @@ logger = logging.getLogger("live_qa")
 
 router = APIRouter(prefix="/live-qa")
 
-# ── Background analysis state ──────────────────────────────────────────────
-_analysis_state = {
-    "running": False,
-    "last_result": None,
-    "started_at": None,
-}
+# ── Background analysis state — stored in Redis so all workers share it ────
+# Falls back to in-process dict if Redis is unavailable
+
+from services import cache_service as _cs
+
+_LOCAL_STATE = {"running": False, "last_result": None, "started_at": None}
+
+def _get_state() -> dict:
+    s = _cs.get("live_qa:analysis_state")
+    return s if s else _LOCAL_STATE
+
+def _set_state(state: dict):
+    global _LOCAL_STATE
+    _LOCAL_STATE = state
+    _cs.set("live_qa:analysis_state", state, ttl=3600)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -46,8 +55,33 @@ _analysis_state = {
 
 @router.get("/dashboard")
 def live_qa_dashboard(board: Optional[str] = Query(default=None)):
-    """Return aggregate stats for the live QA dashboard."""
-    return get_live_dashboard_stats(board=board)
+    """Return aggregate stats for the live QA dashboard.
+    Auto-triggers a background analysis if data is stale (>10 min old or never run).
+    """
+    stats = get_live_dashboard_stats(board=board)
+
+    # Auto-trigger analysis if: no data at all, OR last scan was >10 minutes ago
+    state = _get_state()
+    if not state["running"]:
+        needs_refresh = False
+        if stats.get("total_tickets", 0) == 0:
+            needs_refresh = True
+        elif stats.get("last_analysis_at"):
+            try:
+                from datetime import datetime, timezone, timedelta
+                last = datetime.fromisoformat(stats["last_analysis_at"].replace("Z", "+00:00"))
+                age = datetime.now(timezone.utc) - last
+                if age > timedelta(minutes=10):
+                    needs_refresh = True
+            except Exception:
+                pass
+
+        if needs_refresh:
+            import asyncio
+            loop = asyncio.get_event_loop()
+            loop.create_task(_background_analysis())
+
+    return stats
 
 
 @router.get("/tickets")
@@ -59,53 +93,60 @@ def live_qa_tickets(
     return load_live_results(board=board, health=health)
 
 
+async def _background_analysis():
+    """Shared background analysis task — safe to call from any worker."""
+    state = _get_state()
+    if state["running"]:
+        return  # Another worker already running
+
+    new_state = {"running": True, "started_at": datetime.now(timezone.utc).isoformat(), "last_result": None}
+    _set_state(new_state)
+    try:
+        result = await run_live_analysis()
+        new_state["last_result"] = result
+    except Exception as exc:
+        logger.error(f"Background analysis failed: {exc}")
+        new_state["last_result"] = {
+            "status": "error",
+            "error": str(exc),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+    finally:
+        new_state["running"] = False
+        _set_state(new_state)
+
+
 @router.post("/analyse")
 async def trigger_live_analysis():
     """
     Trigger a live QA analysis run in the background.
     Returns immediately with accepted status. Poll /analyse/status for results.
     """
-    if _analysis_state["running"]:
+    state = _get_state()
+    if state["running"]:
         return {
             "status": "already_running",
             "message": "Analysis is already in progress",
-            "started_at": _analysis_state["started_at"],
+            "started_at": state["started_at"],
         }
 
-    _analysis_state["running"] = True
-    _analysis_state["started_at"] = datetime.now(timezone.utc).isoformat()
-    _analysis_state["last_result"] = None
-
-    async def _run():
-        try:
-            result = await run_live_analysis()
-            _analysis_state["last_result"] = result
-        except Exception as exc:
-            logger.error(f"Background analysis failed: {exc}")
-            _analysis_state["last_result"] = {
-                "status": "error",
-                "error": str(exc),
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-            }
-        finally:
-            _analysis_state["running"] = False
-
-    asyncio.create_task(_run())
+    asyncio.create_task(_background_analysis())
 
     return {
         "status": "accepted",
         "message": "Analysis started in background",
-        "started_at": _analysis_state["started_at"],
+        "started_at": datetime.now(timezone.utc).isoformat(),
     }
 
 
 @router.get("/analyse/status")
 def get_analysis_status():
     """Return the current analysis run status."""
+    state = _get_state()
     return {
-        "running": _analysis_state["running"],
-        "started_at": _analysis_state["started_at"],
-        "last_result": _analysis_state["last_result"],
+        "running": state["running"],
+        "started_at": state["started_at"],
+        "last_result": state["last_result"],
     }
 
 

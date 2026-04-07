@@ -602,16 +602,19 @@ async def run_live_analysis() -> dict:
 
 
 def _cleanup_stale_results(enabled_boards: list[dict]) -> None:
-    """Remove live QA results for boards that are no longer enabled."""
+    """Remove live QA results for tickets on boards that are no longer enabled.
+    Only runs if there are enabled boards — never wipes all data."""
+    if not enabled_boards:
+        return  # Nothing to clean up — don't delete everything
+
     enabled_names = {b["board_name"] for b in enabled_boards}
     with get_db() as conn:
         with conn.cursor() as cur:
-            if enabled_names:
-                placeholders = ", ".join(["%s"] * len(enabled_names))
-                cur.execute(
-                    f"DELETE FROM live_qa_results WHERE team NOT IN ({placeholders})",
-                    list(enabled_names),
-                )
+            placeholders = ", ".join(["%s"] * len(enabled_names))
+            cur.execute(
+                f"DELETE FROM live_qa_results WHERE team NOT IN ({placeholders})",
+                list(enabled_names),
+            )
 
 
 def clear_live_results() -> int:
