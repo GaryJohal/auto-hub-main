@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { createAgentClient } from '@/lib/apiClient';
@@ -87,6 +87,7 @@ export default function QBRIMSGenerateQBRPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
+  const cancelPollRef = useRef(false);
 
   const yearOptions = useMemo(
     () => Array.from({ length: 5 }, (_, index) => currentYear - index),
@@ -132,9 +133,12 @@ export default function QBRIMSGenerateQBRPage() {
     setResult(null);
   }, [deckType, selectedYear, selectedQuarter, selectedMonth]);
 
+  useEffect(() => () => { cancelPollRef.current = true; }, []);
+
   const handleSubmit = useCallback(async () => {
     if (!client) return;
 
+    cancelPollRef.current = false;
     setSubmitting(true);
     setError('');
     setResult(null);
@@ -151,7 +155,31 @@ export default function QBRIMSGenerateQBRPage() {
         payload.quarter = selectedQuarter;
       }
       const response = await qbrClient.post('/sharepoint/generate-qbr-assets', payload);
-      setResult(response?.data || null);
+      const initData = response?.data;
+      const genId = initData?.generationId;
+      if (!genId) {
+        setError(`Unable to start ${deckType} deck generation. Please try again.`);
+        return;
+      }
+      for (let attempt = 0; attempt < 120; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 10000));
+        if (cancelPollRef.current) return;
+        const pollResp = await qbrClient.get(`/gamma/generations/${genId}`);
+        const status = String(pollResp?.data?.status || '').toLowerCase();
+        if (status === 'completed' || status === 'done') {
+          setResult({ ...initData, generationComplete: true });
+          return;
+        }
+        if (status === 'failed' || status === 'error') {
+          setError(pollResp?.data?.last_error || `${deckType} deck generation failed. Please try again.`);
+          return;
+        }
+        if (status === 'timeout') {
+          setError(`${deckType} deck generation timed out. Please try again.`);
+          return;
+        }
+      }
+      setError('Generation is taking longer than expected. Please try again or check SharePoint directly.');
     } catch (apiError) {
       setError(extractErrorMessage(apiError, `Unable to generate the ${deckType} deck.`));
     } finally {
@@ -281,7 +309,7 @@ export default function QBRIMSGenerateQBRPage() {
             {submitting ? (
               <>
                 <Loader2 size={14} className="animate-spin" />
-                Generating Deck...
+                Generating...
               </>
             ) : (
               `Generate ${deckType}`
@@ -291,7 +319,7 @@ export default function QBRIMSGenerateQBRPage() {
 
         {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
 
-        {result?.deck && (
+        {result?.generationComplete && (
           <section className="mt-6 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-5">
             <h2 className="text-lg font-semibold text-emerald-300">
               {result?.request?.deck_type || deckType} Deck Generated

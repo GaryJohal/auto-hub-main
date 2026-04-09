@@ -332,10 +332,10 @@ export default function QBRMDEGenerateQBRPage() {
             {submitting ? (
               <>
                 <Loader2 size={14} className="animate-spin" />
-                Generating Deck...
+                Generating...
               </>
             ) : (
-              'Generate QBR'
+              `Generate ${deckType}`
             )}
           </button>
         </div>

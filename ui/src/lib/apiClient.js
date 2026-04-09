@@ -13,7 +13,7 @@ import axios from 'axios';
 
 const baseClient = axios.create({
   baseURL: '',
-  timeout: 100000,
+  timeout: 900000,
   headers: {
     'Content-Type': 'application/json',
   }

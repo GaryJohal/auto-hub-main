@@ -15,8 +15,16 @@ from pydantic import BaseModel, Field
 from routes.haloPSA_route import DateWindow, inventory_count, priority_sla_tickets, team_wise_tickets
 from routes.teamGPS_route import fetch_scorecard as fetch_teamgps_scorecard
 from routes.teamGPS_route import fetch_csat as fetch_teamgps_csat
-from services.qbr_deck.builder import OUTPUT_ROOT, build_qbr_ppt
+from services.qbr_deck.builder import OUTPUT_ROOT
 from services.qbr_deck.mde_phase1_builder import build_mde_phase1_ppt
+from services.gamma_service import (
+    generate_gamma_prompt,
+    submit_to_gamma,
+    poll_gamma_generation,
+    store_generation,
+    get_gamma_api_key,
+    _extract_pptx_url,
+)
 
 router = APIRouter()
 
@@ -693,9 +701,67 @@ async def upload_generated_deck_to_sharepoint(
     }
 
 
+async def _upload_gamma_pptx_to_sharepoint(
+    generation_data: dict[str, Any],
+    *,
+    deck_type: str,
+    client_name: str,
+) -> None:
+    """
+    Called by the background poller when Gamma finishes.
+    Downloads the PPTX from Gamma's export URL and uploads it to SharePoint.
+    """
+    pptx_url = _extract_pptx_url(generation_data)
+    if not pptx_url:
+        return  # No download URL available in the response
+
+    try:
+        async with httpx.AsyncClient(timeout=120.0, follow_redirects=True) as client:
+            resp = await client.get(pptx_url)
+        resp.raise_for_status()
+        pptx_bytes = resp.content
+    except Exception:
+        return  # Non-fatal — generation data is still stored in the state dict
+
+    # Re-authenticate and re-resolve drive for the upload
+    try:
+        sp_token = await sharepoint_auth()
+        site = await filter_sp_site(sp_token)
+        site_id = site.get("id")
+        if not site_id:
+            return
+        sp_list = await filter_list(sp_token, site_id)
+        list_id = sp_list.get("id")
+        if not list_id:
+            return
+        drive = await det_drive(sp_token, site_id, list_id)
+        drive_id = drive.get("id")
+        if not drive_id:
+            return
+    except Exception:
+        return
+
+    # Write bytes to a temp path then upload
+    tmp_path = Path("/tmp") / f"{_sanitize_path_component(client_name)}-gamma-deck.pptx"
+    tmp_path.write_bytes(pptx_bytes)
+    try:
+        await upload_generated_deck_to_sharepoint(
+            sp_token,
+            drive_id,
+            deck_type=deck_type,
+            client_name=client_name,
+            deck_path=tmp_path,
+        )
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
 @router.post("/sharepoint/generate-qbr-assets")
 async def generate_qbr_assets(body: SharePointGenerateRequest):
     period = _resolve_generation_period(body)
+    report_window: DateWindow = period["window"]
+
+    # --- SharePoint: authenticate, resolve drive, list report folder ---
     access_token = await sharepoint_auth(force_refresh=body.force_refresh_auth)
     site = await filter_sp_site(access_token)
     site_id = site.get("id")
@@ -731,15 +797,16 @@ async def generate_qbr_assets(body: SharePointGenerateRequest):
             f"No matching patch PDF or backup XLSX files were found in '{report_folder_path}'. Continuing with Halo data only."
         )
 
+    # --- Extract patch / backup data from downloaded files ---
     target_dir = DOWNLOADS_ROOT / _sanitize_path_component(body.client_name) / str(period["download_folder_key"])
     pdf_path = _find_downloaded_file(target_dir, _match_patch_report_name)
     excel_path = _find_downloaded_file(target_dir, _match_backup_report_name)
 
     from routes.data_extraction_route import do_extract_patch_management, do_extract_backup_report
-    
+
     patch_data = None
     backup_insights = None
-    
+
     if pdf_path and pdf_path.exists():
         try:
             patch_data = await do_extract_patch_management(pdf_path)
@@ -752,7 +819,7 @@ async def generate_qbr_assets(body: SharePointGenerateRequest):
         except Exception as e:
             backup_insights = {"error": str(e)}
 
-    report_window: DateWindow = period["window"]
+    # --- HaloPSA ticket data ---
     priority_payload, team_payload = await asyncio.gather(
         priority_sla_tickets(
             body.client_name,
@@ -787,36 +854,61 @@ async def generate_qbr_assets(body: SharePointGenerateRequest):
 
     priority_rows = _normalize_rows(priority_payload)
     team_rows = _normalize_rows(team_payload)
-    deck = build_qbr_ppt(
+
+    # --- Generate Gamma prompt via OpenAI ---
+    data_payload = {
+        "client_name": body.client_name,
+        "deck_type": period["deck_type"],
+        "review_title": period["review_title"],
+        "review_period_label": period["review_period_label"],
+        "current_range_label": f"{report_window.current_start.isoformat()} to {report_window.current_end_inclusive.isoformat()}",
+        "previous_range_label": f"{report_window.previous_start.isoformat()} to {report_window.previous_end_inclusive.isoformat()}",
+        "priority_rows": priority_rows,
+        "team_rows": team_rows,
+        "inventory_data": inventory_payload,
+        "patch_data": patch_data,
+        "backup_insights": backup_insights,
+        "csat_reviews": [],
+        "teamgps_records": [],
+    }
+    gamma_prompt = await generate_gamma_prompt(data_payload)
+
+    # --- Submit to Gamma and get generationId immediately ---
+    gamma_api_key = get_gamma_api_key()
+    generation_id = await submit_to_gamma(gamma_prompt, gamma_api_key)
+
+    # Store generation state (deck_type and client_name needed for background upload)
+    store_generation(
+        generation_id,
         {
             "client_name": body.client_name,
-            "deck_type": period["deck_type"],
-            "review_title": period["review_title"],
             "review_period_label": period["review_period_label"],
-            "period_slug": period["period_slug"],
-            "year": body.year,
-            "quarter": period["quarter"],
-            "month": period["month"],
-            "current_range_label": f"{report_window.current_start.isoformat()} to {report_window.current_end_inclusive.isoformat()}",
-            "previous_range_label": f"{report_window.previous_start.isoformat()} to {report_window.previous_end_inclusive.isoformat()}",
-            "priority_rows": priority_rows,
-            "team_rows": team_rows,
-            "inventory_data": inventory_payload,
-            "patch_data": patch_data,
-            "backup_insights": backup_insights,
-        }
-    )
-    deck_path = Path(str(deck.get("saved_to") or "")).resolve()
-    uploaded_deck = await upload_generated_deck_to_sharepoint(
-        access_token,
-        drive_id,
-        deck_type=str(period["deck_type"]),
-        client_name=body.client_name,
-        deck_path=deck_path,
+            "deck_type": period["deck_type"],
+            "source": "sharepoint",
+        },
     )
 
+    # Background task: poll Gamma every minute → on completion, upload PPTX to SharePoint
+    deck_type_for_bg = str(period["deck_type"])
+    client_name_for_bg = body.client_name
+
+    async def _on_gamma_complete(generation_data: dict[str, Any]) -> None:
+        await _upload_gamma_pptx_to_sharepoint(
+            generation_data,
+            deck_type=deck_type_for_bg,
+            client_name=client_name_for_bg,
+        )
+
+    asyncio.create_task(poll_gamma_generation(generation_id, gamma_api_key, on_complete=_on_gamma_complete))
+
     return {
-        "message": "SharePoint reports downloaded, analyzed, deck generated, and uploaded successfully",
+        "message": (
+            "SharePoint reports downloaded and analyzed. "
+            "Gamma deck generation started — the PPTX will be uploaded to SharePoint automatically when ready. "
+            "Poll GET /gamma/generations/{generationId} for status."
+        ),
+        "generationId": generation_id,
+        "status": "processing",
         "request": {
             "client_name": body.client_name,
             "deck_type": period["deck_type"],
@@ -831,11 +923,6 @@ async def generate_qbr_assets(body: SharePointGenerateRequest):
             "name": site.get("displayName") or site.get("name"),
             "web_url": site.get("webUrl"),
         },
-        "list": {
-            "id": list_id,
-            "name": sharepoint_list.get("displayName") or sharepoint_list.get("name"),
-            "web_url": sharepoint_list.get("webUrl"),
-        },
         "drive": {
             "id": drive_id,
             "name": drive.get("name"),
@@ -849,7 +936,6 @@ async def generate_qbr_assets(body: SharePointGenerateRequest):
         "sharepoint_report_warnings": sharepoint_report_warnings,
         "patch_data": patch_data,
         "backup_insights": backup_insights,
-        "uploaded_deck": uploaded_deck,
         "halo_data": {
             "priority_rows": priority_rows,
             "team_rows": team_rows,
@@ -862,7 +948,6 @@ async def generate_qbr_assets(body: SharePointGenerateRequest):
                 "previous_end": report_window.previous_end_inclusive.isoformat(),
             },
         },
-        "deck": deck,
     }
 
 
