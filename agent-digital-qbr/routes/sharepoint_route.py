@@ -871,7 +871,7 @@ async def generate_qbr_assets(body: SharePointGenerateRequest):
         "csat_reviews": [],
         "teamgps_records": [],
     }
-    gamma_prompt = await generate_gamma_prompt(data_payload)
+    gamma_prompt = generate_gamma_prompt(data_payload)
 
     # --- Submit to Gamma and get generationId immediately ---
     gamma_api_key = get_gamma_api_key()

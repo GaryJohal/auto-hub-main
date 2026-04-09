@@ -6,7 +6,6 @@ from typing import Any, Callable, Coroutine
 
 import httpx
 from fastapi import HTTPException
-from openai import AsyncOpenAI
 
 GAMMA_API_BASE = "https://public-api.gamma.app/v1.0"
 GAMMA_THEME_ID = "89pgnqjdk262yiv"
@@ -24,14 +23,134 @@ def get_gamma_api_key() -> str:
     return value
 
 
-async def generate_gamma_prompt(data: dict[str, Any]) -> str:
-    """Use OpenAI to produce a rich, section-structured prompt for Gamma."""
-    openai_key = os.getenv("OPENAI_API_KEY")
-    if not openai_key:
-        raise HTTPException(status_code=500, detail="Missing required environment variable: OPENAI_API_KEY")
+def generate_gamma_prompt(data: dict[str, Any]) -> str:
+    """Combine the static slide-structure prompt with the live client data block for Gamma."""
+    gamma_prompt = """
+        Create a 12-slide executive business review presentation with a modern, clean, and professional design.
 
-    model = os.getenv("OPENAI_VISION_MODEL", "gpt-4o")
-    openai_client = AsyncOpenAI(api_key=openai_key)
+        THEME & DESIGN GUIDELINES:
+
+        * Use a minimal, corporate design with a consistent color palette (dark blue, white, and subtle accent color like teal or purple)
+        * Use clean sans-serif fonts with strong hierarchy (bold headings, clear subtext)
+        * Include subtle icons, data visualizations, and whitespace for readability
+        * Prefer visual storytelling over text-heavy slides
+        * Use charts (bar, donut, line, pie) wherever applicable
+        * Maintain consistent layout, spacing, and alignment across all slides
+        * Use KPI tiles, icons, and highlights to emphasize key metrics
+        * Slides should look premium, modern, and client-facing
+
+        STRUCTURE (FOLLOW THIS ORDER WHERE DATA IS AVAILABLE):
+
+        SLIDE 1 - COVER
+
+        * Display client name and report type (QBR/MBR) prominently
+        * Include subtitle (time period or reporting month)
+        * Minimal and visually appealing layout
+
+        SLIDE 2 - AGENDA
+
+        * Bullet list of:
+        Recap
+        Inventory True-up
+        SLA Metrics
+        Team-wise Ticket Volume
+        Patch Compliance
+        Backup Compliance
+        Todos
+        Risk Radar
+        Action Plan
+        Next Steps
+        Questions
+        Thank You
+
+        SLIDE 3 - INVENTORY TRUE-UP
+
+        * Show total device count
+        * Breakdown by type (workstations, servers, network, others)
+        * Highlight changes vs previous period
+        * Use KPI tiles + distribution chart
+
+        SLIDE 4 - SLA METRICS
+
+        * Show SLA compliance by priority (Critical, High, Medium, Low)
+        * Compare current vs previous period
+        * Highlight breaches and trends
+        * Use comparison chart or table
+
+        SLIDE 5 - TEAM-WISE TICKET VOLUME
+
+        * Show ticket count by team/agent
+        * Include open vs closed tickets
+        * Highlight busiest teams
+        * Use bar chart
+
+        SLIDE 6 - PATCH COMPLIANCE
+
+        * Show fully patched vs pending/failed/missing
+        * Include compliance percentage
+        * Highlight risks
+        * Use donut or pie chart
+
+        SLIDE 7 - BACKUP COMPLIANCE
+
+        * Show success rate, failures, and at-risk jobs
+        * Highlight repeated failures
+        * Use KPI tiles + summary
+
+        SLIDE 8 - TODOS
+
+        * List action items
+        * Include owner and due date
+        * Use checklist or table format
+
+        SLIDE 9 - RISK RADAR
+
+        * Highlight top 3–5 risks
+        * Include risk level, description, and mitigation
+        * Use visual indicators (color-coded severity)
+
+        SLIDE 10 - ACTION PLAN
+
+        * Show 30/60/90-day plan
+        * Include priority, owner, and expected outcome
+        * Use timeline or structured table
+
+        SLIDE 11 - NEXT STEPS
+
+        * List upcoming initiatives and immediate actions
+        * Keep concise and forward-looking
+
+        SLIDE 12 - THANK YOU
+
+        * Short thank-you message
+        * Optional contact or support line
+
+        IMPORTANT RULE (VERY STRICT):
+
+        * Only create a slide if relevant data is available
+        * If data for a section is missing, skip that slide entirely
+        * Do NOT create empty slides or placeholder content
+        * Do NOT guess or fabricate data
+        * Example: If patch data is available → create Patch Compliance slide with proper charts
+        * If patch data is NOT available → completely omit that slide
+
+        CONTENT RULES:
+
+        * Use concise, executive-level language
+        * Prefer bullet points over paragraphs
+        * Use real numbers when available
+        * Avoid clutter — keep slides clean and readable
+        * Focus on insights, trends, and outcomes rather than raw data
+
+        OUTPUT FORMAT:
+
+        * Clearly separate each slide with headings (e.g., "SLIDE 1 - COVER")
+        * Do not include slide numbers beyond headings
+        * Do not include JSON or code formatting
+
+        NOTE: The live client data for this presentation is provided below.
+        Use it to populate all slides accurately. Only include slides for which data is present.
+    """
 
     priority_rows = data.get("priority_rows") or []
     team_rows = data.get("team_rows") or []
@@ -41,38 +160,7 @@ async def generate_gamma_prompt(data: dict[str, Any]) -> str:
     csat_reviews = data.get("csat_reviews") or []
     teamgps_records = data.get("teamgps_records") or []
 
-    system_prompt = (
-        "You are an expert MSP business analyst writing a structured content brief for Gamma AI "
-        "to generate a 12-slide executive business review presentation. "
-        "The deck must follow this exact slide order - write one clearly labelled section per slide:\n\n"
-        "SLIDE 1 - COVER: Show the client name and the deck type (QBR or MBR) prominently. "
-        "Keep the cover concise and executive-ready.\n"
-        "SLIDE 2 - AGENDA: Provide a bullet list of the session agenda in this order: "
-        "Recap, Inventory True-up, SLA Metrics, Team-wise Ticket Volume, Patch Compliance, "
-        "Backup Compliance, Todos, Risk Radar, Action Plan, Next Steps, Questions, Thank You.\n"
-        "SLIDE 3 - INVENTORY TRUE-UP: Show total device count, device-type breakdown "
-        "(workstations, servers, network, etc.), and notable changes versus the previous period. "
-        "Prefer KPI tiles plus a distribution chart.\n"
-        "SLIDE 4 - SLA METRICS: Show current versus previous period SLA compliance by priority "
-        "(Critical, High, Medium, Low). Highlight breaches, trends, and deltas with a comparison table or chart.\n"
-        "SLIDE 5 - TEAM-WISE TICKET VOLUME: Show ticket counts by team or agent, including open versus closed, "
-        "busiest teams, and workload distribution. Prefer a bar chart.\n"
-        "SLIDE 6 - PATCH COMPLIANCE: Show fully patched count, pending/failed/missing breakdown, "
-        "overall compliance percentage, and key risks from unpatched endpoints. Prefer a donut or bar chart.\n"
-        "SLIDE 7 - BACKUP COMPLIANCE: Show backup success rate, failures, jobs at risk, "
-        "and any clients or devices with repeated failures. Use status tiles and a concise summary.\n"
-        "SLIDE 8 - TODOS: Show concrete action items, owners, and due dates where known. "
-        "Format as a table or checklist.\n"
-        "SLIDE 9 - RISK RADAR: Show the top 3-5 operational or security risks identified this period, "
-        "including risk level, description, and recommended mitigation.\n"
-        "SLIDE 10 - ACTION PLAN: Show a prioritized 30/60/90-day action plan with owner and expected outcome.\n"
-        "SLIDE 11 - NEXT STEPS: Show upcoming initiatives, planned improvements, and immediate next steps.\n"
-        "SLIDE 12 - THANK YOU: Close with a short thank-you message for the client.\n\n"
-        "Rules: Use the exact section headings above. Use real numbers from the supplied data wherever possible. "
-        "Professional, executive tone. No JSON and no slide numbers in the output text - headings only."
-    )
-
-    data_summary = f"""
+    data_block = f"""
 CLIENT: {data.get('client_name', 'Unknown')}
 DECK TYPE: {data.get('deck_type', 'QBR')}
 REVIEW TYPE: {data.get('review_title', 'Business Review')}
@@ -102,21 +190,7 @@ PREVIOUS PERIOD: {data.get('previous_range_label', '')}
 {json.dumps(csat_reviews[:10], indent=2, default=str)}
 """
 
-    response = await openai_client.chat.completions.create(
-        model=model,
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {
-                "role": "user",
-                "content": (
-                    f"Write the 12-slide Gamma content brief for this MSP business review. "
-                    f"Follow the exact slide order from your instructions.\n\n{data_summary}"
-                ),
-            },
-        ],
-        max_tokens=4000,
-    )
-    return str(response.choices[0].message.content or "").strip()
+    return f"{gamma_prompt}\n\n{data_block}"
 
 
 async def submit_to_gamma(prompt: str, api_key: str) -> str:
