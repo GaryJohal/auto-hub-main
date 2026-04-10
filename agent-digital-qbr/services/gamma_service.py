@@ -213,41 +213,35 @@ def generate_gamma_prompt(data: dict[str, Any]) -> str:
         * Avoid clutter — keep slides clean and readable
         * Focus on insights, trends, and outcomes rather than raw data
 
-        LAYOUT CONTROL RULES (VERY STRICT):
-
-        * Each slide must follow a clean grid layout (max 2 sections per row)
-
-        * NEVER place more than:
-          - 1 chart + 3 KPI tiles per slide
-          - OR 2 charts max (side by side)
-
-        * If content exceeds space:
-          - Split into multiple slides (e.g., SLA Part 1, SLA Part 2)
-
-        * Maintain clear spacing:
-          - Minimum padding between elements
-          - No overlapping elements under any condition
-
-        * Charts must:
-          - Have enough width and height
-          - Not be compressed or squeezed
-          - Avoid label collisions
-
-        * Text rules:
-          - Max 5 bullet points per section
-          - Avoid long sentences
-          - Keep font readable (no dense paragraphs)
-
-        * Insight boxes:
-          - Max 2–3 per slide
-          - Place below charts, not on top of them
-
-        * PRIORITY:
-          Readability > completeness
-          (It is better to split slides than overcrowd one slide)
-
-        * If layout becomes dense:
-          → Automatically create an additional slide
+        CHART RENDERING RULES (CRITICAL):
+ 
+        * Charts must be clean, readable, and non-overlapping
+        
+        * Bar charts:
+        - Limit to max 4 categories (P1–P4 only)
+        - Use horizontal bars if labels are long
+        - Ensure enough spacing between bars
+        - Do NOT allow bars to touch or overlap
+        
+        * Data labels:
+        - Show only if space allows
+        - Otherwise hide labels and rely on axis scale
+        - NEVER allow labels to overlap
+        
+        * Chart size:
+        - Each chart must occupy sufficient width (minimum 40% of slide)
+        - Avoid squeezing multiple charts into small space
+        
+        * Axis rules:
+        - Keep Y-axis fixed (0–100 for SLA)
+        - Avoid dense gridlines
+        
+        * If labels collide OR chart looks dense:
+        → Remove labels OR split into separate slide
+        
+        * NEVER overlay:
+        - Insight cards on charts
+        - Text on graph area
 
         OUTPUT FORMAT:
 
