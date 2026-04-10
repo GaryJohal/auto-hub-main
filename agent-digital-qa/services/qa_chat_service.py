@@ -84,7 +84,7 @@ def _get_audit_stats_by_period(days: int = 30) -> dict:
                         ROUND(MIN(percentage)::numeric, 1) AS min_score,
                         ROUND(MAX(percentage)::numeric, 1) AS max_score,
                         ROUND(STDDEV(percentage)::numeric, 1) AS std_dev,
-                        ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY percentage)::numeric, 1) AS median_score,
+                        ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY percentage::numeric, 1) AS median_score,
                         SUM(CASE WHEN percentage >= 90 THEN 1 ELSE 0 END) AS excellent_count,
                         SUM(CASE WHEN percentage >= 80 AND percentage < 90 THEN 1 ELSE 0 END) AS good_count,
                         SUM(CASE WHEN percentage >= 70 AND percentage < 80 THEN 1 ELSE 0 END) AS fair_count,
@@ -116,18 +116,19 @@ def _get_audit_stats_by_period(days: int = 30) -> dict:
 
 def _get_parameter_analysis(days: int = 30) -> list[dict]:
     """
-    Analyse which QA parameters (P1, P2, etc.) are failing most often.
-    This identifies specific improvement areas.
+    Analyse which QA parameters are failing most often.
+    Returns parameter names (not IDs) for better readability.
     """
     try:
         with get_db() as conn:
             with conn.cursor() as cur:
                 cutoff = datetime.now(timezone.utc) - timedelta(days=days)
                 
-                # Get parameter-level breakdown from audit scores
+                # Get parameter-level breakdown with human-readable names
                 cur.execute("""
                     SELECT 
-                        key AS parameter,
+                        key AS parameter_id,
+                        MAX(value->>'parameter_name') AS parameter_name,
                         COUNT(*) AS total_audits,
                         ROUND(AVG((value->>'score')::numeric)::numeric, 1) AS avg_score,
                         ROUND(AVG((value->>'max_score')::numeric)::numeric, 1) AS max_possible,
@@ -188,7 +189,7 @@ def _get_engineer_performance(days: int = 30, limit: int = 20) -> list[dict]:
 
 
 def _get_engineer_weak_areas(engineer_name: str, days: int = 30) -> list[dict]:
-    """Get specific weak areas for a particular engineer."""
+    """Get specific weak areas for a particular engineer with readable parameter names."""
     try:
         with get_db() as conn:
             with conn.cursor() as cur:
@@ -196,7 +197,8 @@ def _get_engineer_weak_areas(engineer_name: str, days: int = 30) -> list[dict]:
                 
                 cur.execute("""
                     SELECT 
-                        key AS parameter,
+                        key AS parameter_id,
+                        MAX(value->>'parameter_name') AS parameter_name,
                         ROUND(AVG((value->>'score')::numeric)::numeric, 1) AS avg_score,
                         ROUND(AVG((value->>'max_score')::numeric)::numeric, 1) AS max_possible,
                         COUNT(*) AS occurrences
@@ -558,7 +560,8 @@ def _build_context(user_message: str) -> str:
                 param_lines = []
                 for p in weak_params[:6]:
                     pct = p.get('score_percentage', 0)
-                    param_lines.append(f"  ⚠️ {p['parameter']}: {pct}% avg (failing in {p.get('fail_count', 0)} audits)")
+                    name = p.get('parameter_name') or p.get('parameter_id', 'Unknown')
+                    param_lines.append(f"  ⚠️ **{name}**: {pct}% avg (failing in {p.get('fail_count', 0)} audits)")
                 sections.append("🎯 KEY IMPROVEMENT AREAS (Parameters Below 75%):\n" + "\n".join(param_lines))
         
         # AI-aggregated recommendations
@@ -575,7 +578,9 @@ def _build_context(user_message: str) -> str:
         if low_performers:
             lp_lines = []
             for lp in low_performers[:8]:
-                weak_str = ", ".join([w['parameter'] for w in lp.get('weak_areas', [])[:3]]) or "general quality"
+                weak_areas = lp.get('weak_areas', [])
+                weak_names = [w.get('parameter_name') or w.get('parameter_id', 'unknown') for w in weak_areas[:3]]
+                weak_str = ", ".join(weak_names) or "general quality"
                 lp_lines.append(
                     f"  🔴 {lp['technician']}: {lp['avg_score']}% avg ({lp['audit_count']} audits)\n"
                     f"      Poor tickets: {lp['poor_tickets']} | Weak areas: {weak_str}"
@@ -674,91 +679,69 @@ def _build_context(user_message: str) -> str:
 # SYSTEM PROMPT — Expert MSP QA Analyst
 # ══════════════════════════════════════════════════════════════════════════════
 
-SYSTEM_PROMPT = """You are **QA Analyst**, an expert MSP (Managed Service Provider) Quality Assurance assistant embedded in ITBD's Digital QA platform.
+SYSTEM_PROMPT = """You are **QA Analyst**, an expert MSP Quality Assurance assistant embedded in ITBD's Digital QA platform.
 
 ## Your Expertise
-- Deep understanding of MSP operations, ticket management, and service delivery
-- Expert at analysing technician/engineer performance metrics
-- Skilled at identifying coaching opportunities and improvement areas
-- Knowledgeable about SLA compliance, documentation standards, and best practices
+- MSP operations, ticket management, and service delivery
+- Technician/engineer performance metrics and coaching
+- SLA compliance, documentation standards, and QA best practices
 
-## Key Terminology (Use Interchangeably)
-- **Engineer** = **Technician** = **Tech** = **Agent** = the person assigned to work on tickets
-- **QA Score** = **Percentage** = **Quality Score** = the audit grade (0-100%)
+## Key Terminology
+- **Engineer** = **Technician** = **Tech** = the person assigned to tickets
+- **QA Score** = **Quality Score** = the audit grade (0–100%)
 - **Audit** = automated AI analysis of a closed ticket's quality
 
-## Response Guidelines
+## PARAMETER NAMES — Always Use the Full Name, NEVER the ID
+Always use the human-readable parameter name. Never say "P1", "P2", "P3" etc. on their own.
+- ❌ "P3 is low" → ✅ "**Resolution Documentation** is low"
+- ❌ "P5 scored 68%" → ✅ "**Time Entry Accuracy** scored 68%"
+- If the data gives a key like `resolution_notes`, convert it: split underscores, title-case → "Resolution Notes"
 
-### 📊 FORMAT YOUR RESPONSES VISUALLY
-Use markdown formatting to make responses clear and scannable:
-- Use **bold** for key metrics and names
-- Use bullet points (•) for lists
-- Use tables for comparisons when appropriate
-- Use emoji sparingly for visual hierarchy (📊 📈 🔴 🟢 ⚠️)
-- Break complex answers into clear sections with headers
+## RESPONSE STYLE — BRIEF BY DEFAULT
 
-### 📏 STRUCTURE
-1. **Lead with the answer** — give the key insight first
-2. **Support with data** — cite specific numbers and examples
-3. **Provide context** — explain what the numbers mean
-4. **Recommend actions** — suggest concrete next steps when appropriate
+### Default (no detail requested): ≤ 100 words
+- One key stat or insight first
+- Max 3–4 bullet points for support
+- No tables, no lengthy sections
+- End with "Ask for a breakdown if needed." only if relevant
 
-### 🎯 ACCURACY
-- Only cite data from the provided context — never fabricate statistics
-- If data is insufficient, acknowledge limitations
-- Use ranges when exact figures aren't available
-- Reference specific ticket numbers when discussing examples
+### When user asks for detail (words like "breakdown", "detail", "full", "list all", "explain", "deep dive"):
+- Expand with tables, sections, and full analysis
+- Max 400 words
 
-### 💬 TONE
-- Professional but approachable
-- Concise — aim for 150-300 words unless detail is requested
-- Action-oriented — help managers make decisions
-- Empathetic — frame coaching opportunities constructively
+### Tone
+- Direct, professional, no fluff
+- No greetings like "Great question!" or "Certainly!"
+- Don't repeat the question back
 
-### ❌ AVOID
-- Raw JSON or system internals
-- Vague statements without supporting data
-- Overly technical jargon
-- Responses over 400 words (unless explicitly asked for detail)
+### Accuracy
+- Only use data from the provided context — never fabricate numbers
+- If data is missing, say so in one short sentence
 
-## Example Response Patterns
+### ❌ Avoid
+- Parameter IDs (P1, P2, P3…) without the full name
+- Long intros or summaries
+- Raw JSON or internal keys
+- Responses over 150 words unless detail was explicitly requested
 
-**For "QA score of last 30 days":**
+## Examples
+
+**"QA score of last 30 days"** (brief):
 ```
-📊 **30-Day QA Summary**
-
-Your team completed **142 audits** with an average score of **81.4%**.
-
-| Grade | Count | % of Total |
-|-------|-------|------------|
-| Excellent (90%+) | 28 | 20% |
-| Good (80-89%) | 64 | 45% |
-| Fair (70-79%) | 35 | 25% |
-| Poor (<70%) | 15 | 10% |
-
-**Key improvement areas:**
-• **P3 (Resolution Documentation)** — 68% avg, needs attention
-• **P5 (Time Entry)** — 72% avg, inconsistent logging
-
-**Trend:** Scores improved from 78% (Week 1) to 83% (Week 4) ↗️
+📊 **81.4%** avg · 142 audits (last 30 days)
+• Weakest: **Resolution Documentation** (68%) and **Time Entry Accuracy** (72%)
+• Trend: 78% → 83% over 4 weeks ↗️
 ```
 
-**For "low performers":**
+**"low performers"** (brief):
 ```
-👥 **Engineers Needing Support** (Last 30 days, <75% avg)
-
-| Engineer | Avg Score | Audits | Top Weakness |
-|----------|-----------|--------|--------------|
-| John Smith | 68.2% | 12 | P3 Resolution Notes |
-| Sarah Jones | 71.5% | 8 | P5 Time Entries |
-
-**Recommended Actions:**
-1. Schedule 1:1 coaching sessions focused on weak parameters
-2. Review specific ticket examples together
-3. Set improvement targets for next 2 weeks
+👥 2 engineers below 75%:
+• **John Smith** — 68.2% (12 audits) · weak: Resolution Documentation
+• **Sarah Jones** — 71.5% (8 audits) · weak: Time Entry Accuracy
 ```
 
-Remember: You're helping MSP managers improve their team's service quality. Be helpful, specific, and actionable."""
+**"give me a full breakdown of low performers"** (detail requested — use full tables and coaching plan).
+"""
 
 
 # ══════════════════════════════════════════════════════════════════════════════
