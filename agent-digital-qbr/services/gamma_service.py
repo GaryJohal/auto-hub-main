@@ -28,117 +28,88 @@ def generate_gamma_prompt(data: dict[str, Any]) -> str:
     gamma_prompt = """
         VISUALIZATION SELECTION ENGINE (VERY STRICT):
 
-         
-
         * Choose visualization based on clarity, NOT preference
 
-         
-
         --------------------------------
-        USE TABLE WHEN:
+        PATCH REPORT — MANDATORY RULE:
         --------------------------------
 
-         
+        * ALWAYS use PIE CHART for patch compliance data
+        * Pie chart must show:
+          - Patched vs Unpatched (2-slice minimum)
+          - Optional 3rd slice: Partially Patched / Excluded
+        * Label each slice with: Category + Percentage
+        * Use high-contrast colors:
+          - Patched      → Green
+          - Unpatched    → Red
+          - Partial/Other → Amber
 
-        * Exact numbers matter (SLA, Backup counts, Patch %, Inventory)
+        --------------------------------
+        USE TABLE WHEN (ALL OTHER DATA):
+        --------------------------------
+
+        * Exact numbers matter (SLA, Backup counts, Inventory)
         * Values are close (difference < 15%)
         * Data labels would overlap in charts
         * Audience needs precise comparison
-
-         
 
         --------------------------------
         USE CHART WHEN:
         --------------------------------
 
-         
-
         * Showing trends (month-over-month, QoQ)
         * Showing distribution (ticket volume by team)
         * Differences are visually meaningful (>15–20%)
-
-         
 
         --------------------------------
         AUTO-SWITCH RULE (CRITICAL):
         --------------------------------
 
-         
-
-        * If chart becomes:
-          - cluttered
-          - unreadable
-          - labels overlapping
-
-         
+        * If any chart becomes:
+          - Cluttered
+          - Unreadable
+          - Labels overlapping
 
         → AUTOMATICALLY convert to TABLE
-
-         
+        → Exception: Patch pie chart is EXEMPT from auto-switch
 
         --------------------------------
         TABLE DESIGN RULES:
         --------------------------------
 
-         
-
         * Keep tables clean and readable
-
-         
-
         * Max 5–6 rows
         * Columns:
-          - Metric name
-          - Value
-          - Comparison (if available)
-
-         
-
+          - Metric name
+          - Value
+          - Comparison (if available)
         * Highlight:
-          - Best performer
-          - Risk areas
-
-         
-
+          - Best performer
+          - Risk areas
         * Do NOT overload table with too many columns
-
-         
 
         --------------------------------
         CHART DESIGN RULES:
         --------------------------------
-
-         
 
         * Max 4 categories
         * Use horizontal bars for readability
         * Remove labels if they clutter
         * Maintain large font size
 
-         
-
         --------------------------------
         HYBRID RULE (BEST PRACTICE):
         --------------------------------
 
-         
-
         * If needed:
-          - Use table (top)
-          - Insights (bottom)
-
-         
-
+          - Use table (top)
+          - Insights (bottom)
         * Avoid:
-          - Table + chart + insights together (too crowded)
-
-         
+          - Table + chart + insights together (too crowded)
 
         --------------------------------
         PRIORITY RULE:
         --------------------------------
-
-         
 
         Readability > Visual appeal > Completeness
     """
