@@ -26,237 +26,187 @@ def get_gamma_api_key() -> str:
 def generate_gamma_prompt(data: dict[str, Any]) -> str:
     """Combine the static slide-structure prompt with the live client data block for Gamma."""
     gamma_prompt = """
-        Create a 12-slide executive business review presentation with a modern, clean, and professional design.
-
-        THEME & DESIGN GUIDELINES:
-
-        * Use a minimal, corporate design with a consistent color palette (dark blue, white, and subtle accent color like teal or purple)
-        * Use clean sans-serif fonts with strong hierarchy (bold headings, clear subtext)
-        * Include subtle icons, data visualizations, and whitespace for readability
-        * Prefer visual storytelling over text-heavy slides
-        * Use charts (bar, donut, line, pie) wherever applicable
-        * Maintain consistent layout, spacing, and alignment across all slides
-        * Use KPI tiles, icons, and highlights to emphasize key metrics
-        * Slides should look premium, modern, and client-facing
-
-        STRUCTURE (FOLLOW THIS ORDER WHERE DATA IS AVAILABLE):
-
-        SLIDE 1 - COVER
-
-        * Display client name and report type (QBR/MBR) prominently
-        * Include subtitle (time period or reporting month)
-        * Minimal and visually appealing layout
-
-        SLIDE 2 - AGENDA
-
-        * Bullet list of:
-        Recap
-        Inventory True-up
-        SLA Metrics
-        Team-wise Ticket Volume
-        Patch Compliance
-        Backup Compliance
-        Todos
-        Risk Radar
-        Action Plan
-        Next Steps
-        Questions
-        Thank You
-
-        SLIDE 3 - INVENTORY TRUE-UP
-
-        * Show total device count
-        * Breakdown by type (workstations, servers, network, others)
-        * Highlight changes vs previous period
-        * Use KPI tiles + distribution chart
-
-        SLIDE 4 - SLA METRICS
-        CHART TYPOGRAPHY RULES (VERY STRICT):
+        Create a 12-slide Executive Business Review (QBR/MBR) presentation with a premium, client-facing design.
  
-        * Charts must be readable from a distance (presentation screen)
+        --------------------------------
+        THEME & DESIGN (STRICT)
+        --------------------------------
         
-        * Minimum font sizes:
-
-        - Chart title: Large and bold
-
-        - Axis labels: Medium (clearly readable)
-
-        - Data labels: Medium (not small or compressed)
+        * Use a modern dark theme (dark blue background, white text, teal accents)
+        * Clean sans-serif font with strong hierarchy
+        * Slides must look like consulting (McKinsey / BCG style)
+        * Prioritize readability over content density
         
-        * Priority labels (P1, P2, P3, P4):
-
-        - Must be clearly visible and not abbreviated too small
+        --------------------------------
+        LAYOUT CONTROL (CRITICAL)
+        --------------------------------
         
-        * If chart becomes dense:
-
-        - Increase font size
-
-        - Reduce number of elements
-
-        - OR split into multiple charts
+        * Maximum per slide:
+        - 1 chart + 2 insight boxes
+        - OR 2 charts ONLY (no insight boxes on top)
         
-        * NEVER allow:
-
-        - Tiny numbers inside bars
-
-        - Compressed axis labels
-
-        - Faded or low-contrast text
+        * NEVER:
+        - Overlap text, charts, or elements
+        - Place insight cards on charts
+        - Cram too much content
         
-        * Use high contrast:
-
-        - Light text on dark background
-
-        - Ensure readability in projector mode
- 
-
-        SLIDE 5 - TEAM-WISE TICKET VOLUME
-
-        * Show ticket count by team/agent
-        * Include open vs closed tickets
-        * Highlight busiest teams
-        * Use bar chart
-
-        SLIDE 6 - PATCH COMPLIANCE
-
-        * Show fully patched vs pending/failed/missing
-        * Include compliance percentage
-        * Highlight risks
-        * Use donut or pie chart
-
-        SLIDE 7 - BACKUP COMPLIANCE / BACKUP HEALTH
- 
-        * Create this slide if ANY backup-related data is present (job status, success/failure logs, alerts, backup reports)
+        * If content exceeds space:
+        → Automatically split into multiple slides
         
-        * Normalize backup data into:
-        - Total Jobs
-        - Successful Jobs
-        - Failed Jobs
-        - Success Rate (%)
+        * Maintain:
+        - Clear spacing
+        - Balanced alignment
+        - Large readable sections
         
-        * If raw numbers are not directly available:
-        - Derive counts from logs or status fields (Success, Failed, Warning, Missed)
+        --------------------------------
+        CHART DESIGN RULES (VERY STRICT)
+        --------------------------------
         
-        * KPI Tiles (MANDATORY):
-        - Total Successful Backups
-        - Total Failed Backups
-        - Success Rate %
+        * Charts must be presentation-ready (readable from distance)
         
-        * Failure Analysis (VERY IMPORTANT):
-        - Break down failures by:
-            - Client / Environment OR
-            - Backup type (server, workstation, M365, etc.)
-        - Identify top contributor to failures
+        * Font sizes:
+        - Titles: Large & bold
+        - Axis labels: Medium-large
+        - Data labels: Medium (or hidden if cluttered)
         
-        * Define “At-Risk Backups” as:
-        - Repeated failures
-        - Missed schedules
-        - Warning states
-        - Jobs with last success older than threshold
-        
-        * Visualization:
-        - Use stacked bar OR horizontal bar chart for:
-            - Success vs Failure by client or environment
-        
-        * Insights (MANDATORY – 2 to 3 points):
-        - Highlight top failing client/environment
-        - Mention % contribution to total failures
-        - Suggest root causes (storage, network, misconfiguration, agent issues)
-        
-        * Priority Insight Box (like executive callout):
-        - Example:
-            "Client X accounts for 65% of failures — immediate remediation required"
-        
-        * If data is partial:
-        - Still generate KPIs using available data
-        - Do NOT skip slide
-        
-        * If only success rate is available:
-        - Show KPI + short insight
-
-        SLIDE 8 - TODOS
-
-        * List action items
-        * Include owner and due date
-        * Use checklist or table format
-
-        SLIDE 9 - RISK RADAR
-
-        * Highlight top 3–5 risks
-        * Include risk level, description, and mitigation
-        * Use visual indicators (color-coded severity)
-
-        SLIDE 10 - ACTION PLAN
-
-        * Show 30/60/90-day plan
-        * Include priority, owner, and expected outcome
-        * Use timeline or structured table
-
-        SLIDE 11 - NEXT STEPS
-
-        * List upcoming initiatives and immediate actions
-        * Keep concise and forward-looking
-
-        SLIDE 12 - THANK YOU
-
-        * Short thank-you message
-        * Optional contact or support line
-
-        IMPORTANT RULE (VERY STRICT):
-
-        * Only create a slide if relevant data is available
-        * If data for a section is missing, skip that slide entirely
-        * Do NOT create empty slides or placeholder content
-        * Do NOT guess or fabricate data
-        * Example: If patch data is available → create Patch Compliance slide with proper charts
-        * If patch data is NOT available → completely omit that slide
-
-        CONTENT RULES:
-
-        * Use concise, executive-level language
-        * Prefer bullet points over paragraphs
-        * Use real numbers when available
-        * Avoid clutter — keep slides clean and readable
-        * Focus on insights, trends, and outcomes rather than raw data
-
-        CHART RENDERING RULES (CRITICAL):
- 
-        * Charts must be clean, readable, and non-overlapping
-        
-        * Bar charts:
-        - Limit to max 4 categories (P1–P4 only)
-        - Use horizontal bars if labels are long
-        - Ensure enough spacing between bars
-        - Do NOT allow bars to touch or overlap
+        * Use:
+        - Horizontal bar charts (preferred for readability)
+        - Max 3–4 categories per chart
         
         * Data labels:
-        - Show only if space allows
-        - Otherwise hide labels and rely on axis scale
-        - NEVER allow labels to overlap
+        - Show ONLY if clearly readable
+        - Otherwise REMOVE them
         
-        * Chart size:
-        - Each chart must occupy sufficient width (minimum 40% of slide)
-        - Avoid squeezing multiple charts into small space
+        * Axis:
+        - SLA charts must use 0–100 scale
+        - Avoid cluttered gridlines
         
-        * Axis rules:
-        - Keep Y-axis fixed (0–100 for SLA)
-        - Avoid dense gridlines
+        * NEVER allow:
+        - Overlapping labels
+        - Tiny fonts
+        - Cramped bars
         
-        * If labels collide OR chart looks dense:
-        → Remove labels OR split into separate slide
+        * If readability is compromised:
+        → Increase size OR split into separate slide
         
-        * NEVER overlay:
-        - Insight cards on charts
-        - Text on graph area
-
-        OUTPUT FORMAT:
-
-        * Clearly separate each slide with headings (e.g., "SLIDE 1 - COVER")
-        * Do not include slide numbers beyond headings
-        * Do not include JSON or code formatting
-
-        NOTE: The live client data for this presentation is provided below.
-        Use it to populate all slides accurately. Only include slides for which data is present.
+        --------------------------------
+        SLA METRICS (FIXED LOGIC + LAYOUT)
+        --------------------------------
+        
+        * Create slide if ANY SLA data exists
+        
+        DATA HANDLING:
+        * Normalize into:
+        - P1 (Critical)
+        - P2 (High)
+        - P3 (Medium)
+        - P4 (Low)
+        
+        * Include:
+        - SLA Achieved %
+        - SLA Target % (if available)
+        - Ticket volume
+        
+        PARTIAL DATA RULE:
+        * If data is partial (e.g. early month or low ticket count):
+        → Label insights as "Preliminary" or "Early trend"
+        → DO NOT claim strong conclusions
+        
+        VISUAL STRUCTURE (MANDATORY):
+        → NEVER put everything in one slide
+        
+        USE THIS:
+        
+        Slide A:
+        - Full-width Response SLA chart (horizontal bars)
+        - 2 insight bullets below
+        
+        Slide B:
+        - Full-width Resolution SLA chart
+        - 2 insight bullets below
+        
+        INSIGHT RULES:
+        * Always include ticket volume context
+        * Do NOT say "strong performance" without full data
+        * Example:
+        "P2 SLA at 64% across 436 tickets — below target, requires focus"
+        
+        --------------------------------
+        BACKUP COMPLIANCE (FIXED)
+        --------------------------------
+        
+        * Show:
+        - Total backups
+        - Failed backups
+        - Success rate %
+        
+        * Layout:
+        - Top: 3 KPI tiles
+        - Bottom: 1 full-width chart
+        
+        * Include:
+        - Failure breakdown (by client or system)
+        - Top contributor insight
+        
+        --------------------------------
+        OTHER SLIDES (STANDARDIZED)
+        --------------------------------
+        
+        * INVENTORY:
+        - KPI tiles + device distribution chart
+        
+        * TICKET VOLUME:
+        - 1 clean bar chart
+        - Highlight busiest team
+        
+        * PATCH:
+        - Donut chart + compliance %
+        
+        * TODOS / RISKS / ACTION PLAN:
+        - Clean bullet format
+        - Max 5 items
+        
+        --------------------------------
+        GLOBAL CONTENT RULES
+        --------------------------------
+        
+        * Max 5 bullets per section
+        * No paragraphs
+        * Use simple, executive language
+        * Focus on insights, not raw data
+        
+        --------------------------------
+        FAILSAFE RULE (VERY IMPORTANT)
+        --------------------------------
+        
+        * If ANY visual becomes:
+        - cluttered
+        - overlapping
+        - unreadable
+        
+        → IMMEDIATELY:
+        1. Reduce content
+        2. Remove labels
+        3. OR split into multiple slides
+        
+        --------------------------------
+        STRICT RULE
+        --------------------------------
+        
+        * Only skip slide if ZERO related data exists
+        * If partial data exists → still create slide with "limited data" note
+        
+        --------------------------------
+        OUTPUT FORMAT
+        --------------------------------
+        
+        * Clearly separate slides:
+        "SLIDE 1 - COVER"
+        "SLIDE 2 - AGENDA"
+        etc.
+        
+        * No JSON
+        * No code formatting
     """
 
     priority_rows = data.get("priority_rows") or []
