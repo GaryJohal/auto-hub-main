@@ -71,11 +71,38 @@ def generate_gamma_prompt(data: dict[str, Any]) -> str:
         * Use KPI tiles + distribution chart
 
         SLIDE 4 - SLA METRICS
-
-        * Show SLA compliance by priority (Critical, High, Medium, Low)
-        * Compare current vs previous period
-        * Highlight breaches and trends
-        * Use comparison chart or table
+        * Create this slide ONLY if ANY SLA-related data is present (ticket resolution time, response time, priority, breaches, etc.)
+        * Normalize SLA data into the following structure if raw data is unstructured:
+        - Critical (P1)
+        - High (P2)
+        - Medium (P3)
+        - Low (P4)
+        * For each priority, calculate or extract:
+        - SLA Target %
+        - SLA Achieved %
+        - Breach Count (if available)
+        * If exact SLA % is not available:
+        - Infer SLA performance using:
+            - Breach count
+            - Resolution delays
+            - Escalations
+        - Present as:
+            "SLA performance indicates X% estimated compliance"
+        * Always include:
+        - Comparison vs previous period (if available)
+        - Highlight best and worst performing priority
+        * Visualization (MANDATORY if data exists):
+        - Use grouped bar chart:
+            X-axis: Priority
+            Y-axis: SLA %
+            Series: Target vs Achieved
+        * Add 2–3 insights:
+        - Example:
+            - "Critical SLA dropped due to delayed escalations"
+            - "High priority tickets remained within acceptable thresholds"
+        * If SLA data is partial:
+        - Still create slide with available priorities
+        - Do NOT skip slide
 
         SLIDE 5 - TEAM-WISE TICKET VOLUME
 
@@ -91,11 +118,55 @@ def generate_gamma_prompt(data: dict[str, Any]) -> str:
         * Highlight risks
         * Use donut or pie chart
 
-        SLIDE 7 - BACKUP COMPLIANCE
-
-        * Show success rate, failures, and at-risk jobs
-        * Highlight repeated failures
-        * Use KPI tiles + summary
+        SLIDE 7 - BACKUP COMPLIANCE / BACKUP HEALTH
+ 
+        * Create this slide if ANY backup-related data is present (job status, success/failure logs, alerts, backup reports)
+        
+        * Normalize backup data into:
+        - Total Jobs
+        - Successful Jobs
+        - Failed Jobs
+        - Success Rate (%)
+        
+        * If raw numbers are not directly available:
+        - Derive counts from logs or status fields (Success, Failed, Warning, Missed)
+        
+        * KPI Tiles (MANDATORY):
+        - Total Successful Backups
+        - Total Failed Backups
+        - Success Rate %
+        
+        * Failure Analysis (VERY IMPORTANT):
+        - Break down failures by:
+            - Client / Environment OR
+            - Backup type (server, workstation, M365, etc.)
+        - Identify top contributor to failures
+        
+        * Define “At-Risk Backups” as:
+        - Repeated failures
+        - Missed schedules
+        - Warning states
+        - Jobs with last success older than threshold
+        
+        * Visualization:
+        - Use stacked bar OR horizontal bar chart for:
+            - Success vs Failure by client or environment
+        
+        * Insights (MANDATORY – 2 to 3 points):
+        - Highlight top failing client/environment
+        - Mention % contribution to total failures
+        - Suggest root causes (storage, network, misconfiguration, agent issues)
+        
+        * Priority Insight Box (like executive callout):
+        - Example:
+            "Client X accounts for 65% of failures — immediate remediation required"
+        
+        * If data is partial:
+        - Still generate KPIs using available data
+        - Do NOT skip slide
+        
+        * If only success rate is available:
+        - Show KPI + short insight
 
         SLIDE 8 - TODOS
 
