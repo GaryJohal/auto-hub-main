@@ -81,6 +81,10 @@ def generate_gamma_prompt(data: dict[str, Any]) -> str:
         - SLA Target %
         - SLA Achieved %
         - Breach Count (if available)
+        * Minimum font sizes:
+        - Chart title: Large and bold
+        - Axis labels: Medium (clearly readable)
+        - Data labels: Medium (not small or compressed)
         * If exact SLA % is not available:
         - Infer SLA performance using:
             - Breach count
@@ -242,6 +246,11 @@ def generate_gamma_prompt(data: dict[str, Any]) -> str:
         * NEVER overlay:
         - Insight cards on charts
         - Text on graph area
+
+        * Minimum font sizes:
+        - Chart title: Large and bold
+        - Axis labels: Medium (clearly readable)
+        - Data labels: Medium (not small or compressed)
 
         OUTPUT FORMAT:
 
