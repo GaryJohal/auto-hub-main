@@ -71,42 +71,44 @@ def generate_gamma_prompt(data: dict[str, Any]) -> str:
         * Use KPI tiles + distribution chart
 
         SLIDE 4 - SLA METRICS
-        * Create this slide ONLY if ANY SLA-related data is present (ticket resolution time, response time, priority, breaches, etc.)
-        * Normalize SLA data into the following structure if raw data is unstructured:
-        - Critical (P1)
-        - High (P2)
-        - Medium (P3)
-        - Low (P4)
-        * For each priority, calculate or extract:
-        - SLA Target %
-        - SLA Achieved %
-        - Breach Count (if available)
+        CHART TYPOGRAPHY RULES (VERY STRICT):
+ 
+        * Charts must be readable from a distance (presentation screen)
+        
         * Minimum font sizes:
+
         - Chart title: Large and bold
+
         - Axis labels: Medium (clearly readable)
+
         - Data labels: Medium (not small or compressed)
-        * If exact SLA % is not available:
-        - Infer SLA performance using:
-            - Breach count
-            - Resolution delays
-            - Escalations
-        - Present as:
-            "SLA performance indicates X% estimated compliance"
-        * Always include:
-        - Comparison vs previous period (if available)
-        - Highlight best and worst performing priority
-        * Visualization (MANDATORY if data exists):
-        - Use grouped bar chart:
-            X-axis: Priority
-            Y-axis: SLA %
-            Series: Target vs Achieved
-        * Add 2–3 insights:
-        - Example:
-            - "Critical SLA dropped due to delayed escalations"
-            - "High priority tickets remained within acceptable thresholds"
-        * If SLA data is partial:
-        - Still create slide with available priorities
-        - Do NOT skip slide
+        
+        * Priority labels (P1, P2, P3, P4):
+
+        - Must be clearly visible and not abbreviated too small
+        
+        * If chart becomes dense:
+
+        - Increase font size
+
+        - Reduce number of elements
+
+        - OR split into multiple charts
+        
+        * NEVER allow:
+
+        - Tiny numbers inside bars
+
+        - Compressed axis labels
+
+        - Faded or low-contrast text
+        
+        * Use high contrast:
+
+        - Light text on dark background
+
+        - Ensure readability in projector mode
+ 
 
         SLIDE 5 - TEAM-WISE TICKET VOLUME
 
@@ -246,11 +248,6 @@ def generate_gamma_prompt(data: dict[str, Any]) -> str:
         * NEVER overlay:
         - Insight cards on charts
         - Text on graph area
-
-        * Minimum font sizes:
-        - Chart title: Large and bold
-        - Axis labels: Medium (clearly readable)
-        - Data labels: Medium (not small or compressed)
 
         OUTPUT FORMAT:
 
