@@ -26,92 +26,148 @@ def get_gamma_api_key() -> str:
 def generate_gamma_prompt(data: dict[str, Any]) -> str:
     """Combine the static slide-structure prompt with the live client data block for Gamma."""
     gamma_prompt = """
-        VISUALIZATION SELECTION ENGINE (VERY STRICT):
-
-        * Choose visualization based on clarity, NOT preference
+        Create a 12-slide Executive Business Review (QBR/MBR) presentation with a premium, client-ready design.
 
         --------------------------------
-        PATCH REPORT — MANDATORY RULE:
+        THEME & DESIGN (STRICT)
         --------------------------------
-
-        * ALWAYS use PIE CHART for patch compliance data
-        * Pie chart must show:
-          - Patched vs Unpatched (2-slice minimum)
-          - Optional 3rd slice: Partially Patched / Excluded
-        * Label each slice with: Category + Percentage
-        * Use high-contrast colors:
-          - Patched      → Green
-          - Unpatched    → Red
-          - Partial/Other → Amber
+        - Modern dark theme (dark blue background, white text, teal accents)
+        - Clean sans-serif font with strong hierarchy
+        - Slides must be simple, clean, and readable on large screens
+        - Focus on clarity over visual complexity
 
         --------------------------------
-        USE TABLE WHEN (ALL OTHER DATA):
+        LAYOUT CONTROL (CRITICAL)
         --------------------------------
+        - Clean grid layout
+        - Balanced spacing
+        - No overlapping elements
 
-        * Exact numbers matter (SLA, Backup counts, Inventory)
-        * Values are close (difference < 15%)
-        * Data labels would overlap in charts
-        * Audience needs precise comparison
+        Maximum per slide:
+        - 1 table + 2 insight boxes
+        - OR KPI tiles + 1 table
 
-        --------------------------------
-        USE CHART WHEN:
-        --------------------------------
+        NEVER:
+        - Overlay text on tables
+        - Use crowded layouts
+        - Add too many sections
 
-        * Showing trends (month-over-month, QoQ)
-        * Showing distribution (ticket volume by team)
-        * Differences are visually meaningful (>15–20%)
-
-        --------------------------------
-        AUTO-SWITCH RULE (CRITICAL):
-        --------------------------------
-
-        * If any chart becomes:
-          - Cluttered
-          - Unreadable
-          - Labels overlapping
-
-        → AUTOMATICALLY convert to TABLE
-        → Exception: Patch pie chart is EXEMPT from auto-switch
+        If content is too much:
+        → Split into multiple slides automatically
 
         --------------------------------
-        TABLE DESIGN RULES:
+        SMART VISUALIZATION ENGINE
         --------------------------------
+        ONLY ONE visualization type is permitted: TABLE
 
-        * Keep tables clean and readable
-        * Max 5–6 rows
-        * Columns:
-          - Metric name
-          - Value
-          - Comparison (if available)
-        * Highlight:
-          - Best performer
-          - Risk areas
-        * Do NOT overload table with too many columns
+        STRICTLY FORBIDDEN:
+        - Pie charts
+        - Bar charts
+        - Line charts
+        - Any graphs
 
-        --------------------------------
-        CHART DESIGN RULES:
-        --------------------------------
+        Always use tables for clarity and consistency
 
-        * Max 4 categories
-        * Use horizontal bars for readability
-        * Remove labels if they clutter
-        * Maintain large font size
-
-        --------------------------------
-        HYBRID RULE (BEST PRACTICE):
-        --------------------------------
-
-        * If needed:
-          - Use table (top)
-          - Insights (bottom)
-        * Avoid:
-          - Table + chart + insights together (too crowded)
-
-        --------------------------------
-        PRIORITY RULE:
-        --------------------------------
-
+        PRIORITY:
         Readability > Visual appeal > Completeness
+
+        --------------------------------
+        TABLE DESIGN RULES
+        --------------------------------
+        - Max 5–6 rows
+        - Clear columns (Metric, Value, Target, Comparison)
+        - Highlight:
+        * Best performer
+        * Risk areas
+        - Keep spacing clean
+        - Do NOT overload columns
+
+        --------------------------------
+        SLA METRICS
+        --------------------------------
+        - Priority (P1–P4)
+        - SLA Achieved %
+        - SLA Target %
+        - Ticket count
+
+        If data is partial:
+        → Mark as "Preliminary" or "Early trend"
+
+        Always use TABLE format
+
+        --------------------------------
+        BACKUP COMPLIANCE
+        --------------------------------
+        Show:
+        - Total backups
+        - Failed backups
+        - Success rate %
+
+        Layout:
+        - KPI tiles (top)
+        - Table (bottom)
+
+        --------------------------------
+        TICKET VOLUME
+        --------------------------------
+        Always use TABLE
+
+        --------------------------------
+        PATCH COMPLIANCE
+        --------------------------------
+        Use TABLE:
+        - Total systems
+        - Patched
+        - Unpatched
+        - Compliance %
+
+        --------------------------------
+        INVENTORY
+        --------------------------------
+        Use:
+        - KPI tiles + table
+
+        --------------------------------
+        TODOS / RISKS / ACTION PLAN
+        --------------------------------
+        - Max 5 items
+        - Include owner and priority if available
+
+        --------------------------------
+        INSIGHT RULES
+        --------------------------------
+        - 1–2 insights per slide
+        - Use specific executive language
+
+        BAD:
+        "Performance is strong"
+
+        GOOD:
+        "P2 SLA at 64% across 436 tickets — below target, requires attention"
+
+        --------------------------------
+        FAILSAFE RULE
+        --------------------------------
+        If slide becomes cluttered:
+        1. Reduce content
+        2. Simplify table
+        3. Split into multiple slides
+
+        --------------------------------
+        STRICT RULE
+        --------------------------------
+        - Only skip slide if ZERO data exists
+        - If partial data exists → still create slide
+
+        --------------------------------
+        OUTPUT FORMAT
+        --------------------------------
+        - SLIDE 1 - COVER
+        - SLIDE 2 - AGENDA
+        - etc.
+
+        - No JSON
+        - No code blocks
     """
 
     priority_rows = data.get("priority_rows") or []
