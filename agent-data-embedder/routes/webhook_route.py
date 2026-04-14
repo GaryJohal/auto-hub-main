@@ -34,8 +34,7 @@ class Ticket(BaseModel):
     resolutionSla: Optional[str] = None
     actions: Optional[List[str]] = None
 
-async def process_ticket(ticket_data: Dict):
-
+async def _process_ticket_core(ticket_data: Dict):
     ticket_id = extract_ticket_id(ticket_data)
 
     ticket = await fetch_ticket_data(ticket_id)
@@ -46,6 +45,12 @@ async def process_ticket(ticket_data: Dict):
 
     await update_halo_ticket(ticket_id, insight)
     print("ticket_updated")
+
+    return ticket, insight
+
+
+async def process_ticket(ticket_data: Dict):
+    ticket, insight = await _process_ticket_core(ticket_data)
 
     processed_ticket = {
         "status": "insights_generated",
@@ -68,10 +73,26 @@ async def process_ticket(ticket_data: Dict):
         json.dump(processed_ticket, file, indent=2)
 
 
+async def process_new_ticket(ticket_data: Dict):
+    await _process_ticket_core(ticket_data)
+
+
 @router.post("/webhook")
 async def receiveTicketPayload(ticket_data: Dict, background_tasks: BackgroundTasks):
 
     background_tasks.add_task(process_ticket, ticket_data)
+
+    return JSONResponse(
+        status_code=200,
+        content={
+            "status": "processing_started"
+        }
+    )
+
+@router.post("/webhook/new-ticket")
+async def receiveNewTicketPayload(ticket_data: Dict, background_tasks: BackgroundTasks):
+
+    background_tasks.add_task(process_new_ticket, ticket_data)
 
     return JSONResponse(
         status_code=200,
