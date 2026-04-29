@@ -254,7 +254,7 @@ async def do_extract_backup_report(excel_path: Path) -> dict:
             def _count_success_failed(series: pd.Series) -> tuple[int, int]:
                 countable = _filter_countable_cells(series)
                 success_total = int(countable.str.lower().eq("success").sum())
-                failed_total = len(countable) - success_total
+                failed_total = int(countable.str.lower().eq("failed").sum())
                 return success_total, failed_total
             
             for col in date_cols:

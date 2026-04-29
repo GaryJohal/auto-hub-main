@@ -1075,15 +1075,10 @@ def recalibrate_audits() -> dict:
 
         if changed:
             total = sum(
-                s.get("score") or 0
+                (s.get("max_score") or 0) if s.get("na") else (s.get("score") or 0)
                 for s in scores.values()
-                if not s.get("na") and s.get("score") is not None
             )
-            max_p = sum(
-                s.get("max_score") or 0
-                for s in scores.values()
-                if not s.get("na") and s.get("score") is not None
-            )
+            max_p = sum(s.get("max_score") or 0 for s in scores.values())
             if max_p > 0:
                 audit["total_score"] = total
                 audit["max_possible"] = max_p

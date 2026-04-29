@@ -185,12 +185,14 @@ def _calculate_totals(raw_scores: dict, param_map: dict) -> tuple[int, int, floa
     max_possible = 0
 
     for pid, result in raw_scores.items():
-        if result.get("na"):
-            continue
         param = param_map.get(pid)
         if param:
-            total_earned += result.get("score") or 0
             max_possible += param["max_score"]
+            if result.get("na"):
+                # Benefit of the doubt: N/A parameters receive full marks
+                total_earned += param["max_score"]
+            else:
+                total_earned += result.get("score") or 0
 
     if max_possible == 0:
         return 0, 0, 0.0
