@@ -23,10 +23,63 @@ def get_gamma_api_key() -> str:
     return value
 
 
+def _has_report_data(d: dict | None) -> bool:
+    """Return True only when a report dict has real content and no extraction error."""
+    if not d or not isinstance(d, dict):
+        return False
+    if d.get("error"):
+        return False
+    return any(v is not None and v != "" and v != [] and v != {} for v in d.values())
+
+
 def generate_gamma_prompt(data: dict[str, Any]) -> str:
     """Combine the static slide-structure prompt with the live client data block for Gamma."""
-    gamma_prompt = """
-        Create a 12-slide Executive Business Review (QBR/MBR) presentation with a premium, client-ready design.
+    priority_rows = data.get("priority_rows") or []
+    team_rows = data.get("team_rows") or []
+    inventory_data = data.get("inventory_data") or {}
+    patch_data = data.get("patch_data") or {}
+    backup_insights = data.get("backup_insights") or {}
+    csat_reviews = data.get("csat_reviews") or []
+    teamgps_records = data.get("teamgps_records") or []
+
+    has_patch = _has_report_data(patch_data)
+    has_backup = _has_report_data(backup_insights)
+
+    patch_slide_instructions = """
+        --------------------------------
+        PATCH COMPLIANCE
+        --------------------------------
+        Use TABLE:
+        - Total systems
+        - Patched
+        - Unpatched
+        - Compliance %
+""" if has_patch else ""
+
+    backup_slide_instructions = """
+        --------------------------------
+        BACKUP COMPLIANCE
+        --------------------------------
+        Show:
+        - Total backups
+        - Failed backups
+        - Success rate %
+
+        Layout:
+        - KPI tiles (top)
+        - Table (bottom)
+""" if has_backup else ""
+
+    omitted_note = ""
+    if not has_patch and not has_backup:
+        omitted_note = "        - OMIT patch compliance and backup health slides entirely — no report data was provided\n"
+    elif not has_patch:
+        omitted_note = "        - OMIT the patch compliance slide — no patch report data was provided\n"
+    elif not has_backup:
+        omitted_note = "        - OMIT the backup health slide — no backup report data was provided\n"
+
+    gamma_prompt = f"""
+        Create a Executive Business Review ({data.get('deck_type', 'QBR')}) presentation with a premium, client-ready design.
 
         --------------------------------
         THEME & DESIGN (STRICT)
@@ -96,31 +149,10 @@ def generate_gamma_prompt(data: dict[str, Any]) -> str:
         Always use TABLE format
 
         --------------------------------
-        BACKUP COMPLIANCE
-        --------------------------------
-        Show:
-        - Total backups
-        - Failed backups
-        - Success rate %
-
-        Layout:
-        - KPI tiles (top)
-        - Table (bottom)
-
-        --------------------------------
         TICKET VOLUME
         --------------------------------
         Always use TABLE
-
-        --------------------------------
-        PATCH COMPLIANCE
-        --------------------------------
-        Use TABLE:
-        - Total systems
-        - Patched
-        - Unpatched
-        - Compliance %
-
+{backup_slide_instructions}{patch_slide_instructions}
         --------------------------------
         INVENTORY
         --------------------------------
@@ -156,8 +188,8 @@ def generate_gamma_prompt(data: dict[str, Any]) -> str:
         --------------------------------
         STRICT RULE
         --------------------------------
-        - Only skip slide if ZERO data exists
-        - If partial data exists → still create slide
+        - Only skip a slide if its data section below is marked as NOT PROVIDED
+{omitted_note}        - If partial data exists → still create slide
 
         --------------------------------
         OUTPUT FORMAT
@@ -170,13 +202,21 @@ def generate_gamma_prompt(data: dict[str, Any]) -> str:
         - No code blocks
     """
 
-    priority_rows = data.get("priority_rows") or []
-    team_rows = data.get("team_rows") or []
-    inventory_data = data.get("inventory_data") or {}
-    patch_data = data.get("patch_data") or {}
-    backup_insights = data.get("backup_insights") or {}
-    csat_reviews = data.get("csat_reviews") or []
-    teamgps_records = data.get("teamgps_records") or []
+    patch_block = f"""
+=== PATCH COMPLIANCE DATA ===
+{json.dumps(patch_data, indent=2, default=str)}
+""" if has_patch else """
+=== PATCH COMPLIANCE DATA ===
+NOT PROVIDED — do not generate a patch compliance slide
+"""
+
+    backup_block = f"""
+=== BACKUP HEALTH DATA ===
+{json.dumps(backup_insights, indent=2, default=str)}
+""" if has_backup else """
+=== BACKUP HEALTH DATA ===
+NOT PROVIDED — do not generate a backup health slide
+"""
 
     data_block = f"""
 CLIENT: {data.get('client_name', 'Unknown')}
@@ -194,13 +234,7 @@ PREVIOUS PERIOD: {data.get('previous_range_label', '')}
 
 === INVENTORY DATA ===
 {json.dumps(inventory_data, indent=2, default=str)}
-
-=== PATCH COMPLIANCE DATA ===
-{json.dumps(patch_data, indent=2, default=str)}
-
-=== BACKUP HEALTH DATA ===
-{json.dumps(backup_insights, indent=2, default=str)}
-
+{patch_block}{backup_block}
 === ENGINEER UTILIZATION (TeamGPS) ===
 {json.dumps(teamgps_records[:20], indent=2, default=str)}
 

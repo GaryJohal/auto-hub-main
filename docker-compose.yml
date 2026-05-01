@@ -184,6 +184,23 @@ services:
       redis:
         condition: service_healthy
 
+  agent-ai-assisted-ts:
+    build:
+      context: ./agent-ai-assisted-ts
+      dockerfile: Dockerfile
+    container_name: agent_ai_assisted_ts_service
+    env_file:
+      - ./agent-ai-assisted-ts/.env
+    ports:
+      - "8005:8005"
+    networks:
+      - agent-net
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   agent-data-embedder:
     build:
       context: ./agent-data-embedder

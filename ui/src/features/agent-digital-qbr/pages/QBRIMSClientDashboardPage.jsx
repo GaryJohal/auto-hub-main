@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { CheckCircle2, Loader2, Upload, X } from 'lucide-react';
 import { createAgentClient } from '@/lib/apiClient';
 import {
   BarChart,
@@ -18,7 +18,7 @@ import {
 
 const qbrClient = createAgentClient('agent-digital-qbr');
 const WINDOW_OPTIONS = ['7', '15', '30', '60', '90', 'custom'];
-const DECK_TYPE_OPTIONS = ['QBR', 'MBR'];
+const DECK_TYPE_OPTIONS = ['QBR', 'MBR', 'WBR'];
 const CHART_COLORS = [
   'var(--color-brand-main)',
   '#10b981',
@@ -183,7 +183,18 @@ function getMonthDateRange(year, month, today = new Date()) {
   };
 }
 
-function formatGeneratorPeriodLabel(deckType, year, quarter, month) {
+function getWbrDefaultRange() {
+  const end = new Date();
+  const start = new Date(end);
+  start.setDate(end.getDate() - 6);
+  return {
+    startDate: start.toISOString().slice(0, 10),
+    endDate: end.toISOString().slice(0, 10),
+  };
+}
+
+function formatGeneratorPeriodLabel(deckType, year, quarter, month, wbrStart, wbrEnd) {
+  if (deckType === 'WBR') return `${wbrStart} to ${wbrEnd}`;
   if (deckType === 'MBR') {
     return `${MONTH_OPTIONS.find((option) => option.value === month)?.shortLabel || 'Month'} ${year}`;
   }
@@ -207,10 +218,26 @@ export default function QBRIMSClientDashboardPage() {
   const [qbrYear, setQbrYear] = useState(currentYear);
   const [qbrQuarter, setQbrQuarter] = useState(`Q${currentQuarter}`);
   const [qbrMonth, setQbrMonth] = useState(currentMonth);
+  const defaultWbrRange = useMemo(() => getWbrDefaultRange(), []);
+  const [qbrWbrStartDate, setQbrWbrStartDate] = useState(defaultWbrRange.startDate);
+  const [qbrWbrEndDate, setQbrWbrEndDate] = useState(defaultWbrRange.endDate);
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const [qbrLoading, setQbrLoading] = useState(false);
   const [qbrError, setQbrError] = useState('');
   const [qbrResult, setQbrResult] = useState(null);
   const cancelQbrPollRef = useRef(false);
+
+  // Report upload state
+  const [patchFile, setPatchFile] = useState(null);
+  const [patchLoading, setPatchLoading] = useState(false);
+  const [patchData, setPatchData] = useState(null);
+  const [patchError, setPatchError] = useState('');
+  const patchInputRef = useRef(null);
+  const [backupFile, setBackupFile] = useState(null);
+  const [backupLoading, setBackupLoading] = useState(false);
+  const [backupData, setBackupData] = useState(null);
+  const [backupError, setBackupError] = useState('');
+  const backupInputRef = useRef(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -239,14 +266,13 @@ export default function QBRIMSClientDashboardPage() {
     return MONTH_OPTIONS.filter((option) => option.value <= currentMonth);
   }, [qbrYear, currentYear, currentMonth]);
   const selectedQbrRange = useMemo(() => {
-    if (deckType === 'MBR') {
-      return getMonthDateRange(qbrYear, qbrMonth);
-    }
+    if (deckType === 'WBR') return { startDate: qbrWbrStartDate, endDate: qbrWbrEndDate };
+    if (deckType === 'MBR') return getMonthDateRange(qbrYear, qbrMonth);
     return getQuarterDateRange(qbrYear, qbrQuarter);
-  }, [deckType, qbrYear, qbrQuarter, qbrMonth]);
+  }, [deckType, qbrYear, qbrQuarter, qbrMonth, qbrWbrStartDate, qbrWbrEndDate]);
   const selectedGeneratorPeriodLabel = useMemo(
-    () => formatGeneratorPeriodLabel(deckType, qbrYear, qbrQuarter, qbrMonth),
-    [deckType, qbrYear, qbrQuarter, qbrMonth]
+    () => formatGeneratorPeriodLabel(deckType, qbrYear, qbrQuarter, qbrMonth, qbrWbrStartDate, qbrWbrEndDate),
+    [deckType, qbrYear, qbrQuarter, qbrMonth, qbrWbrStartDate, qbrWbrEndDate]
   );
 
   useEffect(() => {
@@ -335,6 +361,74 @@ export default function QBRIMSClientDashboardPage() {
 
   useEffect(() => () => { cancelQbrPollRef.current = true; }, []);
 
+  // Reset uploaded files when period selection changes
+  useEffect(() => {
+    setPatchFile(null);
+    setPatchData(null);
+    setPatchError('');
+    setBackupFile(null);
+    setBackupData(null);
+    setBackupError('');
+    if (patchInputRef.current) patchInputRef.current.value = '';
+    if (backupInputRef.current) backupInputRef.current.value = '';
+  }, [deckType, qbrYear, qbrQuarter, qbrMonth]);
+
+  const handlePatchFileChange = useCallback(async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setPatchFile(file);
+    setPatchLoading(true);
+    setPatchData(null);
+    setPatchError('');
+    const formData = new FormData();
+    formData.append('file', file);
+    try {
+      const response = await qbrClient.post('/extract/patch-compliance-upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setPatchData(response?.data?.data || null);
+    } catch (err) {
+      setPatchError(extractErrorMessage(err, 'Failed to extract patch compliance data.'));
+    } finally {
+      setPatchLoading(false);
+    }
+  }, []);
+
+  const handleBackupFileChange = useCallback(async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setBackupFile(file);
+    setBackupLoading(true);
+    setBackupData(null);
+    setBackupError('');
+    const formData = new FormData();
+    formData.append('file', file);
+    try {
+      const response = await qbrClient.post('/extract/backup-report-upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setBackupData(response?.data?.data || null);
+    } catch (err) {
+      setBackupError(extractErrorMessage(err, 'Failed to extract backup report data.'));
+    } finally {
+      setBackupLoading(false);
+    }
+  }, []);
+
+  const handleClearPatch = useCallback(() => {
+    setPatchFile(null);
+    setPatchData(null);
+    setPatchError('');
+    if (patchInputRef.current) patchInputRef.current.value = '';
+  }, []);
+
+  const handleClearBackup = useCallback(() => {
+    setBackupFile(null);
+    setBackupData(null);
+    setBackupError('');
+    if (backupInputRef.current) backupInputRef.current.value = '';
+  }, []);
+
   const handleGenerateQbr = useCallback(async () => {
     if (!client) return;
 
@@ -344,16 +438,19 @@ export default function QBRIMSClientDashboardPage() {
     setQbrResult(null);
 
     try {
-      const payload = {
-        client_name: client,
-        deck_type: deckType,
-        year: qbrYear,
-      };
-      if (deckType === 'MBR') {
+      const payload = { client_name: client, deck_type: deckType };
+      if (deckType === 'QBR') {
+        payload.year = qbrYear;
+        payload.quarter = qbrQuarter;
+      } else if (deckType === 'MBR') {
+        payload.year = qbrYear;
         payload.month = qbrMonth;
       } else {
-        payload.quarter = qbrQuarter;
+        payload.custom_start_date = qbrWbrStartDate;
+        payload.custom_end_date = qbrWbrEndDate;
       }
+      if (patchData) payload.patch_data_override = patchData;
+      if (backupData) payload.backup_insights_override = backupData;
       const response = await qbrClient.post('/sharepoint/generate-qbr-assets', payload);
       const initData = response?.data;
       const genId = initData?.generationId;
@@ -385,7 +482,7 @@ export default function QBRIMSClientDashboardPage() {
     } finally {
       setQbrLoading(false);
     }
-  }, [client, deckType, qbrYear, qbrQuarter, qbrMonth]);
+  }, [client, deckType, qbrYear, qbrQuarter, qbrMonth, qbrWbrStartDate, qbrWbrEndDate, patchData, backupData]);
 
   const prioritySummary = useMemo(() => {
     const previousTotal = priorityRows.reduce(
@@ -582,7 +679,7 @@ export default function QBRIMSClientDashboardPage() {
         <section className="glass-panel p-5 mb-6">
           <h2 className="text-lg font-semibold text-text-primary">Generate Deck for {client}</h2>
           <p className="text-xs text-text-muted mt-1">
-            Select the deck type and reporting period. QBR uses year and quarter. MBR uses year and month.
+            Select the deck type and reporting period. QBR uses year and quarter. MBR uses year and month. WBR uses a custom date range.
           </p>
 
           <div className="mt-4">
@@ -597,78 +694,234 @@ export default function QBRIMSClientDashboardPage() {
                     className={`btn px-4 py-2 ${active ? 'btn-primary' : 'btn-glass'}`}
                     onClick={() => setDeckType(option)}
                   >
-                    {option}
+                    {option === 'WBR' ? 'WBR & BiWBR' : option}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="ims-qbr-year" className="text-xs uppercase tracking-wide text-text-muted">
-                Year
-              </label>
-              <select
-                id="ims-qbr-year"
-                value={qbrYear}
-                onChange={(event) => setQbrYear(Number(event.target.value))}
-              >
-                {qbrYearOptions.map((year) => (
-                  <option key={year} value={year}>
-                    {year}
-                  </option>
-                ))}
-              </select>
+          {deckType === 'WBR' ? (
+            <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1">
+                <label htmlFor="ims-qbr-wbr-start" className="text-xs uppercase tracking-wide text-text-muted">
+                  Start Date
+                </label>
+                <input
+                  id="ims-qbr-wbr-start"
+                  type="date"
+                  value={qbrWbrStartDate}
+                  max={qbrWbrEndDate || todayIso}
+                  onChange={(event) => setQbrWbrStartDate(event.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="ims-qbr-wbr-end" className="text-xs uppercase tracking-wide text-text-muted">
+                  End Date
+                </label>
+                <input
+                  id="ims-qbr-wbr-end"
+                  type="date"
+                  value={qbrWbrEndDate}
+                  min={qbrWbrStartDate}
+                  max={todayIso}
+                  onChange={(event) => setQbrWbrEndDate(event.target.value)}
+                />
+              </div>
             </div>
-            {deckType === 'QBR' ? (
+          ) : (
+            <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="flex flex-col gap-1">
-                <label htmlFor="ims-qbr-quarter" className="text-xs uppercase tracking-wide text-text-muted">
-                  Quarter
+                <label htmlFor="ims-qbr-year" className="text-xs uppercase tracking-wide text-text-muted">
+                  Year
                 </label>
                 <select
-                  id="ims-qbr-quarter"
-                  value={qbrQuarter}
-                  onChange={(event) => setQbrQuarter(event.target.value)}
+                  id="ims-qbr-year"
+                  value={qbrYear}
+                  onChange={(event) => setQbrYear(Number(event.target.value))}
                 >
-                  {availableQuarterOptions.map((quarter) => (
-                    <option key={quarter} value={quarter}>
-                      {quarter}
+                  {qbrYearOptions.map((year) => (
+                    <option key={year} value={year}>
+                      {year}
                     </option>
                   ))}
                 </select>
               </div>
-            ) : (
-              <div className="flex flex-col gap-1">
-                <label htmlFor="ims-qbr-month" className="text-xs uppercase tracking-wide text-text-muted">
-                  Month
-                </label>
-                <select
-                  id="ims-qbr-month"
-                  value={qbrMonth}
-                  onChange={(event) => setQbrMonth(Number(event.target.value))}
-                >
-                  {availableMonthOptions.map((month) => (
-                    <option key={month.value} value={month.value}>
-                      {month.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </div>
+              {deckType === 'QBR' ? (
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="ims-qbr-quarter" className="text-xs uppercase tracking-wide text-text-muted">
+                    Quarter
+                  </label>
+                  <select
+                    id="ims-qbr-quarter"
+                    value={qbrQuarter}
+                    onChange={(event) => setQbrQuarter(event.target.value)}
+                  >
+                    {availableQuarterOptions.map((quarter) => (
+                      <option key={quarter} value={quarter}>
+                        {quarter}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="ims-qbr-month" className="text-xs uppercase tracking-wide text-text-muted">
+                    Month
+                  </label>
+                  <select
+                    id="ims-qbr-month"
+                    value={qbrMonth}
+                    onChange={(event) => setQbrMonth(Number(event.target.value))}
+                  >
+                    {availableMonthOptions.map((month) => (
+                      <option key={month.value} value={month.value}>
+                        {month.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+          )}
 
           <p className="mt-3 text-sm text-text-secondary">
             {deckType}: {selectedGeneratorPeriodLabel}
-            <br />
-            Period: {selectedQbrRange.startDate} to {selectedQbrRange.endDate}
+            {deckType !== 'WBR' && (
+              <>
+                <br />
+                Period: {selectedQbrRange.startDate} to {selectedQbrRange.endDate}
+              </>
+            )}
           </p>
 
-          <div className="mt-4">
+          {/* ── Report Uploads ── */}
+          <div className="mt-6 border-t border-white/10 pt-5">
+            <p className="text-xs uppercase tracking-wide text-text-muted mb-1">Optional Report Uploads</p>
+            <p className="text-xs text-text-muted mb-4">
+              Upload reports to extract data before generating. If omitted, the system fetches them from SharePoint.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+              {/* Patch Compliance */}
+              <div>
+                <p className="text-sm font-medium text-text-primary mb-1">Patch Compliance Report</p>
+                <p className="text-xs text-text-muted mb-2">PDF format</p>
+                <div className="flex items-center gap-2">
+                  <label className={`btn btn-glass px-3 py-2 cursor-pointer flex items-center gap-2 text-sm ${patchLoading ? 'opacity-60 pointer-events-none' : ''}`}>
+                    {patchLoading ? (
+                      <><Loader2 size={13} className="animate-spin" /> Extracting…</>
+                    ) : patchData ? (
+                      <><CheckCircle2 size={13} className="text-teal-400" /> {patchFile?.name}</>
+                    ) : (
+                      <><Upload size={13} /> Choose PDF</>
+                    )}
+                    <input ref={patchInputRef} type="file" accept=".pdf" className="hidden" onChange={handlePatchFileChange} disabled={patchLoading} />
+                  </label>
+                  {(patchFile || patchData) && !patchLoading && (
+                    <button type="button" onClick={handleClearPatch} className="btn btn-glass p-2" title="Remove">
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+                {patchError && <p className="mt-2 text-xs text-red-400">{patchError}</p>}
+                {patchData && (
+                  <div className="mt-3 rounded-lg border border-teal-500/30 bg-teal-500/10 p-3">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-teal-300 mb-2">Patch Compliance — Extracted</p>
+                    <div className="grid grid-cols-3 gap-2 mb-2">
+                      <div className="text-center">
+                        <p className="text-lg font-bold text-teal-300">
+                          {patchData.total_devices > 0 ? Math.round((patchData.compliant_count / patchData.total_devices) * 100) : 0}%
+                        </p>
+                        <p className="text-xs text-text-muted">Compliance</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-lg font-bold text-text-primary">{patchData.compliant_count ?? '—'}</p>
+                        <p className="text-xs text-text-muted">Compliant</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-lg font-bold text-text-primary">{patchData.missing_count ?? '—'}</p>
+                        <p className="text-xs text-text-muted">Non-Compliant</p>
+                      </div>
+                    </div>
+                    {patchData.breakdown && (
+                      <div className="space-y-1 border-t border-teal-500/20 pt-2">
+                        {Object.entries(patchData.breakdown).map(([key, val]) => (
+                          <div key={key} className="flex justify-between text-xs">
+                            <span className="text-text-muted capitalize">{key.replace(/_/g, ' ')}</span>
+                            <span className="font-medium text-text-primary">{val}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Backup Report */}
+              <div>
+                <p className="text-sm font-medium text-text-primary mb-1">Backup Report</p>
+                <p className="text-xs text-text-muted mb-2">Excel format (.xlsx)</p>
+                <div className="flex items-center gap-2">
+                  <label className={`btn btn-glass px-3 py-2 cursor-pointer flex items-center gap-2 text-sm ${backupLoading ? 'opacity-60 pointer-events-none' : ''}`}>
+                    {backupLoading ? (
+                      <><Loader2 size={13} className="animate-spin" /> Extracting…</>
+                    ) : backupData ? (
+                      <><CheckCircle2 size={13} className="text-blue-400" /> {backupFile?.name}</>
+                    ) : (
+                      <><Upload size={13} /> Choose Excel</>
+                    )}
+                    <input ref={backupInputRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={handleBackupFileChange} disabled={backupLoading} />
+                  </label>
+                  {(backupFile || backupData) && !backupLoading && (
+                    <button type="button" onClick={handleClearBackup} className="btn btn-glass p-2" title="Remove">
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+                {backupError && <p className="mt-2 text-xs text-red-400">{backupError}</p>}
+                {backupData && (
+                  <div className="mt-3 rounded-lg border border-blue-500/30 bg-blue-500/10 p-3">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-blue-300 mb-2">Backup Health — Extracted</p>
+                    <div className="grid grid-cols-3 gap-2 mb-2">
+                      <div className="text-center">
+                        <p className="text-lg font-bold text-blue-300">{backupData.success_rate != null ? `${backupData.success_rate}%` : '—'}</p>
+                        <p className="text-xs text-text-muted">Success Rate</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-lg font-bold text-text-primary">{backupData.successful_backups ?? '—'}</p>
+                        <p className="text-xs text-text-muted">Successful</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-lg font-bold text-text-primary">{backupData.failed_backups ?? '—'}</p>
+                        <p className="text-xs text-text-muted">Failed</p>
+                      </div>
+                    </div>
+                    {Array.isArray(backupData.company_rows) && backupData.company_rows.length > 0 && (
+                      <div className="border-t border-blue-500/20 pt-2 max-h-28 overflow-y-auto space-y-1">
+                        {backupData.company_rows.map((row, i) => (
+                          <div key={i} className="flex justify-between text-xs gap-2">
+                            <span className="text-text-secondary truncate">{row.company_name}</span>
+                            <span className="shrink-0">
+                              <span className="text-green-400">{row.success}✓</span>{' '}
+                              <span className="text-red-400">{row.failed}✗</span>
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+            </div>
+          </div>
+
+          <div className="mt-5">
             <button
               type="button"
               className="btn btn-primary px-5 py-2"
-              disabled={qbrLoading}
+              disabled={qbrLoading || patchLoading || backupLoading}
               onClick={() => {
                 void handleGenerateQbr();
               }}
@@ -677,6 +930,11 @@ export default function QBRIMSClientDashboardPage() {
                 <>
                   <Loader2 size={14} className="animate-spin" />
                   Generating...
+                </>
+              ) : (patchLoading || backupLoading) ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" />
+                  Extracting reports…
                 </>
               ) : (
                 `Generate ${deckType}`

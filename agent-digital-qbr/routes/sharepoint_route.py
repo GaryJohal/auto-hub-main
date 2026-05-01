@@ -37,6 +37,7 @@ QBR_UPLOAD_DECKS_FOLDER = "Decks"
 DECK_TYPE_FOLDERS = {
     "QBR": "QBR",
     "MBR": "MBR",
+    "WBR": "WBR & BiWBR",
 }
 DOWNLOADS_ROOT = Path(__file__).resolve().parents[1] / "downloads" / "sharepoint"
 QUARTER_END_MONTHS = {
@@ -56,10 +57,14 @@ _SHAREPOINT_TOKEN_CACHE: dict[str, Any] = {
 class SharePointGenerateRequest(BaseModel):
     client_name: str = Field(..., min_length=1)
     deck_type: str = "QBR"
-    year: int = Field(..., ge=2000, le=2100)
+    year: int | None = Field(default=None, ge=2000, le=2100)
     quarter: str | None = None
     month: int | None = Field(default=None, ge=1, le=12)
+    custom_start_date: str | None = None
+    custom_end_date: str | None = None
     force_refresh_auth: bool = False
+    patch_data_override: dict | None = None
+    backup_insights_override: dict | None = None
 
 
 def _get_required_env(name: str) -> str:
@@ -169,10 +174,25 @@ def _build_mbr_window(year: int, month: int) -> DateWindow:
     )
 
 
+def _build_custom_window(start: date, end: date) -> DateWindow:
+    days = (end - start).days + 1
+    previous_end = start - timedelta(days=1)
+    previous_start = previous_end - timedelta(days=days - 1)
+    return DateWindow(
+        current_start=start,
+        current_end_inclusive=end,
+        current_end_exclusive=end + timedelta(days=1),
+        previous_start=previous_start,
+        previous_end_inclusive=previous_end,
+        previous_end_exclusive=previous_end + timedelta(days=1),
+        days=days,
+    )
+
+
 def _normalize_deck_type(value: str | None) -> str:
     normalized = str(value or "QBR").strip().upper()
     if normalized not in DECK_TYPE_FOLDERS:
-        raise HTTPException(status_code=400, detail="deck_type must be either 'QBR' or 'MBR'")
+        raise HTTPException(status_code=400, detail="deck_type must be 'QBR', 'MBR', or 'WBR'")
     return normalized
 
 
@@ -186,6 +206,37 @@ def _validate_quarter(value: str | None) -> str:
 def _resolve_generation_period(body: SharePointGenerateRequest) -> dict[str, Any]:
     deck_type = _normalize_deck_type(body.deck_type)
     today = date.today()
+
+    if deck_type == "WBR":
+        if not body.custom_start_date or not body.custom_end_date:
+            raise HTTPException(
+                status_code=400,
+                detail="custom_start_date and custom_end_date are required for WBR deck type",
+            )
+        try:
+            wbr_start = date.fromisoformat(body.custom_start_date)
+            wbr_end = date.fromisoformat(body.custom_end_date)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid date format; use YYYY-MM-DD") from exc
+        if wbr_start > wbr_end:
+            raise HTTPException(status_code=400, detail="custom_start_date must be on or before custom_end_date")
+        if wbr_end > today:
+            raise HTTPException(status_code=400, detail="custom_end_date cannot be in the future")
+        normalized_client = str(body.client_name or "").strip().strip("/")
+        return {
+            "deck_type": deck_type,
+            "quarter": None,
+            "month": None,
+            "review_title": "Weekly Business Review",
+            "review_period_label": f"{body.custom_start_date} to {body.custom_end_date}",
+            "period_slug": "wbr",
+            "download_folder_key": f"wbr-{body.custom_start_date}-{body.custom_end_date}",
+            "report_folder_path": f"Service Calls/IMS/{normalized_client}/Reports/WBR-{body.custom_start_date}",
+            "window": _build_custom_window(wbr_start, wbr_end),
+        }
+
+    if body.year is None:
+        raise HTTPException(status_code=400, detail="year is required for QBR and MBR deck types")
 
     if deck_type == "QBR":
         quarter = _validate_quarter(body.quarter)
@@ -807,13 +858,17 @@ async def generate_qbr_assets(body: SharePointGenerateRequest):
     patch_data = None
     backup_insights = None
 
-    if pdf_path and pdf_path.exists():
+    if body.patch_data_override:
+        patch_data = body.patch_data_override
+    elif pdf_path and pdf_path.exists():
         try:
             patch_data = await do_extract_patch_management(pdf_path)
         except Exception as e:
             patch_data = {"error": str(e)}
 
-    if excel_path and excel_path.exists():
+    if body.backup_insights_override:
+        backup_insights = body.backup_insights_override
+    elif excel_path and excel_path.exists():
         try:
             backup_insights = await do_extract_backup_report(excel_path)
         except Exception as e:

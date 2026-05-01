@@ -2,6 +2,7 @@ import base64
 import os
 import json
 import re
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -378,3 +379,47 @@ async def extract_backup_report(body: BackupExtractionRequest):
         }
     except ValueError as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/extract/patch-compliance-upload")
+async def extract_patch_compliance_upload(file: UploadFile = File(...)):
+    """Accept a direct PDF upload, extract patch compliance data via AI, and return it."""
+    if not (file.filename or "").lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Only PDF files are accepted for patch compliance reports.")
+
+    contents = await file.read()
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+        tmp.write(contents)
+        tmp_name = tmp.name
+
+    tmp_path = Path(tmp_name)
+    try:
+        result_data = await do_extract_patch_management(tmp_path)
+        return {"status": "success", "file_used": file.filename, "data": result_data}
+    except ValueError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+@router.post("/extract/backup-report-upload")
+async def extract_backup_report_upload(file: UploadFile = File(...)):
+    """Accept a direct Excel upload, extract backup health data, and return it."""
+    fname = file.filename or ""
+    if not fname.lower().endswith((".xlsx", ".xls")):
+        raise HTTPException(status_code=400, detail="Only Excel files (.xlsx, .xls) are accepted for backup reports.")
+
+    suffix = ".xlsx" if fname.lower().endswith(".xlsx") else ".xls"
+    contents = await file.read()
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+        tmp.write(contents)
+        tmp_name = tmp.name
+
+    tmp_path = Path(tmp_name)
+    try:
+        insights = await do_extract_backup_report(tmp_path)
+        return {"status": "success", "file_used": file.filename, "data": insights}
+    except ValueError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        tmp_path.unlink(missing_ok=True)

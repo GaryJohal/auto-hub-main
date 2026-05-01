@@ -6,6 +6,7 @@ const REGISTERED_AGENTS = {
     'agent-digital-qbr': 'http://agent-digital-qbr:8001',
     'agent-project-manager': 'http://agent-project-manager:8002',
     'agent-digital-qa': 'http://agent-digital-qa:8003',
+    'agent-ai-assisted-ts': 'http://agent-ai-assisted-ts:8004',
     'automation-hub-service': 'http://automation-hub-service:4001'
 };
 
