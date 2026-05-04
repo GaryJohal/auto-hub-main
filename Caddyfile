@@ -8,10 +8,7 @@ http://localhost {
     handle /webhook/* {
         reverse_proxy agent-digital-qa:8003
     }
-    handle /aats_health {
-        reverse_proxy agent-ai-assisted-ts:8005
-    }
-    handle /aats-webhook {
+    handle /agent-ai-assisted-ts/* {
         reverse_proxy agent-ai-assisted-ts:8005
     }
     handle /agent-data-embedder-api/* {
@@ -35,10 +32,7 @@ autohub.itbd.dev {
     handle /webhook/* {
         reverse_proxy agent-digital-qa:8003
     }
-    handle /aats_health {
-        reverse_proxy agent-ai-assisted-ts:8005
-    }
-    handle /aats-webhook {
+    handle /agent-ai-assisted-ts/* {
         reverse_proxy agent-ai-assisted-ts:8005
     }
     handle /agent-data-embedder-api/* {

@@ -7,7 +7,7 @@ from services.guide_generator import generate_guide
 from services.halopsa.update_ticket import add_note_to_ticket
 from services.vector_search import search_kb, search_sharepoint, search_tickets
 
-router = APIRouter()
+router = APIRouter(prefix="/agent-ai-assisted-ts")
 
 
 class TicketBody(BaseModel):
