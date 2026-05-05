@@ -193,6 +193,58 @@ async def fetch_halo_ticket_actions(ticket_id: int | str) -> list[dict[str, Any]
     return data.get("actions", data.get("items", []))
 
 
+async def fetch_halo_ticket_time_entries(ticket_id: int | str) -> list[dict[str, Any]]:
+    """
+    Fetch total time logged on a ticket via HaloPSA's SQL Report endpoint.
+
+    Uses a SUM(Actions.TimeTaken) query so we get the aggregated hours regardless
+    of whether technicians log time inline on notes or via the dedicated timer.
+
+    Returns a single-element list shaped like [{"timetaken": <float_hours>}] so
+    _calculate_time_spent_minutes can consume it without changes.
+    Falls back to an empty list on any error.
+    """
+    base_url = os.getenv("HALO_RESOURCE_URL", "").rstrip("/")
+    if not base_url:
+        return []
+
+    sql = f"""
+        SELECT
+            F.Faultid,
+            SUM(A.TimeTaken) AS TotalTimeTaken
+        FROM Faults F
+        LEFT JOIN actions A
+            ON F.faultid = A.Faultid
+        WHERE F.Faultid = '{int(ticket_id)}'
+        GROUP BY F.Faultid
+    """
+
+    payload = [{"_loadreportonly": True, "sql": sql}]
+    report_url = f"{base_url}/Report"
+
+    try:
+        token = await _get_token()
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+        }
+        async with httpx.AsyncClient(timeout=45.0) as client:
+            r = await client.post(report_url, headers=headers, json=payload)
+        r.raise_for_status()
+
+        data = r.json()
+        rows = data.get("report", {}).get("rows", [])
+        if not rows:
+            return []
+
+        total_hours = float(rows[0].get("TotalTimeTaken") or 0)
+        return [{"timetaken": total_hours}]
+
+    except Exception:
+        return []
+
+
 async def delete_halo_ticket(ticket_id: int) -> bool:
     """
     Delete a ticket from HaloPSA by ID.

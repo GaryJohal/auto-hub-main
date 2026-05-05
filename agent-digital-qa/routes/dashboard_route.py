@@ -3,7 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Query
 
 from services.agents_service import get_agent, get_agent_name
-from services.storage_service import load_audits, load_halo_tickets, load_service_call_score, load_service_call_audits
+from services.storage_service import load_audits, load_halo_tickets, load_service_call_score, load_service_call_audits, count_flagged_audits
 from services import cache_service
 
 # ── Redis-backed cache for fast reads (shared across workers) ────────────────
@@ -109,6 +109,8 @@ def get_dashboard(board: Optional[str] = Query(default=None)):
     upsell_alerts = [a for a in all_alerts if a.get("type") == "upsell"]
     recent_alerts = sorted(all_alerts, key=lambda x: x.get("created_at", ""), reverse=True)[:5]
 
+    flagged_count = count_flagged_audits()
+
     result = {
         "total_audits": total,
         "average_percentage": average_percentage,
@@ -120,6 +122,7 @@ def get_dashboard(board: Optional[str] = Query(default=None)):
             "total": len(all_alerts),
             "coaching_count": len(coaching_alerts),
             "upsell_count": len(upsell_alerts),
+            "flagged_for_project_count": flagged_count,
             "recent": recent_alerts,
         },
     }

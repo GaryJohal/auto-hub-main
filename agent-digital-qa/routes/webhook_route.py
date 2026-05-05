@@ -7,7 +7,7 @@ from threading import Lock
 from fastapi import APIRouter, HTTPException, Request
 
 from services.ai_audit_service import audit_single_webhook_ticket
-from services.halo_service import fetch_halo_ticket, fetch_halo_ticket_actions
+from services.halo_service import fetch_halo_ticket, fetch_halo_ticket_actions, fetch_halo_ticket_time_entries
 
 logger = logging.getLogger("webhook")
 logging.basicConfig(
@@ -183,6 +183,13 @@ async def ticket_closed_webhook(request: Request):
         logger.info(f"Fetching actions for ticket {ticket_id} from HaloPSA ...")
         actions = await fetch_halo_ticket_actions(ticket_id)
         logger.info(f"Actions fetched  →  {len(actions)} action(s) found")
+
+        # Fetch dedicated time entries (more reliable than timetaken on actions)
+        time_entries = await fetch_halo_ticket_time_entries(ticket_id)
+        if time_entries:
+            logger.info(f"Time entries fetched  →  {len(time_entries)} entry/entries found")
+            # Merge into actions list so _calculate_time_spent_minutes sees all time sources
+            actions = actions + time_entries
 
         logger.info("Sending ticket and actions to GPT-4.1-mini for QA audit ...")
 

@@ -20,7 +20,7 @@ function GradeTag({ grade }) {
 }
 
 function ScoreBar({ score, maxScore }) {
-  const pct = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0;
+  const pct = maxScore > 0 ? Math.min(Math.round((score / maxScore) * 100), 100) : 0;
   const color = pct >= 90 ? 'bg-green-500' : pct >= 75 ? 'bg-blue-500' : pct >= 50 ? 'bg-amber-500' : 'bg-red-500';
   return (
     <div className="flex items-center gap-3">
@@ -270,6 +270,63 @@ export default function AuditDetailPage() {
           </div>
         </div>
       )}
+
+      {/* Flagged for Project */}
+      {audit.flagged_for_project && (() => {
+        const reason = audit.flagged_project_reason || {};
+        const hours = audit.time_spent_minutes ? (audit.time_spent_minutes / 60).toFixed(1) : null;
+        return (
+          <div className="glass-panel p-5 mb-6 border border-violet-500/30">
+            <div className="flex items-center gap-2 mb-3">
+              <div className="w-7 h-7 rounded-lg bg-violet-500/20 flex items-center justify-center">
+                <svg className="w-3.5 h-3.5 text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 3v1.5M3 21v-6m0 0l2.77-.693a9 9 0 016.208.682l.108.054a9 9 0 006.086.71l3.114-.732a48.524 48.524 0 01-.005-10.499l-3.11.732a9 9 0 01-6.085-.711l-.108-.054a9 9 0 00-6.208-.682L3 4.5M3 15V4.5" />
+                </svg>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-sm font-bold text-violet-400">Flagged for Project Escalation</h3>
+                {hours && (
+                  <p className="text-xs text-text-secondary mt-0.5">
+                    {audit.ticket_type || 'Service Request'} · {hours}h logged (threshold: 2h)
+                  </p>
+                )}
+              </div>
+              <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-violet-500/15 text-violet-300 border border-violet-500/25">
+                Project Candidate
+              </span>
+            </div>
+
+            {reason.summary && (
+              <p className="text-text-secondary text-sm leading-relaxed mb-4 pl-9">{reason.summary}</p>
+            )}
+
+            {reason.complexity_indicators?.length > 0 && (
+              <div className="pl-9 mb-4">
+                <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">Complexity Indicators</p>
+                <ul className="space-y-1.5">
+                  {reason.complexity_indicators.map((item, i) => (
+                    <li key={i} className="text-xs text-text-secondary flex gap-2">
+                      <span className="text-violet-400 shrink-0 mt-0.5">•</span>{item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {reason.recommended_action && (
+              <div className="ml-9 flex items-start gap-2 p-3 rounded-lg bg-violet-500/10 border border-violet-500/20">
+                <svg className="w-3.5 h-3.5 text-violet-400 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                </svg>
+                <div>
+                  <p className="text-xs font-semibold text-violet-300 mb-0.5">Recommended Action</p>
+                  <p className="text-xs text-violet-200/80">{reason.recommended_action}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Audit ID / metadata */}
       <div className="glass-panel p-4">

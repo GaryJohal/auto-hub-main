@@ -1,8 +1,9 @@
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from services.ai_audit_service import audit_single_webhook_ticket
 from services.audit_service import audit_ticket, get_audit_parameters
 from services.storage_service import load_audits
 
@@ -47,3 +48,17 @@ def get_audit(audit_id: str):
         if audit.get("audit_id") == audit_id:
             return audit
     raise HTTPException(status_code=404, detail="Audit not found")
+
+
+class RawTicketAuditRequest(BaseModel):
+    ticket: dict[str, Any]
+    actions: Optional[list[dict[str, Any]]] = None
+
+
+@router.post("/ticket-raw")
+def run_raw_ticket_audit(body: RawTicketAuditRequest):
+    """
+    Submit a raw ticket object (and optional actions) directly to the AI auditor.
+    Useful for testing without a live HaloPSA connection.
+    """
+    return audit_single_webhook_ticket(body.ticket, body.actions or [])

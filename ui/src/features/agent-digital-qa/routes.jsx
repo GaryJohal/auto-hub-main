@@ -7,8 +7,9 @@ function SuperadminRoute({ children }) {
   return children;
 }
 
-import QADashboardPage    from './pages/QADashboardPage';
-import TicketQAPage       from './pages/TicketQAPage';
+import QADashboardPage        from './pages/QADashboardPage';
+import TicketQAPage           from './pages/TicketQAPage';
+import FlaggedProjectsPage    from './pages/FlaggedProjectsPage';
 import ServiceCallQAPage  from './pages/ServiceCallQAPage';
 import TicketAuditPage    from './pages/TicketAuditPage';
 import AuditDetailPage    from './pages/AuditDetailPage';
@@ -43,6 +44,7 @@ export default function QARoutes() {
         <Route path="settings/parameters" element={<ParametersPage />} />
         <Route path="settings" element={<SuperadminRoute><QASettingsPage /></SuperadminRoute>} />
         <Route path="thresholds" element={<SuperadminRoute><ThresholdsPage /></SuperadminRoute>} />
+        <Route path="flagged-projects" element={<FlaggedProjectsPage />} />
         <Route path="live-qa" element={<LiveQAPage />} />
         <Route path="live-qa/settings" element={<Navigate to="/agents/agent-digital-qa/settings" replace />} />
       </Routes>

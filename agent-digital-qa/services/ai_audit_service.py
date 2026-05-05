@@ -37,6 +37,8 @@ DEFAULT_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
 TICKET_FIELDS = [
     # Identity & basics
     "id", "summary", "details", "client_name", "team", "agent_id", "technician",
+    # Ticket type (ITIL: 1=Incident, 2=Service Request, 3=Change, 4=Problem)
+    "itil_requesttype_id", "tickettype_id",
     # Status & lifecycle
     "status_id", "status_history", "hasbeenclosed", "onhold", "dateoccurred",
     "dateassigned", "dateclosed",
@@ -57,6 +59,9 @@ TICKET_FIELDS = [
     # SLA
     "fixbydate", "excludefromsla", "sla_first_response_state",
 ]
+
+# Minimum time (minutes) on a Service Request that triggers project escalation.
+_PROJECT_FLAG_THRESHOLD_MINUTES: int = int(os.getenv("PROJECT_FLAG_THRESHOLD_MINUTES", "120"))
 
 _openai_client = None
 
@@ -146,6 +151,8 @@ TICKET:
 
 Required output format:
 {{
+  "ticket_type": "<Service Request|Incident|Change|Problem|Unknown>",
+  "ticket_type_reasoning": "<one sentence explaining why you classified it this way, based on the ticket content>",
   "ticket_summary": "<3-5 sentence narrative of what happened in this ticket: the issue reported, steps taken by the technician, and the resolution>",
   "strengths": [
     "<specific strength observed, referencing actual ticket data>"
@@ -177,7 +184,14 @@ Required output format:
       "due_date_mentioned": "<date string or null>"
     }}
   ]
-}}"""
+}}
+
+TICKET TYPE CLASSIFICATION GUIDE:
+- Service Request: Planned work requested by the client — new setup, installation, configuration, migration, onboarding, access provisioning, training.
+- Incident: Unplanned disruption or degradation — something broke, stopped working, or is causing impact right now.
+- Change: Scheduled modification to infrastructure or systems following a change management process.
+- Problem: Root cause investigation of one or more recurring incidents.
+- Unknown: Insufficient information to classify."""
 
 
 def _calculate_totals(raw_scores: dict, param_map: dict) -> tuple[int, int, float]:
@@ -214,7 +228,99 @@ def _get_grade(percentage: float) -> str:
         return "Critical"
 
 
-def _audit_single(ticket: dict, parameters: dict, param_map: dict, agent_lookup: dict = None) -> dict:
+def _resolve_ticket_type(ticket: dict) -> str:
+    """Fallback only — returns HaloPSA ITIL attribute if available, else Unknown."""
+    itil_map = {1: "Incident", 2: "Service Request", 3: "Change", 4: "Problem"}
+    itil_id = ticket.get("itil_requesttype_id")
+    if itil_id is not None:
+        return itil_map.get(int(itil_id), "Unknown")
+    return "Unknown"
+
+
+def _calculate_time_spent_minutes(ticket: dict, actions: list | None) -> int:
+    """
+    Sum up engineer time from all available sources.
+
+    HaloPSA time can live in two places:
+      1. Actions/notes  → field: timetaken (decimal hours, e.g. 0.5 = 30 min)
+      2. Dedicated time entries (merged into actions list by webhook_route)
+         → HaloPSA TimeEntry fields: timetaken | time_taken | hours | duration_hours | duration
+
+    Falls back to ticket.time_entries if no actions provided.
+    """
+    total_hours = 0.0
+
+    entries = actions or ticket.get("time_entries") or []
+    for entry in entries:
+        raw = (
+            entry.get("timetaken")
+            or entry.get("time_taken")
+            or entry.get("hours")
+            or entry.get("duration_hours")
+            or entry.get("duration")
+            or 0
+        )
+        try:
+            total_hours += float(raw)
+        except (ValueError, TypeError):
+            pass
+
+    return round(total_hours * 60)
+
+
+def _is_service_request_ai(ai_ticket_type: str) -> bool:
+    return ai_ticket_type == "Service Request"
+
+
+def _build_project_flag_reason_prompt(ticket: dict, time_spent_minutes: int) -> str:
+    ticket_str = json.dumps({
+        k: ticket.get(k) for k in [
+            "id", "summary", "details", "client_name", "team",
+            "category_1", "category_2", "resolution", "resolution_notes",
+        ]
+    }, indent=2)
+    hours = time_spent_minutes / 60
+    return f"""You are a QA analyst for an MSP called ITBD.
+A Service Request ticket has been flagged for potential project escalation because engineers spent {hours:.1f} hours ({time_spent_minutes} minutes) on it — exceeding the 2-hour threshold that suggests the work is project-level rather than a standard service request.
+
+Analyse the ticket below and produce a concise escalation summary.
+Return ONLY a JSON object — no markdown fences, no explanation.
+
+TICKET:
+{ticket_str}
+
+Required output format:
+{{
+  "summary": "<2-4 sentence explanation of why this ticket warrants project escalation, referencing the nature of the work, time spent, and any complexity indicators>",
+  "complexity_indicators": ["<specific reason 1>", "<specific reason 2>"],
+  "recommended_action": "<what the team should do next — e.g. create a project, schedule a scoping call, etc.>"
+}}"""
+
+
+def _get_project_flag_reason(ticket: dict, time_spent_minutes: int) -> dict:
+    """Call OpenAI to generate a project escalation reason for a flagged ticket."""
+    try:
+        client = _get_client()
+        prompt = _build_project_flag_reason_prompt(ticket, time_spent_minutes)
+        response = client.chat.completions.create(
+            model=DEFAULT_MODEL,
+            messages=[
+                {"role": "system", "content": "You are a precise MSP QA analyst. Return only valid JSON."},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.2,
+            response_format={"type": "json_object"},
+        )
+        return json.loads(response.choices[0].message.content)
+    except Exception:
+        return {
+            "summary": f"Service Request exceeded 2-hour threshold ({time_spent_minutes} minutes logged). Manual review recommended.",
+            "complexity_indicators": [],
+            "recommended_action": "Review ticket and consider creating a formal project.",
+        }
+
+
+def _audit_single(ticket: dict, parameters: dict, param_map: dict, agent_lookup: dict = None, actions: list | None = None) -> dict:
     extracted = _extract_fields(ticket)
     client = _get_client()
 
@@ -231,6 +337,11 @@ def _audit_single(ticket: dict, parameters: dict, param_map: dict, agent_lookup:
     )
     scoring_payload: dict = json.loads(scoring_response.choices[0].message.content)
     raw_scores = {k: v for k, v in scoring_payload.items() if k.startswith("P")}
+
+    # Clamp AI scores to their defined maximums before any aggregation
+    for pid, result in raw_scores.items():
+        if pid in param_map and not result.get("na") and result.get("score") is not None:
+            result["score"] = min(result["score"], param_map[pid]["max_score"])
 
     # ── Call 2: Insights (summary, strengths, sentiment, action items) ───────
     insights_prompt = _build_insights_prompt(extracted)
@@ -267,6 +378,18 @@ def _audit_single(ticket: dict, parameters: dict, param_map: dict, agent_lookup:
     else:
         technician = "Unknown"
 
+    # ── Flagged for Project detection ────────────────────────────────────────
+    # Use AI-classified type from insights (more reliable than HaloPSA attribute)
+    ai_ticket_type = insights.get("ticket_type") or _resolve_ticket_type(ticket)
+    time_spent_minutes = _calculate_time_spent_minutes(ticket, actions)
+    flagged_for_project = (
+        _is_service_request_ai(ai_ticket_type)
+        and time_spent_minutes > _PROJECT_FLAG_THRESHOLD_MINUTES
+    )
+    flagged_project_reason: dict | None = None
+    if flagged_for_project:
+        flagged_project_reason = _get_project_flag_reason(ticket, time_spent_minutes)
+
     return {
         "audit_id": str(uuid.uuid4()),
         "source": "ai",
@@ -278,6 +401,13 @@ def _audit_single(ticket: dict, parameters: dict, param_map: dict, agent_lookup:
         "agent_id": agent_id,
         "technician": technician,
         "audited_at": datetime.now(timezone.utc).isoformat(),
+        # ── Ticket type & time (AI-classified) ──
+        "ticket_type": ai_ticket_type,
+        "ticket_type_reasoning": insights.get("ticket_type_reasoning", ""),
+        "time_spent_minutes": time_spent_minutes,
+        # ── Project flag ──
+        "flagged_for_project": flagged_for_project,
+        "flagged_project_reason": flagged_project_reason,
         # ── Insights from Call 2 ──
         "ticket_summary": insights.get("ticket_summary", ""),
         "strengths": insights.get("strengths", []),
@@ -309,7 +439,7 @@ def audit_single_webhook_ticket(ticket: dict, actions: list | None = None) -> di
     if actions:
         ticket = {**ticket, "ticket_notes": actions}
 
-    result = _audit_single(ticket, parameters, param_map, agent_lookup)
+    result = _audit_single(ticket, parameters, param_map, agent_lookup, actions=actions)
 
     current = load_audits()
     save_audits(current + [result])

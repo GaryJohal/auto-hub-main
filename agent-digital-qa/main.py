@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from services.db import init_db
-from routes import agents_route, audit_route, batch_audit_route, boards_route, calendar_route, dashboard_route, health_route, live_qa_route, parameters_route, qa_chat_route, thresholds_route, ticket_qa_settings_route, video_indexer_route, webhook_route
+from routes import agents_route, audit_route, batch_audit_route, boards_route, calendar_route, dashboard_route, flagged_projects_route, health_route, live_qa_route, parameters_route, qa_chat_route, thresholds_route, ticket_qa_settings_route, video_indexer_route, webhook_route
 
 
 @asynccontextmanager
@@ -18,6 +18,7 @@ app = FastAPI(title="Agent Digital QA", version="1.0.0", lifespan=lifespan)
 
 app.include_router(health_route.router)
 app.include_router(dashboard_route.router)
+app.include_router(flagged_projects_route.router)
 app.include_router(audit_route.router)
 app.include_router(batch_audit_route.router)
 app.include_router(boards_route.router)

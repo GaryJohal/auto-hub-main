@@ -139,7 +139,7 @@ export default function TicketQAPage() {
       ) : (
         <>
           {/* KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-4 mb-8">
             <div className="glass-panel p-5">
               <p className="text-text-secondary text-sm mb-1">Total Audits</p>
               <p className="text-3xl font-black text-text-primary">{total}</p>
@@ -187,6 +187,17 @@ export default function TicketQAPage() {
               </p>
               <p className="text-3xl font-black text-emerald-400">{alerts.upsell_count ?? 0}</p>
               <p className="text-xs text-text-secondary mt-1">revenue opportunities</p>
+            </div>
+            <div
+              className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors border border-violet-500/20"
+              onClick={() => navigate('/agents/agent-digital-qa/flagged-projects')}
+            >
+              <p className="text-text-secondary text-sm mb-1 flex items-center gap-1.5">
+                <svg className="w-3.5 h-3.5 text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M3 3v1.5M3 21v-6m0 0l2.77-.693a9 9 0 016.208.682l.108.054a9 9 0 006.086.71l3.114-.732a48.524 48.524 0 01-.005-10.499l-3.11.732a9 9 0 01-6.085-.711l-.108-.054a9 9 0 00-6.208-.682L3 4.5M3 15V4.5" /></svg>
+                Flagged for Project
+              </p>
+              <p className="text-3xl font-black text-violet-400">{alerts.flagged_for_project_count ?? 0}</p>
+              <p className="text-xs text-text-secondary mt-1">project escalations</p>
             </div>
           </div>
 

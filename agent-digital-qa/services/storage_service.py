@@ -48,6 +48,135 @@ def load_audits() -> list:
             return [_audit_from_row(row) for row in cur.fetchall()]
 
 
+def _save_audit_row(cur, a: dict, with_project_fields: bool = True) -> None:
+    if with_project_fields:
+        cur.execute(
+            """
+            INSERT INTO ticket_audits (
+                audit_id, source, audit_type, ticket_id, ticket_title,
+                client_name, team, agent_id, technician, audited_at,
+                summary, recommendations, scores,
+                total_score, max_score, max_possible, percentage, grade,
+                ticket_summary, strengths, opportunities,
+                areas_of_improvement, sentiment_summary, action_items,
+                ticket_type, time_spent_minutes,
+                flagged_for_project, flagged_project_reason
+            ) VALUES (
+                %s, %s, %s, %s, %s,
+                %s, %s, %s, %s, %s,
+                %s, %s, %s,
+                %s, %s, %s, %s, %s,
+                %s, %s, %s,
+                %s, %s, %s,
+                %s, %s,
+                %s, %s
+            )
+            ON CONFLICT (audit_id) DO UPDATE SET
+                source                 = EXCLUDED.source,
+                ticket_title           = EXCLUDED.ticket_title,
+                client_name            = EXCLUDED.client_name,
+                team                   = EXCLUDED.team,
+                agent_id               = EXCLUDED.agent_id,
+                technician             = EXCLUDED.technician,
+                audited_at             = EXCLUDED.audited_at,
+                summary                = EXCLUDED.summary,
+                recommendations        = EXCLUDED.recommendations,
+                scores                 = EXCLUDED.scores,
+                total_score            = EXCLUDED.total_score,
+                max_score              = EXCLUDED.max_score,
+                max_possible           = EXCLUDED.max_possible,
+                percentage             = EXCLUDED.percentage,
+                grade                  = EXCLUDED.grade,
+                ticket_summary         = EXCLUDED.ticket_summary,
+                strengths              = EXCLUDED.strengths,
+                opportunities          = EXCLUDED.opportunities,
+                areas_of_improvement   = EXCLUDED.areas_of_improvement,
+                sentiment_summary      = EXCLUDED.sentiment_summary,
+                action_items           = EXCLUDED.action_items,
+                ticket_type            = EXCLUDED.ticket_type,
+                time_spent_minutes     = EXCLUDED.time_spent_minutes,
+                flagged_for_project    = EXCLUDED.flagged_for_project,
+                flagged_project_reason = EXCLUDED.flagged_project_reason
+            """,
+            (
+                a.get("audit_id"), a.get("source"), a.get("audit_type", "ticket"),
+                a.get("ticket_id"), a.get("ticket_title"), a.get("client_name"),
+                a.get("team"), a.get("agent_id"), a.get("technician"), a.get("audited_at"),
+                psycopg2.extras.Json(a.get("summary") or []),
+                psycopg2.extras.Json(a.get("recommendations") or []),
+                psycopg2.extras.Json(a.get("scores") or {}),
+                a.get("total_score"), a.get("max_score"), a.get("max_possible"),
+                a.get("percentage"), a.get("grade"), a.get("ticket_summary"),
+                psycopg2.extras.Json(a.get("strengths") or []),
+                psycopg2.extras.Json(a.get("opportunities") or []),
+                psycopg2.extras.Json(a.get("areas_of_improvement") or []),
+                psycopg2.extras.Json(a.get("sentiment_summary") or {}),
+                psycopg2.extras.Json(a.get("action_items") or []),
+                a.get("ticket_type"), a.get("time_spent_minutes"),
+                a.get("flagged_for_project", False),
+                psycopg2.extras.Json(a.get("flagged_project_reason")) if a.get("flagged_project_reason") else None,
+            ),
+        )
+    else:
+        # Fallback: migration 008 not yet applied — omit the new columns
+        cur.execute(
+            """
+            INSERT INTO ticket_audits (
+                audit_id, source, audit_type, ticket_id, ticket_title,
+                client_name, team, agent_id, technician, audited_at,
+                summary, recommendations, scores,
+                total_score, max_score, max_possible, percentage, grade,
+                ticket_summary, strengths, opportunities,
+                areas_of_improvement, sentiment_summary, action_items
+            ) VALUES (
+                %s, %s, %s, %s, %s,
+                %s, %s, %s, %s, %s,
+                %s, %s, %s,
+                %s, %s, %s, %s, %s,
+                %s, %s, %s,
+                %s, %s, %s
+            )
+            ON CONFLICT (audit_id) DO UPDATE SET
+                source               = EXCLUDED.source,
+                ticket_title         = EXCLUDED.ticket_title,
+                client_name          = EXCLUDED.client_name,
+                team                 = EXCLUDED.team,
+                agent_id             = EXCLUDED.agent_id,
+                technician           = EXCLUDED.technician,
+                audited_at           = EXCLUDED.audited_at,
+                summary              = EXCLUDED.summary,
+                recommendations      = EXCLUDED.recommendations,
+                scores               = EXCLUDED.scores,
+                total_score          = EXCLUDED.total_score,
+                max_score            = EXCLUDED.max_score,
+                max_possible         = EXCLUDED.max_possible,
+                percentage           = EXCLUDED.percentage,
+                grade                = EXCLUDED.grade,
+                ticket_summary       = EXCLUDED.ticket_summary,
+                strengths            = EXCLUDED.strengths,
+                opportunities        = EXCLUDED.opportunities,
+                areas_of_improvement = EXCLUDED.areas_of_improvement,
+                sentiment_summary    = EXCLUDED.sentiment_summary,
+                action_items         = EXCLUDED.action_items
+            """,
+            (
+                a.get("audit_id"), a.get("source"), a.get("audit_type", "ticket"),
+                a.get("ticket_id"), a.get("ticket_title"), a.get("client_name"),
+                a.get("team"), a.get("agent_id"), a.get("technician"), a.get("audited_at"),
+                psycopg2.extras.Json(a.get("summary") or []),
+                psycopg2.extras.Json(a.get("recommendations") or []),
+                psycopg2.extras.Json(a.get("scores") or {}),
+                a.get("total_score"), a.get("max_score"), a.get("max_possible"),
+                a.get("percentage"), a.get("grade"), a.get("ticket_summary"),
+                psycopg2.extras.Json(a.get("strengths") or []),
+                psycopg2.extras.Json(a.get("opportunities") or []),
+                psycopg2.extras.Json(a.get("areas_of_improvement") or []),
+                psycopg2.extras.Json(a.get("sentiment_summary") or {}),
+                psycopg2.extras.Json(a.get("action_items") or []),
+            ),
+        )
+
+
 def save_audits(audits: list) -> None:
     """Upsert every audit record. Matches the full-replace semantics of the old JSON write."""
     if not audits:
@@ -55,73 +184,36 @@ def save_audits(audits: list) -> None:
     with get_db() as conn:
         with conn.cursor() as cur:
             for a in audits:
+                try:
+                    _save_audit_row(cur, a, with_project_fields=True)
+                except Exception:
+                    # New columns not yet available — fall back to base schema
+                    conn.rollback()
+                    _save_audit_row(cur, a, with_project_fields=False)
+                    conn.commit()
+
+
+def load_flagged_audits() -> list:
+    try:
+        with get_db() as conn:
+            with conn.cursor() as cur:
                 cur.execute(
-                    """
-                    INSERT INTO ticket_audits (
-                        audit_id, source, audit_type, ticket_id, ticket_title,
-                        client_name, team, agent_id, technician, audited_at,
-                        summary, recommendations, scores,
-                        total_score, max_score, max_possible, percentage, grade,
-                        ticket_summary, strengths, opportunities,
-                        areas_of_improvement, sentiment_summary, action_items
-                    ) VALUES (
-                        %s, %s, %s, %s, %s,
-                        %s, %s, %s, %s, %s,
-                        %s, %s, %s,
-                        %s, %s, %s, %s, %s,
-                        %s, %s, %s,
-                        %s, %s, %s
-                    )
-                    ON CONFLICT (audit_id) DO UPDATE SET
-                        source               = EXCLUDED.source,
-                        ticket_title         = EXCLUDED.ticket_title,
-                        client_name          = EXCLUDED.client_name,
-                        team                 = EXCLUDED.team,
-                        agent_id             = EXCLUDED.agent_id,
-                        technician           = EXCLUDED.technician,
-                        audited_at           = EXCLUDED.audited_at,
-                        summary              = EXCLUDED.summary,
-                        recommendations      = EXCLUDED.recommendations,
-                        scores               = EXCLUDED.scores,
-                        total_score          = EXCLUDED.total_score,
-                        max_score            = EXCLUDED.max_score,
-                        max_possible         = EXCLUDED.max_possible,
-                        percentage           = EXCLUDED.percentage,
-                        grade                = EXCLUDED.grade,
-                        ticket_summary       = EXCLUDED.ticket_summary,
-                        strengths            = EXCLUDED.strengths,
-                        opportunities        = EXCLUDED.opportunities,
-                        areas_of_improvement = EXCLUDED.areas_of_improvement,
-                        sentiment_summary    = EXCLUDED.sentiment_summary,
-                        action_items         = EXCLUDED.action_items
-                    """,
-                    (
-                        a.get("audit_id"),
-                        a.get("source"),
-                        a.get("audit_type", "ticket"),
-                        a.get("ticket_id"),
-                        a.get("ticket_title"),
-                        a.get("client_name"),
-                        a.get("team"),
-                        a.get("agent_id"),
-                        a.get("technician"),
-                        a.get("audited_at"),
-                        psycopg2.extras.Json(a.get("summary") or []),
-                        psycopg2.extras.Json(a.get("recommendations") or []),
-                        psycopg2.extras.Json(a.get("scores") or {}),
-                        a.get("total_score"),
-                        a.get("max_score"),
-                        a.get("max_possible"),
-                        a.get("percentage"),
-                        a.get("grade"),
-                        a.get("ticket_summary"),
-                        psycopg2.extras.Json(a.get("strengths") or []),
-                        psycopg2.extras.Json(a.get("opportunities") or []),
-                        psycopg2.extras.Json(a.get("areas_of_improvement") or []),
-                        psycopg2.extras.Json(a.get("sentiment_summary") or {}),
-                        psycopg2.extras.Json(a.get("action_items") or []),
-                    ),
+                    "SELECT * FROM ticket_audits WHERE flagged_for_project = TRUE ORDER BY audited_at DESC"
                 )
+                return [_audit_from_row(row) for row in cur.fetchall()]
+    except Exception:
+        return []
+
+
+def count_flagged_audits() -> int:
+    try:
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT COUNT(*) AS cnt FROM ticket_audits WHERE flagged_for_project = TRUE")
+                return cur.fetchone()["cnt"]
+    except Exception:
+        # Column may not exist yet if migration 008 hasn't been applied.
+        return 0
 
 
 # ---------------------------------------------------------------------------
