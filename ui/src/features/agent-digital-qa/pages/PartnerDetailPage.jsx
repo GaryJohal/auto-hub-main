@@ -4,6 +4,7 @@ import { createAgentClient } from '@/lib/apiClient';
 import QAHeader from './QAHeader';
 
 const qaClient = createAgentClient('agent-digital-qa');
+const LIMIT = 10;
 
 function GradeTag({ grade }) {
   const styles = {
@@ -28,66 +29,72 @@ const GRADE_FILTERS = [
 
 export default function PartnerDetailPage() {
   const { clientName } = useParams();
-  const navigate = useNavigate();
-  const [audits, setAudits] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const navigate       = useNavigate();
+
+  const [summary,     setSummary]     = useState(null);
+  const [audits,      setAudits]      = useState([]);
+  const [total,       setTotal]       = useState(0);
+  const [page,        setPage]        = useState(1);
+  const [loading,     setLoading]     = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [activeFilter, setActiveFilter] = useState(null);
 
   const decodedName = decodeURIComponent(clientName);
 
-  useEffect(() => {
-    qaClient.get('/audits')
+  const fetchPage = (pageNum, replace = false) => {
+    const setter = pageNum === 1 ? setLoading : setLoadingMore;
+    setter(true);
+    qaClient.get('/dashboard/audits', { params: { client: decodedName, page: pageNum, limit: LIMIT } })
       .then(res => {
-        const filtered = res.data.filter(a => a.client_name === decodedName);
-        setAudits(filtered);
+        const { data, total: t } = res.data;
+        setAudits(prev => replace ? data : [...prev, ...data]);
+        setTotal(t);
+        setPage(pageNum);
       })
-      .catch(err => console.error('Failed to load audits:', err))
-      .finally(() => setLoading(false));
+      .catch(err => console.error('Failed to load partner audits:', err))
+      .finally(() => setter(false));
+  };
+
+  // Load partner summary stats (from Redis-cached partners endpoint)
+  useEffect(() => {
+    qaClient.get('/dashboard/partners')
+      .then(res => {
+        const match = res.data.partners?.find(p => p.client_name === decodedName);
+        if (match) setSummary(match);
+      })
+      .catch(() => {});
+    fetchPage(1, true);
   }, [decodedName]);
 
-  const total = audits.length;
-  const avgScore = total > 0
-    ? Math.round((audits.reduce((s, a) => s + (a.percentage ?? 0), 0) / total) * 10) / 10
-    : 0;
+  const dist = summary?.score_distribution ?? { excellent: 0, good: 0, needs_improvement: 0, poor: 0 };
 
-  const dist = { excellent: 0, good: 0, needs_improvement: 0, poor: 0 };
-  audits.forEach(a => {
-    const s = a.percentage ?? 0;
-    if (s >= 90) dist.excellent++;
-    else if (s >= 70) dist.good++;
-    else if (s >= 50) dist.needs_improvement++;
-    else dist.poor++;
-  });
+  const filtered = activeFilter
+    ? audits.filter(a => GRADE_FILTERS.find(f => f.key === activeFilter)?.check(a.percentage ?? 0))
+    : audits;
 
   return (
     <div className="p-8 pb-20 max-w-6xl mx-auto">
       <QAHeader activeMode="ticket-qa" />
 
-      {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-sm text-text-secondary mb-3">
-        <button
-          onClick={() => navigate('/agents/agent-digital-qa/ticket-qa')}
-          className="hover:text-text-primary transition-colors"
-        >
+        <button onClick={() => navigate('/agents/agent-digital-qa/ticket-qa')} className="hover:text-text-primary transition-colors">
           Ticket QA
         </button>
         <span>/</span>
-        <button
-          onClick={() => navigate('/agents/agent-digital-qa/partners')}
-          className="hover:text-text-primary transition-colors"
-        >
+        <button onClick={() => navigate('/agents/agent-digital-qa/partners')} className="hover:text-text-primary transition-colors">
           Partners
         </button>
         <span>/</span>
         <span className="text-text-primary">{decodedName}</span>
       </div>
 
-      {/* Header */}
       <div className="mb-6">
         <h1 className="text-3xl font-black text-text-primary">{decodedName}</h1>
         {!loading && (
           <p className="text-text-secondary mt-1">
-            {total} audit{total !== 1 ? 's' : ''} · Avg score: <span className="text-text-primary font-semibold">{avgScore}%</span>
+            {total} audit{total !== 1 ? 's' : ''}
+            {summary ? ` · Avg score: ` : ''}
+            {summary && <span className="text-text-primary font-semibold">{summary.average_percentage}%</span>}
           </p>
         )}
       </div>
@@ -98,7 +105,6 @@ export default function PartnerDetailPage() {
         </div>
       ) : (
         <>
-          {/* Grade Distribution */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
             {GRADE_FILTERS.map(({ label, key, color, activeRing }) => (
               <div
@@ -106,19 +112,16 @@ export default function PartnerDetailPage() {
                 className={`glass-panel p-4 text-center cursor-pointer hover:bg-white/5 transition-colors ring-inset ${activeFilter === key ? `ring-2 ${activeRing}` : 'ring-0'}`}
                 onClick={() => setActiveFilter(activeFilter === key ? null : key)}
               >
-                <p className={`text-2xl font-black ${color}`}>{dist[key]}</p>
+                <p className={`text-2xl font-black ${color}`}>{dist[key] ?? 0}</p>
                 <p className="text-text-secondary text-xs mt-1">{label}</p>
               </div>
             ))}
           </div>
 
-          {/* Audits Table */}
           <div className="glass-panel p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold text-text-primary">
-                {activeFilter
-                  ? GRADE_FILTERS.find(f => f.key === activeFilter)?.label
-                  : 'All Audits'}
+                {activeFilter ? GRADE_FILTERS.find(f => f.key === activeFilter)?.label : 'All Audits'}
               </h2>
               {activeFilter && (
                 <button
@@ -129,11 +132,8 @@ export default function PartnerDetailPage() {
                 </button>
               )}
             </div>
-            {(() => {
-              const filtered = activeFilter
-                ? audits.filter(a => GRADE_FILTERS.find(f => f.key === activeFilter)?.check(a.percentage ?? 0))
-                : audits;
-              return filtered.length === 0 ? (
+
+            {filtered.length === 0 ? (
               <p className="text-text-secondary text-sm">No audits found.</p>
             ) : (
               <div className="overflow-x-auto">
@@ -160,12 +160,8 @@ export default function PartnerDetailPage() {
                           <div className="max-w-xs truncate">{audit.ticket_title}</div>
                           <div className="text-xs text-text-secondary">#{audit.ticket_id}</div>
                         </td>
-                        <td className="py-3 text-text-secondary hidden sm:table-cell">
-                          {audit.technician || '—'}
-                        </td>
-                        <td className="py-3 text-text-secondary hidden md:table-cell text-xs">
-                          {audit.team || '—'}
-                        </td>
+                        <td className="py-3 text-text-secondary hidden sm:table-cell">{audit.technician || '—'}</td>
+                        <td className="py-3 text-text-secondary hidden md:table-cell text-xs">{audit.team || '—'}</td>
                         <td className="py-3 text-text-primary font-bold">{audit.percentage}%</td>
                         <td className="py-3"><GradeTag grade={audit.grade} /></td>
                         <td className="py-3 text-text-secondary hidden sm:table-cell">
@@ -177,8 +173,19 @@ export default function PartnerDetailPage() {
                   </tbody>
                 </table>
               </div>
-            );
-            })()}
+            )}
+
+            {!activeFilter && audits.length < total && (
+              <div className="mt-4">
+                <button
+                  onClick={() => fetchPage(page + 1)}
+                  disabled={loadingMore}
+                  className="text-xs text-brand hover:opacity-80 transition-opacity disabled:opacity-50"
+                >
+                  {loadingMore ? 'Loading…' : `Load more (${total - audits.length} remaining)`}
+                </button>
+              </div>
+            )}
           </div>
         </>
       )}

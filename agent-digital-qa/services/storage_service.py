@@ -213,6 +213,313 @@ def save_audits(audits: list) -> None:
                     _save_audit_row(cur, a, with_project_fields=False)
                     conn.commit()
 
+    # Bust all dashboard/board caches so the next load reflects the new audit
+    from services import cache_service as _cache
+    _cache.invalidate_pattern("dashboard:*")
+    _cache.invalidate_pattern("boards:*")
+
+
+# ---------------------------------------------------------------------------
+# Paginated audit list  (replaces full-table load for all list views)
+# ---------------------------------------------------------------------------
+
+def load_audits_page(
+    team: str = None,
+    client: str = None,
+    agent_id: int = None,
+    technician: str = None,
+    page: int = 1,
+    limit: int = 10,
+) -> dict:
+    offset = (page - 1) * limit
+    conditions, params = [], []
+    if team:
+        conditions.append("team = %s")
+        params.append(team)
+    if client:
+        conditions.append("client_name = %s")
+        params.append(client)
+    if agent_id is not None:
+        conditions.append("agent_id = %s")
+        params.append(agent_id)
+    elif technician:
+        conditions.append("COALESCE(NULLIF(TRIM(technician), ''), 'Unknown') = %s")
+        params.append(technician)
+
+    where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(f"SELECT COUNT(*) AS cnt FROM ticket_audits {where}", params)
+            total = cur.fetchone()["cnt"]
+            cur.execute(
+                f"SELECT * FROM ticket_audits {where} ORDER BY audited_at DESC LIMIT %s OFFSET %s",
+                params + [limit, offset],
+            )
+            rows = [_audit_from_row(r) for r in cur.fetchall()]
+
+    return {
+        "data": rows,
+        "total": total,
+        "page": page,
+        "limit": limit,
+        "has_more": (offset + len(rows)) < total,
+    }
+
+
+# ---------------------------------------------------------------------------
+# SQL aggregate summaries  (feed Redis cache — no full row scan)
+# ---------------------------------------------------------------------------
+
+def get_dashboard_summary(team: str = None) -> dict:
+    """One-pass aggregate using percentage thresholds — for dashboard views."""
+    where = "WHERE team = %s" if team else ""
+    params = [team] if team else []
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"""
+                SELECT
+                    COUNT(*)                                                      AS total_audits,
+                    ROUND(AVG(percentage)::numeric, 1)                           AS average_percentage,
+                    COUNT(*) FILTER (WHERE percentage < 70)                      AS below_70_count,
+                    COUNT(*) FILTER (WHERE percentage >= 90)                     AS excellent,
+                    COUNT(*) FILTER (WHERE percentage >= 70 AND percentage < 90) AS good,
+                    COUNT(*) FILTER (WHERE percentage >= 50 AND percentage < 70) AS needs_improvement,
+                    COUNT(*) FILTER (WHERE percentage < 50)                      AS poor
+                FROM ticket_audits {where}
+                """,
+                params,
+            )
+            agg = dict(cur.fetchone())
+
+            cur.execute(
+                f"""
+                SELECT
+                    COALESCE(NULLIF(TRIM(technician), ''), CAST(agent_id AS TEXT), 'Unknown') AS label,
+                    agent_id,
+                    COUNT(*)                                    AS total_audits,
+                    ROUND(AVG(percentage)::numeric, 1)          AS average_score
+                FROM ticket_audits {where}
+                GROUP BY label, agent_id
+                ORDER BY average_score DESC
+                LIMIT 5
+                """,
+                params,
+            )
+            top_techs = [dict(r) for r in cur.fetchall()]
+
+    return {
+        "total_audits":        agg["total_audits"],
+        "average_percentage":  float(agg["average_percentage"] or 0),
+        "below_70_count":      agg["below_70_count"],
+        "score_distribution": {
+            "excellent":         agg["excellent"],
+            "good":              agg["good"],
+            "needs_improvement": agg["needs_improvement"],
+            "poor":              agg["poor"],
+        },
+        "top_technicians": [
+            {
+                "technician":    r["label"],
+                "agent_id":      r["agent_id"],
+                "average_score": float(r["average_score"] or 0),
+                "total_audits":  r["total_audits"],
+            }
+            for r in top_techs
+        ],
+    }
+
+
+def get_boards_summary() -> list:
+    """All boards with grade-column aggregate stats — replaces load_audits() + Python grouping."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    COALESCE(NULLIF(TRIM(team), ''), 'Unassigned') AS board_name,
+                    COUNT(*)                                        AS total_audits,
+                    ROUND(AVG(percentage)::numeric, 1)             AS average_score,
+                    COUNT(*) FILTER (WHERE grade = 'Excellent')    AS excellent,
+                    COUNT(*) FILTER (WHERE grade = 'Good')         AS good,
+                    COUNT(*) FILTER (WHERE grade = 'Fair')         AS fair,
+                    COUNT(*) FILTER (WHERE grade = 'Poor')         AS poor,
+                    COUNT(*) FILTER (WHERE grade = 'Critical')     AS critical
+                FROM ticket_audits
+                GROUP BY board_name
+                ORDER BY board_name
+                """
+            )
+            return [
+                {
+                    "board_name":   r["board_name"],
+                    "total_audits": r["total_audits"],
+                    "average_score": float(r["average_score"] or 0),
+                    "grade_distribution": {
+                        "Excellent": r["excellent"],
+                        "Good":      r["good"],
+                        "Fair":      r["fair"],
+                        "Poor":      r["poor"],
+                        "Critical":  r["critical"],
+                    },
+                }
+                for r in cur.fetchall()
+            ]
+
+
+def get_board_stats(team: str) -> dict | None:
+    """Header stats for a single board — grade-column aggregate."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    COUNT(*)                                        AS total_audits,
+                    ROUND(AVG(percentage)::numeric, 1)             AS average_score,
+                    COUNT(*) FILTER (WHERE grade = 'Excellent')    AS excellent,
+                    COUNT(*) FILTER (WHERE grade = 'Good')         AS good,
+                    COUNT(*) FILTER (WHERE grade = 'Fair')         AS fair,
+                    COUNT(*) FILTER (WHERE grade = 'Poor')         AS poor,
+                    COUNT(*) FILTER (WHERE grade = 'Critical')     AS critical
+                FROM ticket_audits
+                WHERE team = %s
+                """,
+                (team,),
+            )
+            row = dict(cur.fetchone())
+    if not row["total_audits"]:
+        return None
+    return {
+        "total_audits":  row["total_audits"],
+        "average_score": float(row["average_score"] or 0),
+        "grade_distribution": {
+            "Excellent": row["excellent"],
+            "Good":      row["good"],
+            "Fair":      row["fair"],
+            "Poor":      row["poor"],
+            "Critical":  row["critical"],
+        },
+    }
+
+
+def get_board_engineer_summaries(team: str) -> list:
+    """Per-engineer aggregate stats for one board — no individual audit rows."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    COALESCE(NULLIF(TRIM(technician), ''), CAST(agent_id AS TEXT), 'Unknown') AS label,
+                    agent_id,
+                    COUNT(*)                                        AS total_audits,
+                    ROUND(AVG(percentage)::numeric, 1)             AS average_score,
+                    COUNT(*) FILTER (WHERE grade = 'Excellent')    AS excellent,
+                    COUNT(*) FILTER (WHERE grade = 'Good')         AS good,
+                    COUNT(*) FILTER (WHERE grade = 'Fair')         AS fair,
+                    COUNT(*) FILTER (WHERE grade = 'Poor')         AS poor,
+                    COUNT(*) FILTER (WHERE grade = 'Critical')     AS critical
+                FROM ticket_audits
+                WHERE team = %s
+                GROUP BY label, agent_id
+                ORDER BY average_score DESC
+                """,
+                (team,),
+            )
+            return [
+                {
+                    "label":        r["label"],
+                    "agent_id":     r["agent_id"],
+                    "total_audits": r["total_audits"],
+                    "average_score": float(r["average_score"] or 0),
+                    "grade_distribution": {
+                        "Excellent": r["excellent"],
+                        "Good":      r["good"],
+                        "Fair":      r["fair"],
+                        "Poor":      r["poor"],
+                        "Critical":  r["critical"],
+                    },
+                }
+                for r in cur.fetchall()
+            ]
+
+
+def get_technician_summaries() -> list:
+    """All-technician aggregate stats — no individual audit rows."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    COALESCE(NULLIF(TRIM(technician), ''), CAST(agent_id AS TEXT), 'Unknown') AS label,
+                    agent_id,
+                    COUNT(*)                                                      AS total_audits,
+                    ROUND(AVG(percentage)::numeric, 1)                           AS average_score,
+                    COUNT(*) FILTER (WHERE percentage >= 90)                     AS excellent,
+                    COUNT(*) FILTER (WHERE percentage >= 70 AND percentage < 90) AS good,
+                    COUNT(*) FILTER (WHERE percentage >= 50 AND percentage < 70) AS needs_improvement,
+                    COUNT(*) FILTER (WHERE percentage < 50)                      AS poor
+                FROM ticket_audits
+                GROUP BY label, agent_id
+                ORDER BY average_score DESC
+                """
+            )
+            return [
+                {
+                    "label":        r["label"],
+                    "agent_id":     r["agent_id"],
+                    "total_audits": r["total_audits"],
+                    "average_score": float(r["average_score"] or 0),
+                    "grade_distribution": {
+                        "excellent":         r["excellent"],
+                        "good":              r["good"],
+                        "needs_improvement": r["needs_improvement"],
+                        "poor":              r["poor"],
+                    },
+                }
+                for r in cur.fetchall()
+            ]
+
+
+def get_partner_summaries(team: str = None) -> list:
+    """Per-client aggregate stats — no individual audit rows."""
+    where = "WHERE team = %s" if team else ""
+    params = [team] if team else []
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"""
+                SELECT
+                    COALESCE(client_name, 'Unknown')                             AS client_name,
+                    COUNT(*)                                                      AS total_audits,
+                    ROUND(AVG(percentage)::numeric, 1)                           AS average_percentage,
+                    COUNT(*) FILTER (WHERE percentage >= 90)                     AS excellent,
+                    COUNT(*) FILTER (WHERE percentage >= 70 AND percentage < 90) AS good,
+                    COUNT(*) FILTER (WHERE percentage >= 50 AND percentage < 70) AS needs_improvement,
+                    COUNT(*) FILTER (WHERE percentage < 50)                      AS poor
+                FROM ticket_audits {where}
+                GROUP BY client_name
+                ORDER BY total_audits DESC
+                """,
+                params,
+            )
+            return [
+                {
+                    "client_name":        r["client_name"],
+                    "total_audits":       r["total_audits"],
+                    "average_percentage": float(r["average_percentage"] or 0),
+                    "score_distribution": {
+                        "excellent":         r["excellent"],
+                        "good":              r["good"],
+                        "needs_improvement": r["needs_improvement"],
+                        "poor":              r["poor"],
+                    },
+                }
+                for r in cur.fetchall()
+            ]
+
 
 def load_flagged_audits() -> list:
     try:

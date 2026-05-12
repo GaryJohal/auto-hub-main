@@ -5,7 +5,9 @@ from pydantic import BaseModel
 
 from services.ai_audit_service import audit_single_webhook_ticket
 from services.audit_service import audit_ticket, get_audit_parameters
-from services.storage_service import load_audits, get_audit_by_id
+from fastapi import Query as QueryParam
+
+from services.storage_service import load_audits_page, get_audit_by_id
 
 router = APIRouter(prefix="/audits")
 
@@ -34,10 +36,12 @@ def run_ticket_audit(body: TicketAuditRequest):
 
 
 @router.get("")
-def list_audits():
-    """Return all saved audit results."""
-    audits = load_audits()
-    return sorted(audits, key=lambda x: x.get("audited_at", ""), reverse=True)
+def list_audits(
+    page:  int = QueryParam(default=1, ge=1),
+    limit: int = QueryParam(default=10, ge=1, le=100),
+):
+    """Return paginated audit results ordered by date descending."""
+    return load_audits_page(page=page, limit=limit)
 
 
 @router.get("/{audit_id}")

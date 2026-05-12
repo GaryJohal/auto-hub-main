@@ -4,6 +4,7 @@ import { createAgentClient } from '@/lib/apiClient';
 import QAHeader from './QAHeader';
 
 const qaClient = createAgentClient('agent-digital-qa');
+const LIMIT = 10;
 
 function GradeTag({ grade }) {
   const styles = {
@@ -22,7 +23,7 @@ function GradeTag({ grade }) {
 function ScoreBar({ score }) {
   const color =
     score >= 90 ? 'bg-green-500' :
-    score >= 70 ? 'bg-blue-500' :
+    score >= 70 ? 'bg-blue-500'  :
     score >= 50 ? 'bg-amber-500' :
     'bg-red-500';
   return (
@@ -36,16 +37,48 @@ function ScoreBar({ score }) {
 }
 
 function TechnicianCard({ tech, onSelectAudit }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded,    setExpanded]    = useState(false);
+  const [audits,      setAudits]      = useState([]);
+  const [total,       setTotal]       = useState(0);
+  const [page,        setPage]        = useState(1);
+  const [loading,     setLoading]     = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const avatarBg = tech.colour || '#3b82f6';
-  const initials = tech.initials
-    || tech.label.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  const avatarBg = tech.colour   || '#3b82f6';
+  const initials = tech.initials || tech.label.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+
+  const fetchAudits = (pageNum, replace = false) => {
+    const setter = pageNum === 1 ? setLoading : setLoadingMore;
+    setter(true);
+
+    const params = { page: pageNum, limit: LIMIT };
+    if (tech.agent_id != null) {
+      params.agent_id = tech.agent_id;
+    } else {
+      params.technician = tech.label;
+    }
+
+    qaClient.get('/dashboard/audits', { params })
+      .then(res => {
+        const { data, total: t } = res.data;
+        setAudits(prev => replace ? data : [...prev, ...data]);
+        setTotal(t);
+        setPage(pageNum);
+      })
+      .catch(err => console.error('Failed to load technician audits:', err))
+      .finally(() => setter(false));
+  };
+
+  const handleExpand = () => {
+    const next = !expanded;
+    setExpanded(next);
+    if (next && audits.length === 0) fetchAudits(1, true);
+  };
 
   return (
     <div className="glass-panel overflow-hidden">
       <button
-        onClick={() => setExpanded(v => !v)}
+        onClick={handleExpand}
         className="w-full flex items-center gap-4 p-5 text-left hover:bg-white/5 transition-colors"
       >
         <div
@@ -71,48 +104,62 @@ function TechnicianCard({ tech, onSelectAudit }) {
 
       {expanded && (
         <div className="border-t border-white/10">
-          {tech.audits.length === 0 ? (
+          {loading ? (
+            <div className="flex justify-center py-8">
+              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-brand" />
+            </div>
+          ) : audits.length === 0 ? (
             <p className="text-text-secondary text-sm p-5">No audits.</p>
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-text-secondary border-b border-white/10">
-                  <th className="text-left px-5 py-2.5 font-medium">Ticket</th>
-                  <th className="text-left px-5 py-2.5 font-medium hidden sm:table-cell">Client</th>
-                  <th className="text-left px-5 py-2.5 font-medium hidden md:table-cell">Team</th>
-                  <th className="text-left px-5 py-2.5 font-medium">Score</th>
-                  <th className="text-left px-5 py-2.5 font-medium">Grade</th>
-                  <th className="text-left px-5 py-2.5 font-medium hidden md:table-cell">Date</th>
-                  <th className="px-5 py-2.5"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {tech.audits.map(audit => (
-                  <tr
-                    key={audit.audit_id}
-                    className="border-b border-white/5 hover:bg-white/5 transition-colors cursor-pointer"
-                    onClick={() => onSelectAudit(audit.audit_id)}
-                  >
-                    <td className="px-5 py-3">
-                      <div className="text-text-primary font-medium max-w-xs truncate">{audit.ticket_title}</div>
-                      <div className="text-xs text-text-secondary">#{audit.ticket_id}</div>
-                    </td>
-                    <td className="px-5 py-3 text-text-secondary hidden sm:table-cell">
-                      {audit.client_name || '—'}
-                    </td>
-                    <td className="px-5 py-3 text-text-secondary text-xs hidden md:table-cell">
-                      {audit.team || '—'}
-                    </td>
-                    <td className="px-5 py-3 text-text-primary font-bold">{audit.percentage}%</td>
-                    <td className="px-5 py-3"><GradeTag grade={audit.grade} /></td>
-                    <td className="px-5 py-3 text-text-secondary hidden md:table-cell">
-                      {new Date(audit.audited_at).toLocaleDateString()}
-                    </td>
-                    <td className="px-5 py-3 text-brand text-xs">View →</td>
+            <>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-text-secondary border-b border-white/10">
+                    <th className="text-left px-5 py-2.5 font-medium">Ticket</th>
+                    <th className="text-left px-5 py-2.5 font-medium hidden sm:table-cell">Client</th>
+                    <th className="text-left px-5 py-2.5 font-medium hidden md:table-cell">Team</th>
+                    <th className="text-left px-5 py-2.5 font-medium">Score</th>
+                    <th className="text-left px-5 py-2.5 font-medium">Grade</th>
+                    <th className="text-left px-5 py-2.5 font-medium hidden md:table-cell">Date</th>
+                    <th className="px-5 py-2.5"></th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {audits.map(audit => (
+                    <tr
+                      key={audit.audit_id}
+                      className="border-b border-white/5 hover:bg-white/5 transition-colors cursor-pointer"
+                      onClick={() => onSelectAudit(audit.audit_id)}
+                    >
+                      <td className="px-5 py-3">
+                        <div className="text-text-primary font-medium max-w-xs truncate">{audit.ticket_title}</div>
+                        <div className="text-xs text-text-secondary">#{audit.ticket_id}</div>
+                      </td>
+                      <td className="px-5 py-3 text-text-secondary hidden sm:table-cell">{audit.client_name || '—'}</td>
+                      <td className="px-5 py-3 text-text-secondary text-xs hidden md:table-cell">{audit.team || '—'}</td>
+                      <td className="px-5 py-3 text-text-primary font-bold">{audit.percentage}%</td>
+                      <td className="px-5 py-3"><GradeTag grade={audit.grade} /></td>
+                      <td className="px-5 py-3 text-text-secondary hidden md:table-cell">
+                        {new Date(audit.audited_at).toLocaleDateString()}
+                      </td>
+                      <td className="px-5 py-3 text-brand text-xs">View →</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {audits.length < total && (
+                <div className="px-5 py-3 border-t border-white/5">
+                  <button
+                    onClick={() => fetchAudits(page + 1)}
+                    disabled={loadingMore}
+                    className="text-xs text-brand hover:opacity-80 transition-opacity disabled:opacity-50"
+                  >
+                    {loadingMore ? 'Loading…' : `Load more (${total - audits.length} remaining)`}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
@@ -122,7 +169,7 @@ function TechnicianCard({ tech, onSelectAudit }) {
 
 export default function TechniciansPage() {
   const navigate = useNavigate();
-  const [data, setData] = useState(null);
+  const [data,    setData]    = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -136,7 +183,6 @@ export default function TechniciansPage() {
     <div className="p-8 pb-20 max-w-6xl mx-auto">
       <QAHeader activeMode="ticket-qa" />
 
-      {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-sm text-text-secondary mb-3">
         <button
           onClick={() => navigate('/agents/agent-digital-qa/ticket-qa')}
@@ -148,7 +194,6 @@ export default function TechniciansPage() {
         <span className="text-text-primary">Technicians</span>
       </div>
 
-      {/* Header */}
       <div className="mb-8">
         <h1 className="text-3xl font-black text-text-primary">Technicians</h1>
         {data && (

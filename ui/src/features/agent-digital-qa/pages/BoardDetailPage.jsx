@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { createAgentClient } from '@/lib/apiClient';
 
 const qaClient = createAgentClient('agent-digital-qa');
+const LIMIT = 10;
 
 function GradeTag({ grade }) {
   const styles = {
@@ -22,7 +23,7 @@ function GradeTag({ grade }) {
 function ScoreBar({ score }) {
   const color =
     score >= 90 ? 'bg-green-500' :
-    score >= 75 ? 'bg-blue-500' :
+    score >= 75 ? 'bg-blue-500'  :
     score >= 60 ? 'bg-amber-500' :
     score >= 40 ? 'bg-orange-500' :
     'bg-red-500';
@@ -36,17 +37,49 @@ function ScoreBar({ score }) {
   );
 }
 
-function EngineerCard({ engineer, onSelectAudit }) {
-  const [expanded, setExpanded] = useState(false);
+function EngineerCard({ engineer, boardName, onSelectAudit }) {
+  const [expanded,    setExpanded]    = useState(false);
+  const [audits,      setAudits]      = useState([]);
+  const [total,       setTotal]       = useState(0);
+  const [page,        setPage]        = useState(1);
+  const [loading,     setLoading]     = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const avatarBg = engineer.colour || '#3b82f6';
-  const initials = engineer.initials || engineer.label.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  const avatarBg  = engineer.colour   || '#3b82f6';
+  const initials  = engineer.initials || engineer.label.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+
+  const fetchAudits = (pageNum, replace = false) => {
+    const setter = pageNum === 1 ? setLoading : setLoadingMore;
+    setter(true);
+
+    const params = { board: boardName, page: pageNum, limit: LIMIT };
+    if (engineer.agent_id != null) {
+      params.agent_id = engineer.agent_id;
+    } else {
+      params.technician = engineer.label;
+    }
+
+    qaClient.get('/dashboard/audits', { params })
+      .then(res => {
+        const { data, total: t } = res.data;
+        setAudits(prev => replace ? data : [...prev, ...data]);
+        setTotal(t);
+        setPage(pageNum);
+      })
+      .catch(err => console.error('Failed to load engineer audits:', err))
+      .finally(() => setter(false));
+  };
+
+  const handleExpand = () => {
+    const next = !expanded;
+    setExpanded(next);
+    if (next && audits.length === 0) fetchAudits(1, true);
+  };
 
   return (
     <div className="glass-panel overflow-hidden">
-      {/* Engineer header row */}
       <button
-        onClick={() => setExpanded(v => !v)}
+        onClick={handleExpand}
         className="w-full flex items-center gap-4 p-5 text-left hover:bg-white/5 transition-colors"
       >
         <div
@@ -70,47 +103,62 @@ function EngineerCard({ engineer, onSelectAudit }) {
         </div>
       </button>
 
-      {/* Expanded ticket list */}
       {expanded && (
         <div className="border-t border-white/10">
-          {engineer.audits.length === 0 ? (
+          {loading ? (
+            <div className="flex justify-center py-8">
+              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-brand" />
+            </div>
+          ) : audits.length === 0 ? (
             <p className="text-text-secondary text-sm p-5">No audits.</p>
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-text-secondary border-b border-white/10">
-                  <th className="text-left px-5 py-2.5 font-medium">Ticket</th>
-                  <th className="text-left px-5 py-2.5 font-medium hidden sm:table-cell">Client</th>
-                  <th className="text-left px-5 py-2.5 font-medium">Score</th>
-                  <th className="text-left px-5 py-2.5 font-medium">Grade</th>
-                  <th className="text-left px-5 py-2.5 font-medium hidden md:table-cell">Date</th>
-                  <th className="px-5 py-2.5"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {engineer.audits.map(audit => (
-                  <tr
-                    key={audit.audit_id}
-                    className="border-b border-white/5 hover:bg-white/5 transition-colors cursor-pointer"
-                    onClick={() => onSelectAudit(audit.audit_id)}
-                  >
-                    <td className="px-5 py-3">
-                      <div className="text-text-primary font-medium max-w-xs truncate">{audit.ticket_title}</div>
-                      <div className="text-xs text-text-secondary">#{audit.ticket_id}</div>
-                    </td>
-                    <td className="px-5 py-3 text-text-secondary hidden sm:table-cell">
-                      {audit.client_name || '—'}
-                    </td>
-                    <td className="px-5 py-3 text-text-primary font-bold">{audit.percentage}%</td>
-                    <td className="px-5 py-3"><GradeTag grade={audit.grade} /></td>
-                    <td className="px-5 py-3 text-text-secondary hidden md:table-cell">
-                      {new Date(audit.audited_at).toLocaleDateString()}
-                    </td>
-                    <td className="px-5 py-3 text-brand text-xs">View →</td>
+            <>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-text-secondary border-b border-white/10">
+                    <th className="text-left px-5 py-2.5 font-medium">Ticket</th>
+                    <th className="text-left px-5 py-2.5 font-medium hidden sm:table-cell">Client</th>
+                    <th className="text-left px-5 py-2.5 font-medium">Score</th>
+                    <th className="text-left px-5 py-2.5 font-medium">Grade</th>
+                    <th className="text-left px-5 py-2.5 font-medium hidden md:table-cell">Date</th>
+                    <th className="px-5 py-2.5"></th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {audits.map(audit => (
+                    <tr
+                      key={audit.audit_id}
+                      className="border-b border-white/5 hover:bg-white/5 transition-colors cursor-pointer"
+                      onClick={() => onSelectAudit(audit.audit_id)}
+                    >
+                      <td className="px-5 py-3">
+                        <div className="text-text-primary font-medium max-w-xs truncate">{audit.ticket_title}</div>
+                        <div className="text-xs text-text-secondary">#{audit.ticket_id}</div>
+                      </td>
+                      <td className="px-5 py-3 text-text-secondary hidden sm:table-cell">{audit.client_name || '—'}</td>
+                      <td className="px-5 py-3 text-text-primary font-bold">{audit.percentage}%</td>
+                      <td className="px-5 py-3"><GradeTag grade={audit.grade} /></td>
+                      <td className="px-5 py-3 text-text-secondary hidden md:table-cell">
+                        {new Date(audit.audited_at).toLocaleDateString()}
+                      </td>
+                      <td className="px-5 py-3 text-brand text-xs">View →</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {audits.length < total && (
+                <div className="px-5 py-3 border-t border-white/5">
+                  <button
+                    onClick={() => fetchAudits(page + 1)}
+                    disabled={loadingMore}
+                    className="text-xs text-brand hover:opacity-80 transition-opacity disabled:opacity-50"
+                  >
+                    {loadingMore ? 'Loading…' : `Load more (${total - audits.length} remaining)`}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
@@ -120,9 +168,9 @@ function EngineerCard({ engineer, onSelectAudit }) {
 
 export default function BoardDetailPage() {
   const { boardName } = useParams();
-  const navigate = useNavigate();
-  const [board, setBoard] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const navigate      = useNavigate();
+  const [board,    setBoard]   = useState(null);
+  const [loading,  setLoading] = useState(true);
 
   const decodedName = decodeURIComponent(boardName);
 
@@ -154,17 +202,12 @@ export default function BoardDetailPage() {
 
   return (
     <div className="p-8 pb-20 max-w-6xl mx-auto">
-
-      {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-sm text-text-secondary mb-2">
-        <button onClick={() => navigate(-1)} className="hover:text-text-primary transition-colors">
-          ← Back
-        </button>
+        <button onClick={() => navigate(-1)} className="hover:text-text-primary transition-colors">← Back</button>
         <span>/</span>
         <span className="text-text-primary">{decodedName}</span>
       </div>
 
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
         <div>
           <h1 className="text-3xl font-black text-text-primary">{decodedName}</h1>
@@ -174,14 +217,13 @@ export default function BoardDetailPage() {
         </div>
       </div>
 
-      {/* Board-level grade summary */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-8">
         {[
-          { label: 'Excellent', color: 'text-green-400', key: 'Excellent' },
-          { label: 'Good',      color: 'text-blue-400',  key: 'Good' },
-          { label: 'Fair',      color: 'text-amber-400', key: 'Fair' },
-          { label: 'Poor',      color: 'text-orange-400',key: 'Poor' },
-          { label: 'Critical',  color: 'text-red-400',   key: 'Critical' },
+          { label: 'Excellent', color: 'text-green-400',  key: 'Excellent' },
+          { label: 'Good',      color: 'text-blue-400',   key: 'Good'      },
+          { label: 'Fair',      color: 'text-amber-400',  key: 'Fair'      },
+          { label: 'Poor',      color: 'text-orange-400', key: 'Poor'      },
+          { label: 'Critical',  color: 'text-red-400',    key: 'Critical'  },
         ].map(({ label, color, key }) => (
           <div key={key} className="glass-panel p-4 text-center">
             <p className={`text-2xl font-black ${color}`}>{board.grade_distribution[key] ?? 0}</p>
@@ -190,7 +232,6 @@ export default function BoardDetailPage() {
         ))}
       </div>
 
-      {/* Engineers */}
       <h2 className="text-lg font-bold text-text-primary mb-4">
         Engineers <span className="text-text-secondary font-normal text-sm">({board.engineers.length})</span>
       </h2>
@@ -200,6 +241,7 @@ export default function BoardDetailPage() {
           <EngineerCard
             key={engineer.label}
             engineer={engineer}
+            boardName={boardName}
             onSelectAudit={auditId => navigate(`/agents/agent-digital-qa/audits/${auditId}`)}
           />
         ))}
