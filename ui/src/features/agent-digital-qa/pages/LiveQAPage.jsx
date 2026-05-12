@@ -1,7 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { createAgentClient } from '@/lib/apiClient';
-import { useAuth } from '@/contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
 import QAHeader from './QAHeader';
 
 const qaClient = createAgentClient('agent-digital-qa');
@@ -148,77 +146,88 @@ function CategorySeverityIcon({ category, severity, className = 'w-4 h-4' }) {
   );
 }
 
+const BOARD_OPTIONS = ['All Boards', 'MSP Business - Helpdesk', 'Support Team'];
+
 export default function LiveQAPage() {
-  const navigate = useNavigate();
-  const { user } = useAuth();
   const [stats, setStats] = useState(null);
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [analysing, setAnalysing] = useState(false);
-  const [selectedHealth, setSelectedHealth] = useState(null);
+  const [stopping, setStopping] = useState(false);
+  const [showBoardWarning, setShowBoardWarning] = useState(false);
+  const [filterHealth, setFilterHealth] = useState(null);
+  const [filterBoard, setFilterBoard] = useState(null);
   const [selectedBoard, setSelectedBoard] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState(null);
-  const [boards, setBoards] = useState([]);
   const [boardsOpen, setBoardsOpen] = useState(false);
   const [expandedTicket, setExpandedTicket] = useState(null);
   const [lastRunResult, setLastRunResult] = useState(null);
   const pollRef = useRef(null);
-  const autoRunRef = useRef(false); // prevent double auto-run
+  const filterBoardRef = useRef(filterBoard);
+  const filterHealthRef = useRef(filterHealth);
+  const fetchSeqRef = useRef(0); // incremented on every fetch; stale responses are discarded
+  // Keep filter refs in sync every render
+  filterBoardRef.current = filterBoard;
+  filterHealthRef.current = filterHealth;
 
   const fetchData = useCallback(async (silent = false) => {
+    const seq = ++fetchSeqRef.current;
     try {
       if (!silent) setLoading(true);
+      const apiBoard = filterBoardRef.current || undefined;
       const params = {};
-      if (selectedBoard) params.board = selectedBoard;
-      if (selectedHealth) params.health = selectedHealth;
+      if (apiBoard) params.board = apiBoard;
+      if (filterHealthRef.current) params.health = filterHealthRef.current;
 
-      const [statsRes, ticketsRes, boardsRes] = await Promise.all([
-        qaClient.get('/live-qa/dashboard', { params: { board: selectedBoard || undefined } }),
+      const [statsRes, ticketsRes] = await Promise.all([
+        qaClient.get('/live-qa/dashboard', { params: { board: apiBoard } }),
         qaClient.get('/live-qa/tickets', { params }),
-        qaClient.get('/live-qa/config/boards'),
       ]);
+
+      // Discard if a newer fetch has already been started
+      if (seq !== fetchSeqRef.current) return;
+
       setStats(statsRes.data);
       setTickets(ticketsRes.data);
-      setBoards(boardsRes.data);
 
-      // Auto-run analysis if no data and not already analysing
-      const total = statsRes.data?.total_tickets ?? 0;
-      const lastAt = statsRes.data?.last_analysis_at;
-      const isStale = !lastAt || (() => {
-        try {
-          const age = Date.now() - new Date(lastAt).getTime();
-          return age > 10 * 60 * 1000; // > 10 minutes
-        } catch { return true; }
-      })();
-
-      if ((total === 0 || isStale) && !analysing && !autoRunRef.current) {
-        autoRunRef.current = true;
-        runAnalysis(true); // silent auto-run
-      }
     } catch (err) {
       console.error('Failed to load live QA data:', err);
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) setLoading(false);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedBoard, selectedHealth]);
+  }, []); // Stable — reads filter values from refs, never stale
 
-  // Initial load + polling
+  // Mount: initial load + 30s polling
   useEffect(() => {
     fetchData();
     pollRef.current = setInterval(() => fetchData(true), POLL_INTERVAL);
     return () => clearInterval(pollRef.current);
   }, [fetchData]);
 
+  // Explicit re-fetch whenever a filter changes
+  const isFirstRender = useRef(true);
+  useEffect(() => {
+    if (isFirstRender.current) { isFirstRender.current = false; return; }
+    fetchData();
+  }, [filterBoard, filterHealth, fetchData]);
+
   const runAnalysis = async (silent = false) => {
     if (analysing) return;
+    if (!selectedBoard) {
+      if (!silent) {
+        setShowBoardWarning(true);
+        setTimeout(() => setShowBoardWarning(false), 3000);
+      }
+      return;
+    }
     setAnalysing(true);
+    setStopping(false);
     if (!silent) setLastRunResult(null);
     try {
-      const res = await qaClient.post('/live-qa/analyse');
+      const boardParam = selectedBoard !== 'All Boards' ? selectedBoard : null;
+      const res = await qaClient.post('/live-qa/analyse', { board: boardParam });
       if (res.data?.status === 'already_running') {
         if (!silent) setLastRunResult({ status: 'info', message: 'Analysis is already running in the background. Results will appear automatically.' });
-        // Still poll so we pick up results when done
       } else if (!silent) {
         setLastRunResult({ status: 'accepted', message: 'Analysis started. Tickets will update as they are processed.' });
       }
@@ -229,7 +238,7 @@ export default function LiveQAPage() {
           if (!statusRes.data.running) {
             clearInterval(pollStatus);
             setAnalysing(false);
-            autoRunRef.current = false;
+            setStopping(false);
             const result = statusRes.data.last_result;
             if (result && !silent) setLastRunResult(result);
             await fetchData(true);
@@ -239,6 +248,7 @@ export default function LiveQAPage() {
         } catch {
           clearInterval(pollStatus);
           setAnalysing(false);
+          setStopping(false);
           autoRunRef.current = false;
         }
       }, 5000);
@@ -246,60 +256,105 @@ export default function LiveQAPage() {
       console.error('Live analysis failed:', err);
       if (!silent) setLastRunResult({ status: 'error', error: String(err) });
       setAnalysing(false);
+      setStopping(false);
       autoRunRef.current = false;
     }
   };
 
-  // Filter tickets by selected category
+  const stopAnalysis = async () => {
+    if (!analysing || stopping) return;
+    setStopping(true);
+    try {
+      await qaClient.post('/live-qa/analyse/stop');
+      setLastRunResult({ status: 'info', message: 'Stop requested. Current ticket will finish, then analysis will halt.' });
+    } catch (err) {
+      console.error('Failed to stop analysis:', err);
+      setStopping(false);
+    }
+  };
+
+  const [ticketSearch, setTicketSearch] = useState('');
+
+  // Filter tickets by selected category, then by ticket number search
   const filteredTickets = selectedCategory
     ? tickets.filter(t => (t.flags || []).some(f => f.category === selectedCategory))
     : tickets;
 
-  const healthFilters = [
-    { value: null,       label: 'All',      dot: 'bg-white/40' },
-    { value: 'critical', label: 'Critical',  dot: 'bg-red-500' },
-    { value: 'at_risk',  label: 'At Risk',   dot: 'bg-amber-500' },
-    { value: 'healthy',  label: 'Healthy',   dot: 'bg-green-500' },
+  const displayedTickets = ticketSearch.trim()
+    ? filteredTickets.filter(t => String(t.ticket_id).includes(ticketSearch.trim()))
+    : filteredTickets;
+
+  const HEALTH_OPTIONS = [
+    { value: null,       label: 'All Health',  dot: 'bg-white/40' },
+    { value: 'critical', label: 'Critical',    dot: 'bg-red-500' },
+    { value: 'at_risk',  label: 'At Risk',     dot: 'bg-amber-500' },
+    { value: 'healthy',  label: 'Healthy',     dot: 'bg-green-500' },
+  ];
+
+  const FILTER_BOARD_OPTIONS = [
+    { value: null,                       label: 'All Boards' },
+    { value: 'MSP Business - Helpdesk',  label: 'MSP Business - Helpdesk' },
+    { value: 'Support Team',             label: 'Support Team' },
   ];
 
   const headerActions = (
     <>
       <LivePulse />
 
-      {/* Board filter */}
+      {/* Board selector — locked while analysis is running */}
       <div className="relative">
-        <button onClick={() => setBoardsOpen(o => !o)}
-          className={`px-4 py-2 rounded-lg glass-panel text-sm font-semibold transition-colors flex items-center gap-1.5 ${selectedBoard ? 'text-brand' : 'text-text-secondary hover:text-text-primary'}`}
+        <button
+          onClick={() => !analysing && setBoardsOpen(o => !o)}
+          className={`px-4 py-2 rounded-lg glass-panel text-sm font-semibold transition-colors flex items-center gap-1.5 ${
+            analysing
+              ? 'opacity-50 cursor-not-allowed'
+              : selectedBoard
+              ? 'text-brand'
+              : 'text-text-secondary hover:text-text-primary'
+          }`}
         >
-          {selectedBoard || 'All Boards'}
+          {selectedBoard ?? 'Select Board'}
           <svg className={`w-3.5 h-3.5 transition-transform ${boardsOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
           </svg>
         </button>
-        {boardsOpen && (
-          <div className="absolute left-0 mt-1 z-50 min-w-48 rounded-xl glass-panel border border-white/10 shadow-xl py-1">
-            <button onClick={() => { setSelectedBoard(null); setBoardsOpen(false); }}
-              className={`w-full text-left px-4 py-2 text-sm hover:bg-white/10 ${!selectedBoard ? 'text-brand font-semibold' : 'text-text-secondary'}`}
-            >All Boards</button>
-            {boards.filter(b => b.is_enabled).map(b => (
-              <button key={b.board_name} onClick={() => { setSelectedBoard(b.board_name); setBoardsOpen(false); }}
-                className={`w-full text-left px-4 py-2 text-sm hover:bg-white/10 ${selectedBoard === b.board_name ? 'text-brand font-semibold' : 'text-text-secondary'}`}
-              >{b.board_name}</button>
+        {boardsOpen && !analysing && (
+          <div className="absolute left-0 mt-1 z-50 min-w-52 rounded-xl glass-panel border border-white/10 shadow-xl py-1">
+            {BOARD_OPTIONS.map(opt => (
+              <button
+                key={opt}
+                onClick={() => { setSelectedBoard(opt); setBoardsOpen(false); }}
+                className={`w-full text-left px-4 py-2 text-sm hover:bg-white/10 ${selectedBoard === opt ? 'text-brand font-semibold' : 'text-text-secondary'}`}
+              >{opt}</button>
             ))}
           </div>
         )}
       </div>
 
-      {/* Run analysis button — visible to all users */}
-      <button onClick={() => runAnalysis(false)} disabled={analysing}
-        className="px-4 py-2 rounded-lg bg-brand/90 hover:bg-brand text-white text-sm font-semibold transition-colors flex items-center gap-2 disabled:opacity-50"
-      >
-        {analysing ? (
-          <><span className="animate-spin inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full" /> Analysing...</>
-        ) : (
-          <><svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg> Run Live Analysis</>
+      <div className="relative">
+        {showBoardWarning && (
+          <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap bg-amber-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-lg z-50 pointer-events-none">
+            Select a board before initiating the audit
+          </div>
         )}
-      </button>
+        {analysing ? (
+          <button onClick={stopAnalysis} disabled={stopping}
+            className="px-4 py-2 rounded-lg bg-red-500/90 hover:bg-red-500 text-white text-sm font-semibold transition-colors flex items-center gap-2 disabled:opacity-60"
+          >
+            {stopping ? (
+              <><span className="animate-spin inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full" /> Stopping...</>
+            ) : (
+              <><svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5.25 7.5A2.25 2.25 0 017.5 5.25h9a2.25 2.25 0 012.25 2.25v9a2.25 2.25 0 01-2.25 2.25h-9a2.25 2.25 0 01-2.25-2.25v-9z" /></svg> Stop Analysis</>
+            )}
+          </button>
+        ) : (
+          <button onClick={() => runAnalysis(false)}
+            className="px-4 py-2 rounded-lg bg-brand/90 hover:bg-brand text-white text-sm font-semibold transition-colors flex items-center gap-2"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg> Run Live Analysis
+          </button>
+        )}
+      </div>
 
 
     </>
@@ -355,30 +410,30 @@ export default function LiveQAPage() {
             <KPICard
               label="Live Tickets" value={stats?.total_tickets ?? 0}
               valueColor="text-text-primary"
-              active={!selectedHealth}
-              onClick={() => setSelectedHealth(null)}
+              active={!filterHealth}
+              onClick={() => setFilterHealth(null)}
             />
             <KPICard
               label="Critical" value={stats?.critical_tickets ?? 0}
               valueColor="text-red-400" subtitle="immediate action"
               subtitleColor="text-red-400/60"
-              active={selectedHealth === 'critical'}
-              onClick={() => setSelectedHealth(selectedHealth === 'critical' ? null : 'critical')}
+              active={filterHealth === 'critical'}
+              onClick={() => setFilterHealth(filterHealth === 'critical' ? null : 'critical')}
               accentBorder={stats?.critical_tickets > 0 ? 'border-red-500/30' : undefined}
             />
             <KPICard
               label="At Risk" value={stats?.at_risk_tickets ?? 0}
               valueColor="text-amber-400" subtitle="needs attention"
               subtitleColor="text-amber-400/60"
-              active={selectedHealth === 'at_risk'}
-              onClick={() => setSelectedHealth(selectedHealth === 'at_risk' ? null : 'at_risk')}
+              active={filterHealth === 'at_risk'}
+              onClick={() => setFilterHealth(filterHealth === 'at_risk' ? null : 'at_risk')}
             />
             <KPICard
               label="Healthy" value={stats?.healthy_tickets ?? 0}
               valueColor="text-green-400" subtitle="on track"
               subtitleColor="text-green-400/60"
-              active={selectedHealth === 'healthy'}
-              onClick={() => setSelectedHealth(selectedHealth === 'healthy' ? null : 'healthy')}
+              active={filterHealth === 'healthy'}
+              onClick={() => setFilterHealth(filterHealth === 'healthy' ? null : 'healthy')}
             />
             <KPICard
               label="Total Flags" value={stats?.total_flags ?? 0}
@@ -397,29 +452,42 @@ export default function LiveQAPage() {
             </div>
           </div>
 
-          {/* Health filter pills */}
-          <div className="flex items-center gap-2 mb-6">
+          {/* Filters row */}
+          <div className="flex items-center gap-2 mb-6 flex-wrap">
             <span className="text-text-secondary text-xs font-semibold mr-1">Filter:</span>
-            {healthFilters.map(f => (
-              <button key={f.label} onClick={() => setSelectedHealth(f.value)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  selectedHealth === f.value
-                    ? 'bg-white/15 text-text-primary border border-white/20'
-                    : 'glass-panel text-text-secondary hover:text-text-primary border border-transparent'
-                }`}
-              >
-                <span className={`w-1.5 h-1.5 rounded-full ${f.dot}`} />
-                {f.label}
-              </button>
-            ))}
+
+            <FilterSelect
+              value={filterHealth}
+              onChange={setFilterHealth}
+              options={HEALTH_OPTIONS}
+            />
+
+            <FilterSelect
+              value={filterBoard}
+              onChange={setFilterBoard}
+              options={FILTER_BOARD_OPTIONS}
+            />
+
             {selectedCategory && (
               <button
                 onClick={() => setSelectedCategory(null)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-500/15 text-purple-400 border border-purple-500/30"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-500/15 text-purple-400 border border-purple-500/30 hover:bg-purple-500/25 transition-colors"
               >
                 <CategoryIcon category={selectedCategory} className="w-3 h-3" />
                 {CATEGORY_LABELS[selectedCategory] || selectedCategory}
-                <span className="ml-1 text-purple-300 hover:text-white">&times;</span>
+                <span className="ml-1">&times;</span>
+              </button>
+            )}
+
+            {(filterHealth || filterBoard || selectedCategory) && (
+              <button
+                onClick={() => { setFilterHealth(null); setFilterBoard(null); setSelectedCategory(null); }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold glass-panel text-text-secondary hover:text-text-primary border border-white/10 hover:border-white/20 transition-colors"
+              >
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+                Remove Filters
               </button>
             )}
           </div>
@@ -452,8 +520,35 @@ export default function LiveQAPage() {
             </div>
           )}
 
+          {/* Ticket number search */}
+          {tickets.length > 0 && (
+            <div className="mb-4 relative max-w-xs">
+              <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary/50 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+              </svg>
+              <input
+                type="text"
+                inputMode="numeric"
+                placeholder="Search by ticket #"
+                value={ticketSearch}
+                onChange={e => setTicketSearch(e.target.value.replace(/\D/g, ''))}
+                className="w-full pl-9 pr-8 py-2 rounded-lg glass-panel text-sm text-text-primary placeholder:text-text-secondary/40 border border-white/10 focus:border-white/25 focus:outline-none bg-transparent"
+              />
+              {ticketSearch && (
+                <button
+                  onClick={() => setTicketSearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary transition-colors"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Ticket Cards */}
-          {filteredTickets.length === 0 ? (
+          {displayedTickets.length === 0 ? (
             <div className="glass-panel p-16 text-center">
               <div className="flex justify-center mb-4">
                 {analysing ? (
@@ -464,7 +559,13 @@ export default function LiveQAPage() {
                   </svg>
                 )}
               </div>
-              {selectedCategory ? (
+              {ticketSearch ? (
+                <>
+                  <p className="text-text-primary text-lg font-semibold mb-2">No ticket matching #{ticketSearch}</p>
+                  <p className="text-text-secondary text-sm mb-6">Ticket not found in the current analysed list.</p>
+                  <button onClick={() => setTicketSearch('')} className="px-6 py-3 rounded-xl glass-panel text-text-primary font-semibold transition-colors hover:bg-white/10">Clear Search</button>
+                </>
+              ) : selectedCategory ? (
                 <>
                   <p className="text-text-primary text-lg font-semibold mb-2">No tickets with {CATEGORY_LABELS[selectedCategory] || selectedCategory} flags</p>
                   <p className="text-text-secondary text-sm mb-6">Try clearing the category filter to see all tickets.</p>
@@ -479,12 +580,12 @@ export default function LiveQAPage() {
                 <>
                   <p className="text-text-primary text-lg font-semibold mb-2">No live tickets analysed yet</p>
                   <p className="text-text-secondary text-sm mb-6">
-                    {boards.some(b => b.is_enabled)
-                      ? 'Click "Run Live Analysis" to scan open tickets on enabled boards.'
-                      : 'No boards are enabled. Configure boards in Live QA Settings first.'
+                    {selectedBoard
+                      ? 'Click "Run Live Analysis" to scan open tickets on the selected board.'
+                      : 'Select a board from the dropdown above, then click "Run Live Analysis" to begin.'
                     }
                   </p>
-                  {boards.some(b => b.is_enabled) && (
+                  {selectedBoard && (
                     <button onClick={() => runAnalysis(false)} disabled={analysing}
                       className="px-6 py-3 rounded-xl bg-brand/90 hover:bg-brand text-white font-semibold transition-colors"
                     >Run Live Analysis</button>
@@ -494,7 +595,7 @@ export default function LiveQAPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredTickets.map(ticket => {
+              {displayedTickets.map(ticket => {
                 const isExpanded = expandedTicket === ticket.ticket_id;
                 const flags = ticket.flags || [];
                 const criticalFlags = flags.filter(f => f.severity === 'critical');
@@ -678,8 +779,9 @@ export default function LiveQAPage() {
           {/* Footer — auto-refresh indicator */}
           <div className="mt-8 text-center">
             <p className="text-[10px] text-text-secondary/50">
-              Auto-refreshing every {POLL_INTERVAL / 1000}s &middot; {filteredTickets.length} ticket{filteredTickets.length !== 1 ? 's' : ''} shown
-              {selectedCategory && ` \u2014 filtered by ${CATEGORY_LABELS[selectedCategory] || selectedCategory}`}
+              Auto-refreshing every {POLL_INTERVAL / 1000}s &middot; {displayedTickets.length} ticket{displayedTickets.length !== 1 ? 's' : ''} shown
+              {ticketSearch && ` \u2014 searching #${ticketSearch}`}
+              {selectedCategory && !ticketSearch && ` \u2014 filtered by ${CATEGORY_LABELS[selectedCategory] || selectedCategory}`}
             </p>
           </div>
         </>
@@ -722,5 +824,51 @@ function SLAField({ label, value, breached = false }) {
         <span className="ml-1.5 text-[10px] font-bold uppercase bg-red-500/20 text-red-400 px-1.5 py-0.5 rounded">Breached</span>
       )}
     </span>
+  );
+}
+
+function FilterSelect({ value, onChange, options }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    function handle(e) {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    }
+    document.addEventListener('mousedown', handle);
+    return () => document.removeEventListener('mousedown', handle);
+  }, []);
+
+  const selected = options.find(o => o.value === value) ?? options[0];
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        onClick={() => setOpen(o => !o)}
+        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg glass-panel text-xs font-semibold border transition-colors ${
+          value ? 'text-brand border-brand/30' : 'text-text-secondary border-white/10 hover:text-text-primary'
+        }`}
+      >
+        {selected.dot && <span className={`w-1.5 h-1.5 rounded-full ${selected.dot}`} />}
+        {selected.label}
+        <svg className={`w-3 h-3 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute left-0 mt-1 z-50 min-w-max rounded-xl glass-panel border border-white/10 shadow-xl py-1">
+          {options.map(opt => (
+            <button
+              key={String(opt.value)}
+              onClick={() => { onChange(opt.value); setOpen(false); }}
+              className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-white/10 transition-colors ${value === opt.value ? 'text-brand font-semibold' : 'text-text-secondary'}`}
+            >
+              {opt.dot && <span className={`w-1.5 h-1.5 rounded-full ${opt.dot}`} />}
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

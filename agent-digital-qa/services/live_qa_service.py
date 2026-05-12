@@ -11,6 +11,7 @@ COST OPTIMIZATION:
 - Use OPENAI_MODEL=gpt-4o-mini for ~30x cost reduction with good quality
 """
 
+import asyncio
 import json
 import logging
 import os
@@ -169,6 +170,13 @@ def update_parameter(category: str, is_enabled: bool = None, default_severity: s
             return dict(row) if row else None
 
 
+# ── Board → HaloPSA team ID mapping ─────────────────────────────────────────
+
+BOARD_TEAM_IDS: dict[str, int] = {
+    "MSP Business - Helpdesk": 13,
+    "Support Team": 56,
+}
+
 # ── Fetch open tickets from HaloPSA ─────────────────────────────────────────
 
 async def _fetch_open_tickets_for_board(board_name: str) -> list[dict]:
@@ -178,14 +186,16 @@ async def _fetch_open_tickets_for_board(board_name: str) -> list[dict]:
         logger.error("HALO_RESOURCE_URL not configured")
         return []
 
+    team_id = BOARD_TEAM_IDS.get(board_name)
+    if not team_id:
+        logger.warning(f"No team ID configured for board '{board_name}', skipping")
+        return []
+
     token = await _get_token()
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
 
-    # HaloPSA ticket search — open tickets for the specified team
-    # status_id: 1=New, 2=In Progress, 18=Awaiting Client, etc.
-    # We fetch non-closed tickets (open_only=true)
     params = {
-        "team": board_name,
+        "team_id": team_id,
         "open_only": "true",
         "pageinate": "true",
         "page_size": 100,
@@ -292,293 +302,187 @@ def _analyse_ticket(ticket: dict, actions: list, prompt_template: str, enabled_c
 
 # ── Persist results ──────────────────────────────────────────────────────────
 
-def _save_result(ticket: dict, analysis: dict, status_lookup: dict[int, str] | None = None) -> None:
-    """Upsert a live QA result for a ticket."""
-    import psycopg2.extras
-
+def _save_result(ticket: dict, analysis: dict, status_lookup: dict[int, str] | None = None, board_name: str = None) -> None:
+    """Upsert a live QA result into the Redis store (30-min TTL)."""
     flags = analysis.get("flags", [])
     critical = sum(1 for f in flags if f.get("severity") == "critical")
-    warning = sum(1 for f in flags if f.get("severity") == "warning")
-    info = sum(1 for f in flags if f.get("severity") == "info")
+    warning  = sum(1 for f in flags if f.get("severity") == "warning")
+    info     = sum(1 for f in flags if f.get("severity") == "info")
 
-    ticket_id = str(ticket.get("id", ""))
+    ticket_id   = str(ticket.get("id", ""))
+    status_name = _get_status_name(ticket.get("status_id"), status_lookup or {})
 
-    # Get status name from status_id using the lookup
-    status_lookup = status_lookup or {}
-    status_name = _get_status_name(ticket.get("status_id"), status_lookup)
+    # Always use the board we fetched this ticket under — HaloPSA's ticket-level
+    # team field is unreliable and can be null or point to the wrong team.
+    team = board_name
 
-    with get_db() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """INSERT INTO live_qa_results (
-                    ticket_id, ticket_summary, client_name, team,
-                    agent_id, technician, status, priority,
-                    date_occurred, sla_fix_by, sla_respond_by,
-                    flags, flag_count, critical_count, warning_count, info_count,
-                    overall_health, health_summary, raw_ticket,
-                    analysed_at
-                ) VALUES (
-                    %s, %s, %s, %s,
-                    %s, %s, %s, %s,
-                    %s, %s, %s,
-                    %s, %s, %s, %s, %s,
-                    %s, %s, %s,
-                    NOW()
-                )
-                ON CONFLICT (ticket_id) DO UPDATE SET
-                    ticket_summary      = EXCLUDED.ticket_summary,
-                    client_name         = EXCLUDED.client_name,
-                    team                = EXCLUDED.team,
-                    agent_id            = EXCLUDED.agent_id,
-                    technician          = EXCLUDED.technician,
-                    status              = EXCLUDED.status,
-                    priority            = EXCLUDED.priority,
-                    date_occurred       = EXCLUDED.date_occurred,
-                    sla_fix_by          = EXCLUDED.sla_fix_by,
-                    sla_respond_by      = EXCLUDED.sla_respond_by,
-                    flags               = EXCLUDED.flags,
-                    flag_count          = EXCLUDED.flag_count,
-                    critical_count      = EXCLUDED.critical_count,
-                    warning_count       = EXCLUDED.warning_count,
-                    info_count          = EXCLUDED.info_count,
-                    overall_health      = EXCLUDED.overall_health,
-                    health_summary      = EXCLUDED.health_summary,
-                    raw_ticket          = EXCLUDED.raw_ticket,
-                    analysed_at         = NOW()
-                """,
-                (
-                    ticket_id,
-                    (ticket.get("summary") or "")[:500],
-                    ticket.get("client_name"),
-                    ticket.get("team"),
-                    ticket.get("agent_id"),
-                    ticket.get("user_name") or ticket.get("agent_name"),
-                    status_name,  # Use the resolved status name
-                    ticket.get("priority_name") or str(ticket.get("priority_id", "")),
-                    ticket.get("dateoccurred"),
-                    ticket.get("fixbydate"),
-                    ticket.get("respondbydate") or ticket.get("first_respond_by_date"),
-                    psycopg2.extras.Json(flags),
-                    len(flags),
-                    critical,
-                    warning,
-                    info,
-                    analysis.get("overall_health", "healthy"),
-                    analysis.get("health_summary", ""),
-                    psycopg2.extras.Json(_extract_live_fields(ticket)),
-                ),
-            )
+    record = {
+        "ticket_id":      ticket_id,
+        "ticket_summary": (ticket.get("summary") or "")[:500],
+        "client_name":    ticket.get("client_name"),
+        "team":           team,
+        "agent_id":       ticket.get("agent_id"),
+        "technician":     ticket.get("user_name") or ticket.get("agent_name"),
+        "status":         status_name,
+        "priority":       ticket.get("priority_name") or str(ticket.get("priority_id", "")),
+        "date_occurred":  ticket.get("dateoccurred"),
+        "sla_fix_by":     ticket.get("fixbydate"),
+        "sla_respond_by": ticket.get("respondbydate") or ticket.get("first_respond_by_date"),
+        "flags":          flags,
+        "flag_count":     len(flags),
+        "critical_count": critical,
+        "warning_count":  warning,
+        "info_count":     info,
+        "overall_health": analysis.get("overall_health", "healthy"),
+        "health_summary": analysis.get("health_summary", ""),
+        "analysed_at":    datetime.now(timezone.utc).isoformat(),
+    }
 
-    # Invalidate cache after write
-    invalidate_cache()
+    store = cache_service.get("live_qa:results_store") or {}
+    store[ticket_id] = record
+    cache_service.set("live_qa:results_store", store, _RESULTS_TTL)
 
 
-# ── Redis-backed cache for fast reads (shared across workers) ────────────────
+# ── Redis as primary results store (30-minute TTL) ───────────────────────────
 from services import cache_service
 
-_CACHE_TTL = 15  # seconds - cache results for 15 seconds
+_RESULTS_TTL = 1800  # 30 minutes
 
 
-def _get_cached(key: str):
-    """Get a cached value if still valid."""
-    return cache_service.get(f"live:{key}")
+def _should_stop_analysis() -> bool:
+    state = cache_service.get("live_qa:analysis_state") or {}
+    return bool(state.get("stop_requested"))
 
 
-def _set_cached(key: str, data):
-    """Set a cached value."""
-    cache_service.set(f"live:{key}", data, _CACHE_TTL)
-
-
-def invalidate_cache():
-    """Clear the live QA cache (call after writes)."""
-    cache_service.invalidate_pattern("live:*")
+def _clear_boards_results(board_names: set) -> None:
+    """Drop cached results for the given boards before re-scanning them."""
+    store = cache_service.get("live_qa:results_store") or {}
+    cleaned = {tid: r for tid, r in store.items() if r.get("team") not in board_names}
+    cache_service.set("live_qa:results_store", cleaned, _RESULTS_TTL)
 
 
 # ── Load results ─────────────────────────────────────────────────────────────
 
 def load_live_results(board: str = None, health: str = None) -> list[dict]:
-    """Load live QA results with optional filters. Uses caching for speed."""
-    cache_key = f"tickets:{board}:{health}"
-    cached = _get_cached(cache_key)
-    if cached is not None:
-        return cached
+    """Return live QA results from Redis, optionally filtered by board / health."""
+    store = cache_service.get("live_qa:results_store") or {}
+    results = list(store.values())
 
-    clauses = []
-    vals = []
     if board:
-        clauses.append("team = %s")
-        vals.append(board)
+        results = [r for r in results if r.get("team") == board]
     if health:
-        clauses.append("overall_health = %s")
-        vals.append(health)
+        results = [r for r in results if r.get("overall_health") == health]
 
-    where = ""
-    if clauses:
-        where = "WHERE " + " AND ".join(clauses)
-
-    # Only select needed columns - exclude heavy raw_ticket for list view
-    columns = """
-        id, ticket_id, ticket_summary, client_name, team,
-        agent_id, technician, status, priority,
-        date_occurred, sla_fix_by, sla_respond_by,
-        flags, flag_count, critical_count, warning_count, info_count,
-        overall_health, health_summary, analysed_at,
-        coaching_required, coaching_reasons, has_upsell, upsell_opportunities, upsell_count
-    """
-
-    with get_db() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                f"SELECT {columns} FROM live_qa_results {where} ORDER BY critical_count DESC, warning_count DESC, analysed_at DESC LIMIT 200",
-                vals,
-            )
-            rows = []
-            for r in cur.fetchall():
-                d = dict(r)
-                if d.get("analysed_at"):
-                    d["analysed_at"] = d["analysed_at"].isoformat()
-                if d.get("date_occurred"):
-                    d["date_occurred"] = d["date_occurred"].isoformat()
-                if d.get("sla_fix_by"):
-                    d["sla_fix_by"] = d["sla_fix_by"].isoformat()
-                if d.get("sla_respond_by"):
-                    d["sla_respond_by"] = d["sla_respond_by"].isoformat()
-                rows.append(d)
-
-    _set_cached(cache_key, rows)
-    return rows
+    results.sort(
+        key=lambda r: (
+            r.get("critical_count") or 0,
+            r.get("warning_count") or 0,
+            r.get("analysed_at") or "",
+        ),
+        reverse=True,
+    )
+    return results[:200]
 
 
 def get_live_dashboard_stats(board: str = None) -> dict:
-    """
-    Aggregate stats for the live QA dashboard.
-    Uses database-level aggregation for speed.
-    """
-    cache_key = f"stats:{board}"
-    cached = _get_cached(cache_key)
-    if cached is not None:
-        return cached
+    """Aggregate stats for the live QA dashboard, computed from the Redis store."""
+    all_results   = load_live_results()
+    board_results = [r for r in all_results if not board or r.get("team") == board]
 
-    where_clause = ""
-    vals = []
-    if board:
-        where_clause = "WHERE team = %s"
-        vals = [board]
-
-    with get_db() as conn:
-        with conn.cursor() as cur:
-            # Fast aggregate query
-            cur.execute(
-                f"""
-                SELECT
-                    COUNT(*) as total,
-                    COUNT(*) FILTER (WHERE overall_health = 'critical') as critical,
-                    COUNT(*) FILTER (WHERE overall_health = 'at_risk') as at_risk,
-                    COUNT(*) FILTER (WHERE overall_health = 'healthy') as healthy,
-                    COALESCE(SUM(flag_count), 0) as total_flags,
-                    MAX(analysed_at) as last_analysis_at
-                FROM live_qa_results
-                {where_clause}
-                """,
-                vals,
-            )
-            row = cur.fetchone()
-            total = row["total"] or 0
-            critical = row["critical"] or 0
-            at_risk = row["at_risk"] or 0
-            healthy = row["healthy"] or 0
-            total_flags = int(row["total_flags"] or 0)
-            last_at = row["last_analysis_at"].isoformat() if row["last_analysis_at"] else None
-
+    total = len(board_results)
     if total == 0:
-        result = {
-            "total_tickets": 0,
-            "critical_tickets": 0,
-            "at_risk_tickets": 0,
-            "healthy_tickets": 0,
-            "total_flags": 0,
-            "coaching_required_count": 0,
-            "upsell_opportunity_count": 0,
-            "flag_category_counts": {},
+        return {
+            "total_tickets": 0, "critical_tickets": 0, "at_risk_tickets": 0,
+            "healthy_tickets": 0, "total_flags": 0, "coaching_required_count": 0,
+            "upsell_opportunity_count": 0, "flag_category_counts": {},
             "top_flagged_tickets": [],
             "health_distribution": {"critical": 0, "at_risk": 0, "healthy": 0},
             "last_analysis_at": None,
         }
-        _set_cached(cache_key, result)
-        return result
 
-    # Get top 10 flagged tickets (lightweight query)
-    top_tickets = load_live_results(board=board)[:10]
+    critical    = sum(1 for r in board_results if r.get("overall_health") == "critical")
+    at_risk     = sum(1 for r in board_results if r.get("overall_health") == "at_risk")
+    healthy     = sum(1 for r in board_results if r.get("overall_health") == "healthy")
+    total_flags = sum(r.get("flag_count") or 0 for r in board_results)
+    last_at     = max((r.get("analysed_at") or "" for r in board_results), default=None) or None
 
-    # Count flags by category from top tickets (fast since we limit to cached results)
     category_counts: dict[str, int] = {}
-    for t in top_tickets:
-        for f in (t.get("flags") or []):
+    for r in board_results:
+        for f in (r.get("flags") or []):
             cat = f.get("category", "unknown")
             category_counts[cat] = category_counts.get(cat, 0) + 1
 
-    result = {
-        "total_tickets": total,
-        "critical_tickets": critical,
-        "at_risk_tickets": at_risk,
-        "healthy_tickets": healthy,
-        "total_flags": total_flags,
-        "coaching_required_count": 0,
+    return {
+        "total_tickets":          total,
+        "critical_tickets":       critical,
+        "at_risk_tickets":        at_risk,
+        "healthy_tickets":        healthy,
+        "total_flags":            total_flags,
+        "coaching_required_count":  0,
         "upsell_opportunity_count": 0,
-        "flag_category_counts": dict(sorted(category_counts.items(), key=lambda x: -x[1])),
-        "top_flagged_tickets": top_tickets,
-        "health_distribution": {"critical": critical, "at_risk": at_risk, "healthy": healthy},
-        "last_analysis_at": last_at,
+        "flag_category_counts":   dict(sorted(category_counts.items(), key=lambda x: -x[1])),
+        "top_flagged_tickets":    board_results[:10],
+        "health_distribution":    {"critical": critical, "at_risk": at_risk, "healthy": healthy},
+        "last_analysis_at":       last_at,
     }
-    _set_cached(cache_key, result)
-    return result
 
 
 # ── Run analysis ─────────────────────────────────────────────────────────────
 
-async def run_live_analysis() -> dict:
+async def run_live_analysis(board: str = None) -> dict:
     """
-    Main entry point: fetch open tickets for all enabled boards,
-    analyse each with GPT-4o, and persist results.
-    Returns summary stats.
+    Fetch open tickets for enabled boards, analyse each with GPT, store in Redis.
+    If `board` is given, scope the run to that board only.
     """
-    boards = get_enabled_boards()
-    enabled_boards = [b for b in boards if b.get("is_enabled")]
+    all_boards    = get_enabled_boards()
+    all_enabled   = [b for b in all_boards if b.get("is_enabled")]
+    boards_to_scan = (
+        [b for b in all_enabled if b["board_name"] == board] if board else all_enabled
+    )
 
-    if not enabled_boards:
+    if not boards_to_scan:
         return {"status": "no_boards_enabled", "analysed": 0}
 
-    prompt_template = get_prompt_template()
-    params = get_parameters()
-    enabled_categories = {p["category"] for p in params if p.get("is_enabled")}
+    # Clear all cached results before starting a fresh analysis run
+    clear_live_results()
 
-    # Fetch status lookup once for all tickets
-    status_lookup = await _fetch_status_lookup()
+    prompt_template    = get_prompt_template()
+    params             = get_parameters()
+    enabled_categories = {p["category"] for p in params if p.get("is_enabled")}
+    status_lookup      = await _fetch_status_lookup()
 
     total_analysed = 0
-    total_errors = 0
-    errors = []
+    total_errors   = 0
+    errors         = []
 
-    for board in enabled_boards:
-        board_name = board["board_name"]
+    for board_info in boards_to_scan:
+        board_name = board_info["board_name"]
         logger.info(f"Fetching open tickets for board: {board_name}")
 
         tickets = await _fetch_open_tickets_for_board(board_name)
         logger.info(f"Found {len(tickets)} open tickets for '{board_name}'")
 
         for ticket in tickets:
+            if _should_stop_analysis():
+                logger.info("Live analysis stopped by user request")
+                return {
+                    "status": "stopped",
+                    "boards_scanned": len(boards_to_scan),
+                    "analysed": total_analysed,
+                    "errors": total_errors,
+                    "error_details": errors[:10],
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                }
+
             ticket_id = ticket.get("id")
             try:
-                # Fetch ticket actions/notes
-                actions = await _fetch_ticket_actions(ticket_id)
-
-                # Run QA compliance analysis
-                analysis = _analyse_ticket(ticket, actions, prompt_template, enabled_categories)
-
-                # Save result with status lookup (no coaching/upsell — that's in Ticket QA)
-                _save_result(ticket, analysis, status_lookup)
+                actions  = await _fetch_ticket_actions(ticket_id)
+                # Run in thread pool so the event loop stays free for other requests
+                analysis = await asyncio.to_thread(
+                    _analyse_ticket, ticket, actions, prompt_template, enabled_categories
+                )
+                _save_result(ticket, analysis, status_lookup, board_name=board_name)
                 total_analysed += 1
-
                 logger.info(
                     f"Ticket {ticket_id}: {analysis['overall_health']} "
                     f"({len(analysis.get('flags', []))} flags)"
@@ -588,12 +492,9 @@ async def run_live_analysis() -> dict:
                 errors.append({"ticket_id": str(ticket_id), "error": str(exc)})
                 logger.error(f"Failed to analyse ticket {ticket_id}: {exc}")
 
-    # Clean up stale results — remove tickets that are no longer open
-    _cleanup_stale_results(enabled_boards)
-
     return {
         "status": "completed",
-        "boards_scanned": len(enabled_boards),
+        "boards_scanned": len(boards_to_scan),
         "analysed": total_analysed,
         "errors": total_errors,
         "error_details": errors[:10],
@@ -601,25 +502,9 @@ async def run_live_analysis() -> dict:
     }
 
 
-def _cleanup_stale_results(enabled_boards: list[dict]) -> None:
-    """Remove live QA results for tickets on boards that are no longer enabled.
-    Only runs if there are enabled boards — never wipes all data."""
-    if not enabled_boards:
-        return  # Nothing to clean up — don't delete everything
-
-    enabled_names = {b["board_name"] for b in enabled_boards}
-    with get_db() as conn:
-        with conn.cursor() as cur:
-            placeholders = ", ".join(["%s"] * len(enabled_names))
-            cur.execute(
-                f"DELETE FROM live_qa_results WHERE team NOT IN ({placeholders})",
-                list(enabled_names),
-            )
-
-
 def clear_live_results() -> int:
-    """Delete all live QA results. Returns count of deleted rows."""
-    with get_db() as conn:
-        with conn.cursor() as cur:
-            cur.execute("DELETE FROM live_qa_results")
-            return cur.rowcount
+    """Delete all live QA results from Redis. Returns count of deleted records."""
+    store = cache_service.get("live_qa:results_store") or {}
+    count = len(store)
+    cache_service.delete("live_qa:results_store")
+    return count
