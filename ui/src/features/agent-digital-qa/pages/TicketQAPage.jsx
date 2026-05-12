@@ -6,19 +6,6 @@ import QAHeader from './QAHeader';
 
 const qaClient = createAgentClient('agent-digital-qa');
 
-function GradeTag({ grade }) {
-  const styles = {
-    'Excellent':         'bg-green-500/20 text-green-400 border border-green-500/30',
-    'Good':              'bg-blue-500/20 text-blue-400 border border-blue-500/30',
-    'Needs Improvement': 'bg-amber-500/20 text-amber-400 border border-amber-500/30',
-    'Poor':              'bg-red-500/20 text-red-400 border border-red-500/30',
-  };
-  return (
-    <span className={`px-2 py-0.5 rounded text-xs font-semibold ${styles[grade] || 'bg-white/10 text-text-secondary'}`}>
-      {grade}
-    </span>
-  );
-}
 
 export default function TicketQAPage() {
   const navigate = useNavigate();
@@ -140,9 +127,13 @@ export default function TicketQAPage() {
         <>
           {/* KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-4 mb-8">
-            <div className="glass-panel p-5">
+            <div
+              className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors"
+              onClick={() => navigate('/agents/agent-digital-qa/audits')}
+            >
               <p className="text-text-secondary text-sm mb-1">Total Audits</p>
               <p className="text-3xl font-black text-text-primary">{total}</p>
+              <p className="text-xs text-text-secondary mt-1">click to view all</p>
             </div>
             <div className="glass-panel p-5">
               <p className="text-text-secondary text-sm mb-1">Average Score</p>
@@ -300,64 +291,6 @@ export default function TicketQAPage() {
             </div>
           </div>
 
-          {/* Recent Audits */}
-          <div className="glass-panel p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-text-primary">Recent Audits</h2>
-              {total > 0 && (
-                <button
-                  onClick={() => navigate('/agents/agent-digital-qa/audits')}
-                  className="text-sm text-brand hover:opacity-80 transition-opacity"
-                >
-                  View all →
-                </button>
-              )}
-            </div>
-            {!dashboard?.recent_audits?.length ? (
-              <div className="text-center py-10">
-                <p className="text-text-secondary">No audits yet.</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-text-secondary border-b border-white/10">
-                      <th className="text-left pb-3 font-medium">Ticket</th>
-                      <th className="text-left pb-3 font-medium">Technician</th>
-                      <th className="text-left pb-3 font-medium">Score</th>
-                      <th className="text-left pb-3 font-medium">Grade</th>
-                      <th className="text-left pb-3 font-medium">Date</th>
-                      <th className="text-left pb-3 font-medium"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {dashboard.recent_audits.map(audit => (
-                      <tr key={audit.audit_id} className="border-b border-white/5 hover:bg-white/5 transition-colors">
-                        <td className="py-3 text-text-primary font-medium">
-                          <div>{audit.ticket_title}</div>
-                          <div className="text-xs text-text-secondary">{audit.ticket_id}</div>
-                        </td>
-                        <td className="py-3 text-text-secondary">{audit.technician}</td>
-                        <td className="py-3 text-text-primary font-bold">{audit.percentage}%</td>
-                        <td className="py-3"><GradeTag grade={audit.grade} /></td>
-                        <td className="py-3 text-text-secondary">
-                          {new Date(audit.audited_at).toLocaleDateString()}
-                        </td>
-                        <td className="py-3">
-                          <button
-                            onClick={() => navigate(`/agents/agent-digital-qa/audits/${audit.audit_id}`)}
-                            className="text-brand text-xs hover:opacity-80 transition-opacity"
-                          >
-                            View →
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
         </>
       )}
 
