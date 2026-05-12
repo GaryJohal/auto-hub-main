@@ -1,10 +1,12 @@
+import asyncio
 import logging
 import os
 import time
 from collections import OrderedDict
 from threading import Lock
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from services.ai_audit_service import audit_single_webhook_ticket
 from services.halo_service import fetch_halo_ticket, fetch_halo_ticket_actions, fetch_halo_ticket_time_entries
@@ -115,16 +117,47 @@ def disable_webhooks():
     return {"webhooks_enabled": False}
 
 
-@router.post("/ticket-closed")
-async def ticket_closed_webhook(request: Request):
-    """
-    Receive a ticket-closed event from HaloPSA, fetch the full ticket and its
-    actions (notes) from the HaloPSA API, run a GPT-4.1-mini QA audit, and persist
-    the result.
+async def _process_ticket(ticket_id: str) -> None:
+    """Fetch ticket data from HaloPSA and run the QA audit in the background."""
+    try:
+        logger.info(f"[{ticket_id}] Fetching ticket from HaloPSA ...")
+        ticket = await fetch_halo_ticket(ticket_id)
+        ticket_title = ticket.get("summary") or ticket.get("title") or ticket.get("subject") or "Untitled"
+        logger.info(f"[{ticket_id}] Ticket fetched  →  {ticket_title[:80]}")
 
-    Includes deduplication to handle HaloPSA sending duplicate webhooks.
+        logger.info(f"[{ticket_id}] Fetching actions ...")
+        actions = await fetch_halo_ticket_actions(ticket_id)
+        logger.info(f"[{ticket_id}] {len(actions)} action(s) found")
+
+        time_entries = await fetch_halo_ticket_time_entries(ticket_id)
+        if time_entries:
+            logger.info(f"[{ticket_id}] {len(time_entries)} time entry/entries found")
+            actions = actions + time_entries
+
+        logger.info(f"[{ticket_id}] Sending to GPT-4.1-mini for QA audit ...")
+        # audit_single_webhook_ticket is synchronous — run in thread pool so the
+        # event loop stays free for other requests during the OpenAI call
+        audit_result = await asyncio.to_thread(audit_single_webhook_ticket, ticket, actions)
+
+        logger.info(
+            f"[{ticket_id}] Audit complete  →  Grade: {audit_result['grade']}  |  "
+            f"Score: {audit_result['percentage']}%  |  Audit ID: {audit_result['audit_id']}"
+        )
+        _mark_processed(ticket_id)
+
+    except Exception as exc:
+        logger.error(f"[{ticket_id}] Background audit failed: {exc}")
+    finally:
+        _finish_processing(ticket_id)
+
+
+@router.post("/ticket-closed", status_code=202)
+async def ticket_closed_webhook(request: Request, background_tasks: BackgroundTasks):
     """
-    # Kill switch check
+    Receive a ticket-closed event from HaloPSA and immediately return 202.
+    The full ticket fetch + QA audit runs in the background so HaloPSA is
+    never left waiting and dashboard requests are never blocked.
+    """
     with _webhooks_lock:
         enabled = _webhooks_enabled
     if not enabled:
@@ -143,7 +176,6 @@ async def ticket_closed_webhook(request: Request):
         logger.error("Empty payload received")
         raise HTTPException(status_code=400, detail="Empty payload received")
 
-    # HaloPSA sends object_id as the ticket identifier in the webhook payload
     ticket_id = (
         payload.get("object_id")
         or payload.get("id")
@@ -157,65 +189,14 @@ async def ticket_closed_webhook(request: Request):
 
     ticket_id = str(ticket_id)
 
-    # ── Deduplication check ────────────────────────────────────────────────
     if _is_duplicate(ticket_id):
-        logger.info(f"Duplicate webhook for ticket {ticket_id} — skipping (already processed recently)")
-        return {"status": "duplicate", "ticket_id": ticket_id, "message": "Already processed recently"}
+        logger.info(f"[{ticket_id}] Duplicate webhook — skipping")
+        return JSONResponse(status_code=200, content={"status": "duplicate", "ticket_id": ticket_id, "message": "Already processed recently"})
 
-    # ── Concurrent processing check ────────────────────────────────────────
     if not _try_start_processing(ticket_id):
-        logger.info(f"Ticket {ticket_id} already being processed — skipping")
-        return {"status": "in_progress", "ticket_id": ticket_id, "message": "Already being processed"}
+        logger.info(f"[{ticket_id}] Already being processed — skipping")
+        return JSONResponse(status_code=200, content={"status": "in_progress", "ticket_id": ticket_id, "message": "Already being processed"})
 
-    try:
-        logger.info(f"Ticket ID extracted from webhook  →  {ticket_id}")
-
-        # Fetch full ticket details from HaloPSA
-        logger.info(f"Fetching ticket {ticket_id} from HaloPSA ...")
-        ticket = await fetch_halo_ticket(ticket_id)
-
-        ticket_title = (
-            ticket.get("summary") or ticket.get("title") or ticket.get("subject") or "Untitled"
-        )
-        logger.info(f"Ticket fetched  →  ID: {ticket_id}  |  Title: {ticket_title[:80]}")
-
-        # Fetch ticket actions (notes) from HaloPSA
-        logger.info(f"Fetching actions for ticket {ticket_id} from HaloPSA ...")
-        actions = await fetch_halo_ticket_actions(ticket_id)
-        logger.info(f"Actions fetched  →  {len(actions)} action(s) found")
-
-        # Fetch dedicated time entries (more reliable than timetaken on actions)
-        time_entries = await fetch_halo_ticket_time_entries(ticket_id)
-        if time_entries:
-            logger.info(f"Time entries fetched  →  {len(time_entries)} entry/entries found")
-            # Merge into actions list so _calculate_time_spent_minutes sees all time sources
-            actions = actions + time_entries
-
-        logger.info("Sending ticket and actions to GPT-4.1-mini for QA audit ...")
-
-        try:
-            audit_result = audit_single_webhook_ticket(ticket, actions)
-        except Exception as exc:
-            logger.error(f"Audit failed for ticket {ticket_id}: {exc}")
-            raise HTTPException(status_code=500, detail=f"Audit failed: {str(exc)}")
-
-        logger.info(
-            f"Audit complete  →  Grade: {audit_result['grade']}  |  "
-            f"Score: {audit_result['percentage']}%  |  "
-            f"Audit ID: {audit_result['audit_id']}"
-        )
-        logger.info("Result saved to audits store")
-
-        # Mark as processed AFTER successful completion
-        _mark_processed(ticket_id)
-
-        return {
-            "status": "audited",
-            "ticket_id": ticket_id,
-            "audit_id": audit_result["audit_id"],
-            "grade": audit_result["grade"],
-            "percentage": audit_result["percentage"],
-        }
-
-    finally:
-        _finish_processing(ticket_id)
+    background_tasks.add_task(_process_ticket, ticket_id)
+    logger.info(f"[{ticket_id}] Queued for background processing")
+    return JSONResponse(status_code=202, content={"status": "accepted", "ticket_id": ticket_id})
