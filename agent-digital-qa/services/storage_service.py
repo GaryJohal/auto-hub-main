@@ -41,11 +41,32 @@ def _alert_from_row(row) -> dict:
 # Ticket audits  (PostgreSQL)
 # ---------------------------------------------------------------------------
 
-def load_audits() -> list:
+def load_audits(team: str = None) -> list:
     with get_db() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT * FROM ticket_audits ORDER BY audited_at DESC")
+            if team:
+                cur.execute(
+                    "SELECT * FROM ticket_audits WHERE team = %s ORDER BY audited_at DESC",
+                    (team,),
+                )
+            else:
+                cur.execute("SELECT * FROM ticket_audits ORDER BY audited_at DESC")
             return [_audit_from_row(row) for row in cur.fetchall()]
+
+
+def get_audit_by_id(audit_id: str) -> dict | None:
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT * FROM ticket_audits WHERE audit_id = %s", (audit_id,))
+            row = cur.fetchone()
+            return _audit_from_row(row) if row else None
+
+
+def get_audited_ticket_ids() -> set:
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT ticket_id FROM ticket_audits")
+            return {row["ticket_id"] for row in cur.fetchall()}
 
 
 def _save_audit_row(cur, a: dict, with_project_fields: bool = True) -> None:
@@ -225,6 +246,30 @@ def load_halo_tickets() -> list:
         with conn.cursor() as cur:
             cur.execute("SELECT * FROM halo_alerts ORDER BY created_at DESC")
             return [_alert_from_row(row) for row in cur.fetchall()]
+
+
+def get_halo_alerts_summary() -> dict:
+    """Aggregate counts + recent 5 alerts in two targeted queries (no full table load)."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    COUNT(*) AS total,
+                    COUNT(*) FILTER (WHERE type = 'coaching') AS coaching_count,
+                    COUNT(*) FILTER (WHERE type = 'upsell') AS upsell_count
+                FROM halo_alerts
+                """
+            )
+            counts = dict(cur.fetchone())
+            cur.execute("SELECT * FROM halo_alerts ORDER BY created_at DESC LIMIT 5")
+            recent = [_alert_from_row(row) for row in cur.fetchall()]
+    return {
+        "total": counts["total"],
+        "coaching_count": counts["coaching_count"],
+        "upsell_count": counts["upsell_count"],
+        "recent": recent,
+    }
 
 
 def save_halo_tickets(tickets: list) -> None:

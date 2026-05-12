@@ -51,12 +51,7 @@ def list_boards():
 def get_board_detail(board_name: str):
     """Return engineer-wise breakdown for a specific board."""
     board_name = unquote(board_name).strip()
-    audits = load_audits()
-
-    board_audits = [
-        a for a in audits
-        if (a.get("team") or "Unassigned").strip() == board_name
-    ]
+    board_audits = load_audits(team=board_name)
 
     if not board_audits:
         raise HTTPException(status_code=404, detail=f"Board '{board_name}' not found or has no audits")

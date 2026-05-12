@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 
 from openai import OpenAI
 
-from services.storage_service import load_audits, save_audits
+from services.storage_service import load_audits, save_audits, get_audited_ticket_ids
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
 TICKET_FILE = os.path.join(DATA_DIR, "ticket.json")
@@ -441,8 +441,7 @@ def audit_single_webhook_ticket(ticket: dict, actions: list | None = None) -> di
 
     result = _audit_single(ticket, parameters, param_map, agent_lookup, actions=actions)
 
-    current = load_audits()
-    save_audits(current + [result])
+    save_audits([result])
 
     return result
 
@@ -459,7 +458,7 @@ def run_batch_audit(count: int = 10) -> dict:
     tickets = _load_tickets(count)
     agent_lookup = _load_agent_lookup()
 
-    already_audited = {a["ticket_id"] for a in load_audits()}
+    already_audited = get_audited_ticket_ids()
 
     results = []
     errors = []
@@ -479,8 +478,7 @@ def run_batch_audit(count: int = 10) -> dict:
             continue
 
         # Persist immediately so progress is never lost on subsequent failures
-        current = load_audits()
-        save_audits(current + [result])
+        save_audits([result])
         already_audited.add(ticket_id)
         results.append(result)
 

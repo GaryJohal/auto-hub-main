@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 from services.ai_audit_service import audit_single_webhook_ticket
 from services.audit_service import audit_ticket, get_audit_parameters
-from services.storage_service import load_audits
+from services.storage_service import load_audits, get_audit_by_id
 
 router = APIRouter(prefix="/audits")
 
@@ -43,11 +43,10 @@ def list_audits():
 @router.get("/{audit_id}")
 def get_audit(audit_id: str):
     """Return a single audit result by ID."""
-    audits = load_audits()
-    for audit in audits:
-        if audit.get("audit_id") == audit_id:
-            return audit
-    raise HTTPException(status_code=404, detail="Audit not found")
+    audit = get_audit_by_id(audit_id)
+    if not audit:
+        raise HTTPException(status_code=404, detail="Audit not found")
+    return audit
 
 
 class RawTicketAuditRequest(BaseModel):

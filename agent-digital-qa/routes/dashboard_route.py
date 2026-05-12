@@ -3,7 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Query
 
 from services.agents_service import get_agent, get_agent_name
-from services.storage_service import load_audits, load_halo_tickets, load_service_call_score, load_service_call_audits, count_flagged_audits
+from services.storage_service import load_audits, get_halo_alerts_summary, load_service_call_score, load_service_call_audits, count_flagged_audits
 from services import cache_service
 
 # ── Redis-backed cache for fast reads (shared across workers) ────────────────
@@ -45,9 +45,7 @@ def get_dashboard(board: Optional[str] = Query(default=None)):
     if cached is not None:
         return cached
 
-    audits = load_audits()
-    if board:
-        audits = [a for a in audits if (a.get("team") or "Unassigned").strip() == board]
+    audits = load_audits(team=board)
     total = len(audits)
 
     if total == 0:
@@ -103,12 +101,7 @@ def get_dashboard(board: Optional[str] = Query(default=None)):
         )
         recent_audits.append({**a, "technician": resolved})
 
-    # HaloPSA alerts summary
-    all_alerts = load_halo_tickets()
-    coaching_alerts = [a for a in all_alerts if a.get("type") == "coaching"]
-    upsell_alerts = [a for a in all_alerts if a.get("type") == "upsell"]
-    recent_alerts = sorted(all_alerts, key=lambda x: x.get("created_at", ""), reverse=True)[:5]
-
+    alerts = get_halo_alerts_summary()
     flagged_count = count_flagged_audits()
 
     result = {
@@ -119,11 +112,11 @@ def get_dashboard(board: Optional[str] = Query(default=None)):
         "score_distribution": distribution,
         "top_technicians": top_technicians,
         "halo_alerts": {
-            "total": len(all_alerts),
-            "coaching_count": len(coaching_alerts),
-            "upsell_count": len(upsell_alerts),
+            "total": alerts["total"],
+            "coaching_count": alerts["coaching_count"],
+            "upsell_count": alerts["upsell_count"],
             "flagged_for_project_count": flagged_count,
-            "recent": recent_alerts,
+            "recent": alerts["recent"],
         },
     }
     _set_cached(cache_key, result)
@@ -138,9 +131,7 @@ def get_partners_dashboard(board: Optional[str] = Query(default=None)):
     if cached is not None:
         return cached
 
-    audits = load_audits()
-    if board:
-        audits = [a for a in audits if (a.get("team") or "Unassigned").strip() == board]
+    audits = load_audits(team=board)
     if not audits:
         return {"total_partners": 0, "total_audits": 0, "average_percentage": 0, "partners": []}
 
