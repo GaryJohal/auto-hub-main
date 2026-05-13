@@ -17,12 +17,14 @@ from services.live_qa_service import (
     clear_live_results,
     get_enabled_boards,
     get_live_dashboard_stats,
+    get_live_qa_global_config,
     get_parameters,
     get_prompt_template,
     load_live_results,
     remove_board,
     run_live_analysis,
     set_board_enabled,
+    update_live_qa_global_config,
     update_parameter,
     update_prompt_template,
 )
@@ -117,6 +119,10 @@ async def trigger_live_analysis(body: AnalysisRequest = AnalysisRequest()):
             "started_at": state["started_at"],
         }
 
+    # Clear Redis synchronously before spawning the task so any immediate
+    # UI fetch after this response returns empty results, not stale data.
+    clear_live_results()
+
     asyncio.create_task(_background_analysis(board=body.board))
 
     return {
@@ -153,6 +159,46 @@ def clear_results():
     """Clear all live QA analysis results."""
     count = clear_live_results()
     return {"deleted": count}
+
+
+def reset_analysis_state_on_startup() -> None:
+    """
+    Reset the running flag on server startup.
+    Background tasks don't survive a process restart, so any stale
+    running=True in Redis would permanently block new analysis runs.
+    """
+    state = _get_state()
+    if state.get("running"):
+        state["running"] = False
+        state["stop_requested"] = False
+        state["last_result"] = {
+            "status": "interrupted",
+            "message": "Previous analysis was interrupted by a server restart.",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+        _set_state(state)
+        logger.info("Stale live QA running state cleared on startup")
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Configuration — Global toggles
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+@router.get("/config/global")
+def get_live_global_config():
+    """Return global Live QA feature toggles (upsell detection)."""
+    return get_live_qa_global_config()
+
+
+class LiveGlobalConfigRequest(BaseModel):
+    upsell_enabled: bool
+
+
+@router.put("/config/global")
+def update_live_global_config(body: LiveGlobalConfigRequest):
+    """Update global Live QA feature toggles."""
+    return update_live_qa_global_config(body.upsell_enabled)
 
 
 # ═══════════════════════════════════════════════════════════════════════════

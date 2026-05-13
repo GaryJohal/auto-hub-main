@@ -15,6 +15,7 @@ export default function TicketQAPage() {
   const [loading, setLoading] = useState(true);
   const [boards, setBoards] = useState([]);
   const [selectedBoard, setSelectedBoard] = useState(null);
+  const [selectedDays, setSelectedDays] = useState(1);
   const [boardsOpen, setBoardsOpen] = useState(false);
   const boardsRef = useRef(null);
 
@@ -36,10 +37,10 @@ export default function TicketQAPage() {
       .catch(err => console.error('Failed to load boards:', err));
   }, []);
 
-  // Fetch dashboard data — re-run when selectedBoard changes
+  // Fetch dashboard data — re-run when selectedBoard or selectedDays changes
   useEffect(() => {
     setLoading(true);
-    const params = selectedBoard ? { board: selectedBoard } : {};
+    const params = { days: selectedDays, ...(selectedBoard ? { board: selectedBoard } : {}) };
     Promise.all([
       qaClient.get('/dashboard', { params }),
       qaClient.get('/dashboard/partners', { params }),
@@ -50,7 +51,7 @@ export default function TicketQAPage() {
       })
       .catch(err => console.error('Failed to load ticket QA dashboard:', err))
       .finally(() => setLoading(false));
-  }, [selectedBoard]);
+  }, [selectedBoard, selectedDays]);
 
   const dist    = dashboard?.score_distribution ?? {};
   const total   = dashboard?.total_audits ?? 0;
@@ -119,6 +120,28 @@ export default function TicketQAPage() {
     <div className="p-8 pb-20 max-w-7xl mx-auto">
       <QAHeader activeMode="ticket-qa" actions={headerActions} />
 
+      {/* Date range filter */}
+      <div className="flex items-center gap-1.5 mt-4 mb-6">
+        {[
+          { label: 'Last 24h', days: 1 },
+          { label: 'Last 7d',  days: 7 },
+          { label: 'Last 30d', days: 30 },
+          { label: 'Last 90d', days: 90 },
+        ].map(({ label, days }) => (
+          <button
+            key={days}
+            onClick={() => setSelectedDays(days)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              selectedDays === days
+                ? 'bg-brand/20 text-brand border border-brand/40'
+                : 'glass-panel text-text-secondary hover:text-text-primary border border-white/10'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {loading ? (
         <div className="flex items-center justify-center h-64">
           <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-brand" />
@@ -126,7 +149,7 @@ export default function TicketQAPage() {
       ) : (
         <>
           {/* KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-4 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 mb-8">
             <div
               className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors"
               onClick={() => navigate('/agents/agent-digital-qa/audits')}
@@ -134,10 +157,6 @@ export default function TicketQAPage() {
               <p className="text-text-secondary text-sm mb-1">Total Audits</p>
               <p className="text-3xl font-black text-text-primary">{total}</p>
               <p className="text-xs text-text-secondary mt-1">click to view all</p>
-            </div>
-            <div className="glass-panel p-5">
-              <p className="text-text-secondary text-sm mb-1">Average Score</p>
-              <p className="text-3xl font-black text-text-primary">{dashboard?.average_percentage ?? 0}%</p>
             </div>
             <div
               className="glass-panel p-5 cursor-pointer hover:bg-white/5 transition-colors"
@@ -195,7 +214,13 @@ export default function TicketQAPage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
             {/* Score Distribution */}
             <div className="glass-panel p-6">
-              <h2 className="text-lg font-bold text-text-primary mb-4">Score Distribution</h2>
+              <div className="flex items-baseline justify-between mb-4">
+                <h2 className="text-lg font-bold text-text-primary">Score Distribution</h2>
+                <div className="text-right">
+                  <span className="text-2xl font-black text-text-primary">{dashboard?.average_percentage ?? 0}%</span>
+                  <span className="text-xs text-text-secondary ml-1.5">avg score</span>
+                </div>
+              </div>
               {total === 0 ? (
                 <p className="text-text-secondary text-sm">No audits yet.</p>
               ) : (

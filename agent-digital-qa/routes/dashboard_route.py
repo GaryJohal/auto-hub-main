@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Query
@@ -45,16 +46,21 @@ router = APIRouter(prefix="/dashboard")
 
 
 @router.get("")
-def get_dashboard(board: Optional[str] = Query(default=None)):
+def get_dashboard(
+    board: Optional[str] = Query(default=None),
+    days:  int           = Query(default=1, ge=1, le=90),
+):
     """
     Returns Redis-cached aggregate stats + first page of recent tickets.
     Aggregates are recomputed only on cache miss (every 5 min or after a new audit write).
+    The `days` param scopes all data to the last N days (1 / 7 / 30 / 90).
     """
-    summary_key = f"summary:{board}"
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+    summary_key = f"summary:{board}:{days}"
     summary = _get_cached(summary_key)
 
     if summary is None:
-        summary = get_dashboard_summary(team=board)
+        summary = get_dashboard_summary(team=board, since=since)
         alerts = get_halo_alerts_summary()
         flagged_count = count_flagged_audits()
         summary["halo_alerts"] = {
@@ -66,8 +72,8 @@ def get_dashboard(board: Optional[str] = Query(default=None)):
         }
         _set_cached(summary_key, summary)
 
-    # Ticket list is always live — first page only
-    recent_audits = load_audits_page(team=board, page=1, limit=10)
+    # Ticket list is always live — first page only, scoped to the same window
+    recent_audits = load_audits_page(team=board, page=1, limit=10, since=since)
 
     return {**summary, "recent_audits": recent_audits}
 
@@ -93,13 +99,17 @@ def get_paginated_audits(
 
 
 @router.get("/partners")
-def get_partners_dashboard(board: Optional[str] = Query(default=None)):
-    cache_key = f"partners:{board}"
+def get_partners_dashboard(
+    board: Optional[str] = Query(default=None),
+    days:  int           = Query(default=1, ge=1, le=90),
+):
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+    cache_key = f"partners:{board}:{days}"
     cached = _get_cached(cache_key)
     if cached is not None:
         return cached
 
-    summaries = get_partner_summaries(team=board)
+    summaries = get_partner_summaries(team=board, since=since)
     if not summaries:
         return {"total_partners": 0, "total_audits": 0, "average_percentage": 0, "partners": []}
 

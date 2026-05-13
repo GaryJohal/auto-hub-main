@@ -30,6 +30,7 @@ from typing import Any
 from services.agents_service import get_agent_name
 from services.halo_service import create_halo_ticket
 from services.storage_service import load_audits, load_halo_tickets, save_halo_tickets
+from services.ticket_qa_board_service import get_ticket_qa_global_config
 from services.ticket_qa_upsell_service import (
     get_coaching_config,
     get_upsell_prompt_template,
@@ -685,12 +686,16 @@ def _detect_upsell_ai(audits: list[dict], ticket_map: dict, existing_keys: set, 
     AI-driven upsell detection using the configurable upsell prompt template.
     Groups audits by client, picks representative tickets, and runs GPT analysis.
     Only returns opportunities that are NOT already in existing_keys.
-    
+
     Note: Uses audit data directly when full ticket is not available in ticket_map.
     Note: Does NOT modify existing_keys; deduplication is handled by caller.
-    
+
     OPTIMIZED: Limits clients and tickets to prevent timeout.
     """
+    if not get_ticket_qa_global_config().get("upsell_enabled", True):
+        logger.info("Upsell detection disabled in Ticket QA global config — skipping AI upsell scan")
+        return []
+
     def _progress(msg: str):
         if progress_callback:
             progress_callback(msg)

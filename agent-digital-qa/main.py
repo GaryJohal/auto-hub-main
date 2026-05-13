@@ -6,11 +6,13 @@ from fastapi import FastAPI
 
 from services.db import init_db
 from routes import agents_route, audit_route, batch_audit_route, boards_route, calendar_route, dashboard_route, flagged_projects_route, health_route, live_qa_route, parameters_route, qa_chat_route, thresholds_route, ticket_qa_settings_route, video_indexer_route, webhook_route
+from routes.live_qa_route import reset_analysis_state_on_startup
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    reset_analysis_state_on_startup()
     yield
 
 

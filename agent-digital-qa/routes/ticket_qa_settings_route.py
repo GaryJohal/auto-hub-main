@@ -1,7 +1,7 @@
 """
 ticket_qa_settings_route.py
 ----------------------------
-API endpoints for Ticket QA settings — upsell prompt + coaching config.
+API endpoints for Ticket QA settings — boards, global toggles, upsell prompt, coaching config.
 """
 
 from typing import List
@@ -9,6 +9,12 @@ from typing import List
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from services.ticket_qa_board_service import (
+    get_ticket_qa_boards,
+    get_ticket_qa_global_config,
+    set_ticket_qa_board_enabled,
+    update_ticket_qa_global_config,
+)
 from services.ticket_qa_upsell_service import (
     get_coaching_config,
     get_upsell_prompt_template,
@@ -17,6 +23,54 @@ from services.ticket_qa_upsell_service import (
 )
 
 router = APIRouter(prefix="/ticket-qa")
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Board Whitelist
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+@router.get("/config/boards")
+def get_boards():
+    """Return the fixed board whitelist with their enabled/disabled state."""
+    return get_ticket_qa_boards()
+
+
+class BoardToggleRequest(BaseModel):
+    is_enabled: bool
+
+
+@router.put("/config/boards/{board_name}")
+def toggle_board(board_name: str, body: BoardToggleRequest):
+    """Enable or disable a board in the Ticket QA whitelist."""
+    from urllib.parse import unquote
+    board_name = unquote(board_name)
+    try:
+        return set_ticket_qa_board_enabled(board_name, body.is_enabled)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Global Config (auto-audit + upsell toggles)
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+@router.get("/config/global")
+def get_global_config():
+    """Return global Ticket QA feature toggles."""
+    return get_ticket_qa_global_config()
+
+
+class GlobalConfigRequest(BaseModel):
+    auto_audit_enabled: bool
+    upsell_enabled: bool
+
+
+@router.put("/config/global")
+def update_global_config(body: GlobalConfigRequest):
+    """Update global Ticket QA feature toggles."""
+    return update_ticket_qa_global_config(body.auto_audit_enabled, body.upsell_enabled)
 
 
 # ═══════════════════════════════════════════════════════════════════════════

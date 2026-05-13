@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 
 from services.ai_audit_service import audit_single_webhook_ticket
 from services.halo_service import fetch_halo_ticket, fetch_halo_ticket_actions, fetch_halo_ticket_time_entries
+from services.ticket_qa_board_service import get_ticket_qa_global_config, is_board_auditable
 
 logger = logging.getLogger("webhook")
 logging.basicConfig(
@@ -125,6 +126,12 @@ async def _process_ticket(ticket_id: str) -> None:
         ticket_title = ticket.get("summary") or ticket.get("title") or ticket.get("subject") or "Untitled"
         logger.info(f"[{ticket_id}] Ticket fetched  →  {ticket_title[:80]}")
 
+        # Board whitelist check — strict mode: skip if board not enabled
+        team = ticket.get("team") or ticket.get("team_name") or ""
+        if not is_board_auditable(team):
+            logger.info(f"[{ticket_id}] Board '{team}' not in Ticket QA whitelist — skipping audit")
+            return
+
         logger.info(f"[{ticket_id}] Fetching actions ...")
         actions = await fetch_halo_ticket_actions(ticket_id)
         logger.info(f"[{ticket_id}] {len(actions)} action(s) found")
@@ -163,6 +170,12 @@ async def ticket_closed_webhook(request: Request, background_tasks: BackgroundTa
     if not enabled:
         logger.warning("Webhook received but webhooks disabled, ignoring")
         return {"status": "disabled", "message": "Webhooks are currently disabled"}
+
+    # Check global auto-audit toggle (DB config)
+    global_cfg = get_ticket_qa_global_config()
+    if not global_cfg.get("auto_audit_enabled", True):
+        logger.info("Webhook received but auto-audit is disabled in Ticket QA settings, ignoring")
+        return {"status": "disabled", "message": "Auto-audit is currently disabled"}
 
     logger.info("Webhook received: ticket-closed event")
 

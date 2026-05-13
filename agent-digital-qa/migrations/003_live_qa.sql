@@ -31,9 +31,15 @@ This ticket is still being worked on — focus on issues that need IMMEDIATE att
 
 For each issue found, return a flag object. Only return flags for ACTUAL problems detected.
 
+CRITICAL EVALUATION RULE — END USER NOTES:
+Only evaluate notes and actions written by ENGINEERS or TECHNICIANS.
+DO NOT flag or score against any note, message, or action originating from the end user (customer/client) who reported the issue — including the initial problem description and any follow-up replies from the client.
+When assessing missing_notes, poor_notes, time_entry_issue, or any other flag, consider ONLY notes and actions where an engineer has actively worked on or responded to the ticket.
+If the only notes present are from the end user, do NOT raise a missing_notes or poor_notes flag — the engineer has simply not yet had the chance to respond.
+
 FLAG CATEGORIES (use these exact category values):
 - sla_breach: SLA response or fix-by deadlines missed or at risk
-- missing_notes: No technician notes, or long gaps without progress updates  
+- missing_notes: No technician notes, or long gaps without progress updates
 - poor_notes: Notes lack detail, are unprofessional, or do not follow compliance standards
 - missing_resolution: Ticket closed/resolved without resolution notes
 - incorrect_closure: Ticket closed without proper customer confirmation or required fields

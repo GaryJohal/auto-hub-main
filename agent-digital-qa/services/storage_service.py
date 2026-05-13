@@ -1,5 +1,6 @@
 import json
 import os
+from datetime import datetime
 from decimal import Decimal
 
 import psycopg2.extras
@@ -230,12 +231,16 @@ def load_audits_page(
     technician: str = None,
     page: int = 1,
     limit: int = 10,
+    since: datetime = None,
 ) -> dict:
     offset = (page - 1) * limit
     conditions, params = [], []
     if team:
         conditions.append("team = %s")
         params.append(team)
+    if since:
+        conditions.append("audited_at >= %s")
+        params.append(since)
     if client:
         conditions.append("client_name = %s")
         params.append(client)
@@ -271,10 +276,16 @@ def load_audits_page(
 # SQL aggregate summaries  (feed Redis cache — no full row scan)
 # ---------------------------------------------------------------------------
 
-def get_dashboard_summary(team: str = None) -> dict:
+def get_dashboard_summary(team: str = None, since: datetime = None) -> dict:
     """One-pass aggregate using percentage thresholds — for dashboard views."""
-    where = "WHERE team = %s" if team else ""
-    params = [team] if team else []
+    conditions, params = [], []
+    if team:
+        conditions.append("team = %s")
+        params.append(team)
+    if since:
+        conditions.append("audited_at >= %s")
+        params.append(since)
+    where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
 
     with get_db() as conn:
         with conn.cursor() as cur:
@@ -482,10 +493,16 @@ def get_technician_summaries() -> list:
             ]
 
 
-def get_partner_summaries(team: str = None) -> list:
+def get_partner_summaries(team: str = None, since: datetime = None) -> list:
     """Per-client aggregate stats — no individual audit rows."""
-    where = "WHERE team = %s" if team else ""
-    params = [team] if team else []
+    conditions, params = [], []
+    if team:
+        conditions.append("team = %s")
+        params.append(team)
+    if since:
+        conditions.append("audited_at >= %s")
+        params.append(since)
+    where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
 
     with get_db() as conn:
         with conn.cursor() as cur:

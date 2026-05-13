@@ -54,7 +54,7 @@ const CATEGORY_LABELS = {
   scheduling_issue: 'Scheduling Issue', documentation_gap: 'Documentation Gap',
   follow_up_missing: 'Follow-up Missing', lifecycle_violation: 'Lifecycle Violation',
   time_entry_issue: 'Time Entry Issue', handover_incomplete: 'Handover Incomplete',
-  email_compliance: 'Email Compliance',
+  email_compliance: 'Email Compliance', upsell_opportunity: 'Upsell Opportunity',
 };
 
 /* ── Professional SVG icons for categories (no emojis) ───────── */
@@ -228,8 +228,13 @@ export default function LiveQAPage() {
       const res = await qaClient.post('/live-qa/analyse', { board: boardParam });
       if (res.data?.status === 'already_running') {
         if (!silent) setLastRunResult({ status: 'info', message: 'Analysis is already running in the background. Results will appear automatically.' });
-      } else if (!silent) {
-        setLastRunResult({ status: 'accepted', message: 'Analysis started. Tickets will update as they are processed.' });
+      } else {
+        // Redis was cleared synchronously on the server before this response.
+        // Clear local state immediately so the UI shows a clean slate, then
+        // re-fetch to sync stats too.
+        setTickets([]);
+        await fetchData(true);
+        if (!silent) setLastRunResult({ status: 'accepted', message: 'Analysis started. Tickets will update as they are processed.' });
       }
       // Poll for completion every 5s
       const pollStatus = setInterval(async () => {
@@ -720,14 +725,16 @@ export default function LiveQAPage() {
                             <SLAField
                               label="Respond by"
                               value={new Date(ticket.sla_respond_by).toLocaleString()}
-                              breached={new Date(ticket.sla_respond_by) < new Date()}
+                              breached={!ticket.exclude_from_sla && new Date(ticket.sla_respond_by) < new Date()}
+                              excluded={ticket.exclude_from_sla}
                             />
                           )}
                           {ticket.sla_fix_by && (
                             <SLAField
                               label="Fix by"
                               value={new Date(ticket.sla_fix_by).toLocaleString()}
-                              breached={new Date(ticket.sla_fix_by) < new Date()}
+                              breached={!ticket.exclude_from_sla && new Date(ticket.sla_fix_by) < new Date()}
+                              excluded={ticket.exclude_from_sla}
                             />
                           )}
                           <SLAField label="Analysed" value={new Date(ticket.analysed_at).toLocaleString()} />
@@ -759,6 +766,11 @@ export default function LiveQAPage() {
                                   </span>
                                 </div>
                                 <p className="text-sm text-text-secondary leading-relaxed ml-6">{flag.detail}</p>
+                                {flag.category === 'upsell_opportunity' && flag.evidence && (
+                                  <p className="text-[11px] text-text-secondary/60 mt-1.5 ml-6 italic">
+                                    Evidence: {flag.evidence}
+                                  </p>
+                                )}
                                 {flag.field_reference && (
                                   <p className="text-[10px] text-text-secondary/50 mt-1.5 ml-6 font-mono">
                                     Field reference: {flag.field_reference}
@@ -816,12 +828,15 @@ function MetaField({ label, value }) {
   );
 }
 
-function SLAField({ label, value, breached = false }) {
+function SLAField({ label, value, breached = false, excluded = false }) {
   return (
     <span className={breached ? 'text-red-400' : 'text-text-secondary'}>
       {label}: <span className="font-medium">{value}</span>
       {breached && (
         <span className="ml-1.5 text-[10px] font-bold uppercase bg-red-500/20 text-red-400 px-1.5 py-0.5 rounded">Breached</span>
+      )}
+      {excluded && (
+        <span className="ml-1.5 text-[10px] font-bold uppercase bg-white/10 text-text-secondary/60 px-1.5 py-0.5 rounded">SLA Excluded</span>
       )}
     </span>
   );

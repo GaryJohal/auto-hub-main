@@ -22,6 +22,7 @@ from openai import OpenAI
 
 from services.db import get_db
 from services.halo_service import _get_token
+from services.ticket_qa_upsell_service import detect_upsell_opportunities
 
 import httpx
 
@@ -85,6 +86,34 @@ def _get_status_name(status_id: int | str | None, status_lookup: dict[int, str])
         return status_lookup.get(sid, f"Status {sid}")
     except (ValueError, TypeError):
         return str(status_id) if status_id else ""
+
+
+# ── Global config (upsell toggle) ───────────────────────────────────────────
+
+def get_live_qa_global_config() -> dict:
+    """Return global Live QA feature toggles."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT upsell_enabled FROM live_qa_global_config WHERE id = 1")
+            row = cur.fetchone()
+            return {"upsell_enabled": bool(row["upsell_enabled"])} if row else {"upsell_enabled": True}
+
+
+def update_live_qa_global_config(upsell_enabled: bool) -> dict:
+    """Persist global Live QA feature toggles."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO live_qa_global_config (id, upsell_enabled, updated_at)
+                   VALUES (1, %s, NOW())
+                   ON CONFLICT (id) DO UPDATE
+                     SET upsell_enabled = EXCLUDED.upsell_enabled,
+                         updated_at     = NOW()
+                   RETURNING upsell_enabled""",
+                (upsell_enabled,),
+            )
+            row = cur.fetchone()
+            return {"upsell_enabled": bool(row["upsell_enabled"])}
 
 
 # ── Config helpers ───────────────────────────────────────────────────────────
@@ -293,10 +322,36 @@ def _analyse_ticket(ticket: dict, actions: list, prompt_template: str, enabled_c
     if enabled_categories:
         flags = [f for f in flags if f.get("category") in enabled_categories]
 
+    # Run upsell detection using the same prompt as normal ticket QA
+    upsell_summary = ""
+    if not get_live_qa_global_config().get("upsell_enabled", True):
+        return {
+            "flags": flags,
+            "overall_health": result.get("overall_health", "healthy"),
+            "health_summary": result.get("health_summary", ""),
+            "upsell_summary": upsell_summary,
+        }
+    upsell_result = detect_upsell_opportunities(ticket, actions)
+    if upsell_result.get("has_opportunities"):
+        upsell_summary = upsell_result.get("summary", "")
+        for opp in upsell_result.get("upsell_opportunities", []):
+            flags.append({
+                "category": "upsell_opportunity",
+                "severity": "info",
+                "title": opp.get("title", "Upsell Opportunity"),
+                "detail": opp.get("detail", ""),
+                "upsell_type": opp.get("type", ""),
+                "confidence": opp.get("confidence", ""),
+                "estimated_value": opp.get("estimated_value", ""),
+                "urgency": opp.get("urgency", ""),
+                "evidence": opp.get("evidence", ""),
+            })
+
     return {
         "flags": flags,
         "overall_health": result.get("overall_health", "healthy"),
         "health_summary": result.get("health_summary", ""),
+        "upsell_summary": upsell_summary,
     }
 
 
@@ -305,9 +360,10 @@ def _analyse_ticket(ticket: dict, actions: list, prompt_template: str, enabled_c
 def _save_result(ticket: dict, analysis: dict, status_lookup: dict[int, str] | None = None, board_name: str = None) -> None:
     """Upsert a live QA result into the Redis store (30-min TTL)."""
     flags = analysis.get("flags", [])
-    critical = sum(1 for f in flags if f.get("severity") == "critical")
+    critical = sum(1 for f in flags if f.get("severity") == "critical" and f.get("category") != "upsell_opportunity")
     warning  = sum(1 for f in flags if f.get("severity") == "warning")
-    info     = sum(1 for f in flags if f.get("severity") == "info")
+    info     = sum(1 for f in flags if f.get("severity") == "info" and f.get("category") != "upsell_opportunity")
+    upsell   = sum(1 for f in flags if f.get("category") == "upsell_opportunity")
 
     ticket_id   = str(ticket.get("id", ""))
     status_name = _get_status_name(ticket.get("status_id"), status_lookup or {})
@@ -325,17 +381,20 @@ def _save_result(ticket: dict, analysis: dict, status_lookup: dict[int, str] | N
         "technician":     ticket.get("user_name") or ticket.get("agent_name"),
         "status":         status_name,
         "priority":       ticket.get("priority_name") or str(ticket.get("priority_id", "")),
-        "date_occurred":  ticket.get("dateoccurred"),
-        "sla_fix_by":     ticket.get("fixbydate"),
-        "sla_respond_by": ticket.get("respondbydate") or ticket.get("first_respond_by_date"),
-        "flags":          flags,
-        "flag_count":     len(flags),
-        "critical_count": critical,
-        "warning_count":  warning,
-        "info_count":     info,
-        "overall_health": analysis.get("overall_health", "healthy"),
-        "health_summary": analysis.get("health_summary", ""),
-        "analysed_at":    datetime.now(timezone.utc).isoformat(),
+        "date_occurred":    ticket.get("dateoccurred"),
+        "sla_fix_by":       ticket.get("fixbydate"),
+        "sla_respond_by":   ticket.get("respondbydate") or ticket.get("first_respond_by_date"),
+        "exclude_from_sla": bool(ticket.get("excludefromsla")),
+        "flags":                  flags,
+        "flag_count":             len(flags) - upsell,
+        "critical_count":         critical,
+        "warning_count":          warning,
+        "info_count":             info,
+        "upsell_opportunity_count": upsell,
+        "upsell_summary":         analysis.get("upsell_summary", ""),
+        "overall_health":         analysis.get("overall_health", "healthy"),
+        "health_summary":         analysis.get("health_summary", ""),
+        "analysed_at":            datetime.now(timezone.utc).isoformat(),
     }
 
     store = cache_service.get("live_qa:results_store") or {}
@@ -403,8 +462,9 @@ def get_live_dashboard_stats(board: str = None) -> dict:
     critical    = sum(1 for r in board_results if r.get("overall_health") == "critical")
     at_risk     = sum(1 for r in board_results if r.get("overall_health") == "at_risk")
     healthy     = sum(1 for r in board_results if r.get("overall_health") == "healthy")
-    total_flags = sum(r.get("flag_count") or 0 for r in board_results)
-    last_at     = max((r.get("analysed_at") or "" for r in board_results), default=None) or None
+    total_flags   = sum(r.get("flag_count") or 0 for r in board_results)
+    upsell_count  = sum(r.get("upsell_opportunity_count") or 0 for r in board_results)
+    last_at       = max((r.get("analysed_at") or "" for r in board_results), default=None) or None
 
     category_counts: dict[str, int] = {}
     for r in board_results:
@@ -419,7 +479,7 @@ def get_live_dashboard_stats(board: str = None) -> dict:
         "healthy_tickets":        healthy,
         "total_flags":            total_flags,
         "coaching_required_count":  0,
-        "upsell_opportunity_count": 0,
+        "upsell_opportunity_count": upsell_count,
         "flag_category_counts":   dict(sorted(category_counts.items(), key=lambda x: -x[1])),
         "top_flagged_tickets":    board_results[:10],
         "health_distribution":    {"critical": critical, "at_risk": at_risk, "healthy": healthy},
@@ -442,9 +502,6 @@ async def run_live_analysis(board: str = None) -> dict:
 
     if not boards_to_scan:
         return {"status": "no_boards_enabled", "analysed": 0}
-
-    # Clear all cached results before starting a fresh analysis run
-    clear_live_results()
 
     prompt_template    = get_prompt_template()
     params             = get_parameters()

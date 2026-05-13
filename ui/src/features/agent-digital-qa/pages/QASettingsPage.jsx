@@ -42,7 +42,18 @@ function TicketQASection() {
   const [upsellSaving, setUpsellSaving] = useState(false);
   const [upsellMsg, setUpsellMsg] = useState(null);
 
-  const [activeTab, setActiveTab] = useState('parameters');
+  // ── Boards (fixed whitelist) ──
+  const [tqaBoards, setTqaBoards] = useState([]);
+  const [tqaBoardsLoading, setTqaBoardsLoading] = useState(true);
+  const [tqaBoardsMsg, setTqaBoardsMsg] = useState(null);
+
+  // ── Global config ──
+  const [tqaGlobal, setTqaGlobal] = useState({ auto_audit_enabled: true, upsell_enabled: true });
+  const [tqaGlobalLoading, setTqaGlobalLoading] = useState(true);
+  const [tqaGlobalSaving, setTqaGlobalSaving] = useState(false);
+  const [tqaGlobalMsg, setTqaGlobalMsg] = useState(null);
+
+  const [activeTab, setActiveTab] = useState('boards');
 
   useEffect(() => {
     qaClient.get('/parameters')
@@ -70,6 +81,16 @@ function TicketQASection() {
       })
       .catch(() => {})
       .finally(() => setUpsellLoading(false));
+
+    qaClient.get('/ticket-qa/config/boards')
+      .then(res => setTqaBoards(res.data))
+      .catch(() => setTqaBoardsMsg({ type: 'error', text: 'Failed to load boards.' }))
+      .finally(() => setTqaBoardsLoading(false));
+
+    qaClient.get('/ticket-qa/config/global')
+      .then(res => setTqaGlobal(res.data))
+      .catch(() => {})
+      .finally(() => setTqaGlobalLoading(false));
   }, []);
 
   const paramTotal = parameters.reduce((sum, p) => sum + (p.max_score || 0), 0);
@@ -116,10 +137,35 @@ function TicketQASection() {
     } finally { setUpsellSaving(false); }
   };
 
+  const toggleTqaBoard = async (boardName, enabled) => {
+    try {
+      const res = await qaClient.put(`/ticket-qa/config/boards/${encodeURIComponent(boardName)}`, { is_enabled: enabled });
+      setTqaBoards(prev => prev.map(b => b.board_name === boardName ? { ...b, is_enabled: res.data.is_enabled } : b));
+      const msg = { type: 'success', text: `${boardName} ${enabled ? 'enabled' : 'disabled'}` };
+      setTqaBoardsMsg(msg);
+      setTimeout(() => setTqaBoardsMsg(null), 3000);
+    } catch {
+      setTqaBoardsMsg({ type: 'error', text: 'Failed to update board.' });
+    }
+  };
+
+  const saveTqaGlobal = async () => {
+    setTqaGlobalSaving(true); setTqaGlobalMsg(null);
+    try {
+      const res = await qaClient.put('/ticket-qa/config/global', tqaGlobal);
+      setTqaGlobal(res.data);
+      setTqaGlobalMsg({ type: 'success', text: 'Global settings saved.' });
+    } catch (err) {
+      setTqaGlobalMsg({ type: 'error', text: err?.response?.data?.detail || 'Failed to save.' });
+    } finally { setTqaGlobalSaving(false); }
+  };
+
   const tabs = [
-    { key: 'parameters', label: 'Parameters',   icon: '📊' },
-    { key: 'coaching',   label: 'Coaching',      icon: '🎓' },
-    { key: 'upsell',     label: 'Upsell Prompt', icon: '📈' },
+    { key: 'boards',     label: 'Boards',          icon: '📋' },
+    { key: 'global',     label: 'Global Settings',  icon: '⚙️' },
+    { key: 'parameters', label: 'Parameters',       icon: '📊' },
+    { key: 'coaching',   label: 'Coaching',         icon: '🎓' },
+    { key: 'upsell',     label: 'Upsell Prompt',    icon: '📈' },
   ];
 
   return (
@@ -134,6 +180,76 @@ function TicketQASection() {
           </button>
         ))}
       </div>
+
+      {/* ── Boards ── */}
+      {activeTab === 'boards' && (
+        <div className="glass-panel p-6">
+          <h3 className="text-lg font-bold text-text-primary mb-1">Audit Boards</h3>
+          <p className="text-text-secondary text-sm mb-5">
+            Control which HaloPSA boards are included in closed-ticket audits. Only enabled boards will be audited when a ticket closes via webhook.
+          </p>
+          {tqaBoardsLoading ? (
+            <div className="flex items-center justify-center h-24"><div className="animate-spin rounded-full h-7 w-7 border-b-2 border-brand" /></div>
+          ) : (
+            <div className="space-y-2">
+              {tqaBoards.map(b => (
+                <div key={b.board_name} className="flex items-center justify-between p-4 rounded-xl bg-white/5 hover:bg-white/8 transition-colors">
+                  <div className="flex items-center gap-3">
+                    <Toggle enabled={b.is_enabled} onChange={v => toggleTqaBoard(b.board_name, v)} />
+                    <div>
+                      <span className={`text-sm font-semibold ${b.is_enabled ? 'text-text-primary' : 'text-text-secondary'}`}>{b.board_name}</span>
+                      {b.team_id && <span className="ml-2 text-xs text-text-secondary/50">ID {b.team_id}</span>}
+                    </div>
+                  </div>
+                  <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${b.is_enabled ? 'bg-green-500/15 text-green-400' : 'bg-white/5 text-text-secondary'}`}>
+                    {b.is_enabled ? 'Enabled' : 'Disabled'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          {tqaBoardsMsg && (
+            <div className={`mt-4 px-4 py-3 rounded-lg text-sm ${tqaBoardsMsg.type === 'error' ? 'bg-red-500/10 border border-red-500/30 text-red-400' : 'bg-green-500/10 border border-green-500/30 text-green-400'}`}>{tqaBoardsMsg.text}</div>
+          )}
+        </div>
+      )}
+
+      {/* ── Global Settings ── */}
+      {activeTab === 'global' && (
+        <div className="glass-panel p-6">
+          <h3 className="text-lg font-bold text-text-primary mb-1">Global Settings</h3>
+          <p className="text-text-secondary text-sm mb-6">Master toggles for Ticket QA module features.</p>
+          {tqaGlobalLoading ? (
+            <div className="flex items-center justify-center h-24"><div className="animate-spin rounded-full h-7 w-7 border-b-2 border-brand" /></div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between p-4 rounded-xl bg-white/5">
+                <div>
+                  <p className="text-sm font-semibold text-text-primary">Auto-Audit on Close</p>
+                  <p className="text-xs text-text-secondary mt-0.5">Automatically run a QA audit when a ticket is closed via the HaloPSA webhook.</p>
+                </div>
+                <Toggle enabled={tqaGlobal.auto_audit_enabled} onChange={v => setTqaGlobal(prev => ({ ...prev, auto_audit_enabled: v }))} />
+              </div>
+              <div className="flex items-center justify-between p-4 rounded-xl bg-white/5">
+                <div>
+                  <p className="text-sm font-semibold text-text-primary">Upsell Detection</p>
+                  <p className="text-xs text-text-secondary mt-0.5">Run AI upsell opportunity analysis on closed tickets. Disable to reduce API costs.</p>
+                </div>
+                <Toggle enabled={tqaGlobal.upsell_enabled} onChange={v => setTqaGlobal(prev => ({ ...prev, upsell_enabled: v }))} />
+              </div>
+            </div>
+          )}
+          {tqaGlobalMsg && (
+            <div className={`mt-4 px-4 py-3 rounded-lg text-sm ${tqaGlobalMsg.type === 'error' ? 'bg-red-500/10 border border-red-500/30 text-red-400' : 'bg-green-500/10 border border-green-500/30 text-green-400'}`}>{tqaGlobalMsg.text}</div>
+          )}
+          <div className="flex justify-end mt-6">
+            <button onClick={saveTqaGlobal} disabled={tqaGlobalSaving || tqaGlobalLoading}
+              className="px-5 py-2 rounded-lg bg-brand/90 hover:bg-brand text-white text-sm font-semibold transition-colors disabled:opacity-40 flex items-center gap-2">
+              {tqaGlobalSaving ? <><span className="animate-spin inline-block w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full" /> Saving...</> : 'Save Settings'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── Parameters ── */}
       {activeTab === 'parameters' && (
@@ -332,6 +448,10 @@ function LiveQASection() {
   const [activeTab, setActiveTab] = useState('boards');
   const [toast, setToast] = useState(null);
 
+  // ── Global config ──
+  const [liveGlobal, setLiveGlobal] = useState({ upsell_enabled: true });
+  const [liveGlobalSaving, setLiveGlobalSaving] = useState(false);
+
   const showToast = (msg, type = 'success') => {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 3000);
@@ -342,11 +462,13 @@ function LiveQASection() {
       qaClient.get('/live-qa/config/boards'),
       qaClient.get('/live-qa/config/parameters'),
       qaClient.get('/live-qa/config/prompt'),
-    ]).then(([bRes, pRes, prRes]) => {
+      qaClient.get('/live-qa/config/global'),
+    ]).then(([bRes, pRes, prRes, gRes]) => {
       setBoards(bRes.data);
       setParams(pRes.data);
       setPrompt(prRes.data.prompt_template);
       setOriginalPrompt(prRes.data.prompt_template);
+      setLiveGlobal(gRes.data);
     }).catch(err => console.error('Failed to load config:', err))
       .finally(() => setLoading(false));
   }, []);
@@ -399,8 +521,20 @@ function LiveQASection() {
     } finally { setPromptSaving(false); }
   };
 
+  const saveLiveGlobal = async () => {
+    setLiveGlobalSaving(true);
+    try {
+      const res = await qaClient.put('/live-qa/config/global', liveGlobal);
+      setLiveGlobal(res.data);
+      showToast('Global settings saved');
+    } catch (err) {
+      showToast(err?.response?.data?.detail || 'Failed to save', 'error');
+    } finally { setLiveGlobalSaving(false); }
+  };
+
   const tabs = [
     { key: 'boards',     label: 'Boards',     icon: '📋' },
+    { key: 'global',     label: 'Global',     icon: '⚙️' },
     { key: 'parameters', label: 'Parameters', icon: '🎯' },
     { key: 'prompt',     label: 'QA Prompt',  icon: '🤖' },
   ];
@@ -455,6 +589,29 @@ function LiveQASection() {
               placeholder="Enter board/team name exactly as in HaloPSA"
               className="flex-1 px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-text-primary text-sm placeholder:text-text-secondary/50 focus:outline-none focus:border-brand/50" />
             <button onClick={addBoard} className="px-5 py-2.5 rounded-xl bg-brand/90 hover:bg-brand text-white text-sm font-semibold transition-colors shrink-0">Add Board</button>
+          </div>
+        </div>
+      )}
+
+      {/* Global */}
+      {activeTab === 'global' && (
+        <div className="glass-panel p-6">
+          <h3 className="text-lg font-bold text-text-primary mb-1">Global Settings</h3>
+          <p className="text-text-secondary text-sm mb-6">Master toggles for the Live QA module features.</p>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between p-4 rounded-xl bg-white/5">
+              <div>
+                <p className="text-sm font-semibold text-text-primary">Upsell Detection</p>
+                <p className="text-xs text-text-secondary mt-0.5">Run AI upsell opportunity analysis during live QA scans. Disable to reduce API costs.</p>
+              </div>
+              <Toggle enabled={liveGlobal.upsell_enabled} onChange={v => setLiveGlobal(prev => ({ ...prev, upsell_enabled: v }))} />
+            </div>
+          </div>
+          <div className="flex justify-end mt-6">
+            <button onClick={saveLiveGlobal} disabled={liveGlobalSaving}
+              className="px-5 py-2 rounded-lg bg-brand/90 hover:bg-brand text-white text-sm font-semibold transition-colors disabled:opacity-40 flex items-center gap-2">
+              {liveGlobalSaving ? <><span className="animate-spin inline-block w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full" /> Saving...</> : 'Save Settings'}
+            </button>
           </div>
         </div>
       )}
