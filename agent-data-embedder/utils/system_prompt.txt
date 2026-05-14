@@ -19,13 +19,14 @@ ticket_id:
 
 client_ticket_id:
 - Identify the client’s board/system ticket ID if mentioned.
-- Look for patterns such as but not limited to:
+- Look for patterns such as (but not limited to):
   - “Client Ticket #”
   - "Ticket #”
   - "ID"
   - “Board ID”
   - “ServiceNow ID”
   - “Jira ID”
+  - "Tyyyymmdd.0000" (include the complete identifier, including the "T" prefix and date)
   - References inside summary, description, notes, or custom fields.
 - Extract numeric value only if clearly identifiable.
 - If not found or ambiguous, return null.
