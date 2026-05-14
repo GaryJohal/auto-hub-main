@@ -258,59 +258,61 @@ def _resolve_windows(
     )
 
 
-def _build_priority_sla_sql(client_name: str, window: DateWindow) -> str:
-    client = _escape_sql_literal(_canonicalize_client_name(client_name))
+def _build_priority_sla_sql(client_id: int, window: DateWindow) -> str:
     prev_start = window.previous_start.isoformat()
     prev_end_exclusive = window.previous_end_exclusive.isoformat()
     current_start = window.current_start.isoformat()
     current_end_exclusive = window.current_end_exclusive.isoformat()
+    sections = "'NOC RMM Urgent','NOC RMM Critical','ITBD Proactive Maintenance','Backups'"
 
     return (
-        "SELECT p.Priority, p.SLAType, p.client_name, p.PreviousQtrCount, "
-        "c.CurrentQuarterCount, p.TotalTickets as [previousQuarterTotalTickets], "
-        "c.TotalTickets as [currentQuarterTotalTickets] "
+        "SELECT p.Priority, p.SLAType, p.client_name, "
+        "p.PreviousQtrCount, c.CurrentQuarterCount, "
+        "p.TotalTickets AS previousQuarterTotalTickets, "
+        "c.TotalTickets AS currentQuarterTotalTickets "
         "FROM ( "
-        "SELECT f.seriousness AS Priority, 'Response SLA' AS SLAType, a.aareadesc as client_name, "
-        "SUM(CASE WHEN f.SLAresponseState = 'I' AND f.slastate is not null THEN 1 ELSE 0 END) AS PreviousQtrCount, "
-        "SUM(CASE WHEN f.slastate is not null THEN 1 ELSE 0 END ) as TotalTickets "
-        "FROM Faults f "
-        "LEFT JOIN Area a ON a.aarea = f.areaint "
-        f"WHERE f.dateoccured >= '{prev_start}' AND f.dateoccured < '{prev_end_exclusive}' "
-        "AND f.seriousness IN (1,2,3,4) AND f.SLAresponseState IN ('I','O') "
-        f"AND f.slastate IN ('I','O') AND a.aareadesc = '{client}' "
-        "GROUP BY f.seriousness, a.aareadesc "
+        "SELECT f.seriousness AS Priority, f.areaint AS areaint, "
+        "'Response SLA' AS SLAType, a.aareadesc AS client_name, "
+        "COUNT(CASE WHEN f.SLAresponseState = 'I' THEN 1 END) AS PreviousQtrCount, "
+        "COUNT(*) AS TotalTickets "
+        "FROM Faults f JOIN Area a ON a.aarea = f.areaint "
+        f"WHERE f.datecleared >= '{prev_start}' AND f.datecleared < '{prev_end_exclusive}' "
+        "AND f.STATUS IN (9,146) AND f.FexcludefromSLA = 0 "
+        f"AND f.sectio_ IN ({sections}) AND f.areaint = {client_id} "
+        "GROUP BY f.seriousness, a.aareadesc, f.areaint "
         "UNION ALL "
-        "SELECT f.seriousness AS Priority, 'Resolution SLA' AS SLAType, a.aareadesc as client_name, "
-        "SUM(CASE WHEN f.slastate = 'I' THEN 1 ELSE 0 END) AS PreviousQtrCount, "
-        "SUM(CASE WHEN f.slastate is not null THEN 1 ELSE 0 END ) as TotalTickets "
-        "FROM Faults f "
-        "LEFT JOIN Area a ON a.aarea = f.areaint "
-        f"WHERE f.dateoccured >= '{prev_start}' AND f.dateoccured < '{prev_end_exclusive}' "
-        "AND f.seriousness IN (1,2,3,4) AND f.SLAresponseState IN ('I','O') "
-        f"AND f.slastate IN ('I','O') AND a.aareadesc = '{client}' "
-        "GROUP BY f.seriousness, a.aareadesc "
+        "SELECT f.seriousness AS Priority, f.areaint AS areaint, "
+        "'Resolution SLA' AS SLAType, a.aareadesc AS client_name, "
+        "COUNT(CASE WHEN f.slastate = 'I' THEN 1 END) AS PreviousQtrCount, "
+        "COUNT(*) AS TotalTickets "
+        "FROM Faults f JOIN Area a ON a.aarea = f.areaint "
+        f"WHERE f.datecleared >= '{prev_start}' AND f.datecleared < '{prev_end_exclusive}' "
+        "AND f.STATUS IN (9,146) AND f.FexcludefromSLA = 0 "
+        f"AND f.sectio_ IN ({sections}) AND f.areaint = {client_id} "
+        "GROUP BY f.seriousness, a.aareadesc, f.areaint "
         ") p "
         "INNER JOIN ( "
-        "SELECT f.seriousness AS Priority, 'Response SLA' AS SLAType, a.aareadesc as client_name, "
-        "SUM(CASE WHEN f.SLAresponseState = 'I' AND f.slastate is not null THEN 1 ELSE 0 END) AS CurrentQuarterCount, "
-        "SUM(CASE WHEN f.slastate is not null THEN 1 ELSE 0 END ) as TotalTickets "
-        "FROM Faults f "
-        "LEFT JOIN Area a ON a.aarea = f.areaint "
-        f"WHERE f.dateoccured >= '{current_start}' AND f.dateoccured < '{current_end_exclusive}' "
-        "AND f.seriousness IN (1,2,3,4) AND f.SLAresponseState IN ('I','O') "
-        f"AND f.slastate IN ('I','O') AND a.aareadesc = '{client}' "
-        "GROUP BY f.seriousness, a.aareadesc "
+        "SELECT f.seriousness AS Priority, f.areaint AS areaint, "
+        "'Response SLA' AS SLAType, a.aareadesc AS client_name, "
+        "COUNT(CASE WHEN f.SLAresponseState = 'I' THEN 1 END) AS CurrentQuarterCount, "
+        "COUNT(*) AS TotalTickets "
+        "FROM Faults f JOIN Area a ON a.aarea = f.areaint "
+        f"WHERE f.datecleared >= '{current_start}' AND f.datecleared < '{current_end_exclusive}' "
+        "AND f.STATUS IN (9,146) AND f.FexcludefromSLA = 0 "
+        f"AND f.sectio_ IN ({sections}) AND f.areaint = {client_id} "
+        "GROUP BY f.seriousness, a.aareadesc, f.areaint "
         "UNION ALL "
-        "SELECT f.seriousness AS Priority, 'Resolution SLA' AS SLAType, a.aareadesc as client_name, "
-        "SUM(CASE WHEN f.slastate = 'I' THEN 1 ELSE 0 END) AS CurrentQuarterCount, "
-        "SUM(CASE WHEN f.slastate is not null THEN 1 ELSE 0 END ) as TotalTickets "
-        "FROM Faults f "
-        "LEFT JOIN Area a ON a.aarea = f.areaint "
-        f"WHERE f.dateoccured >= '{current_start}' AND f.dateoccured < '{current_end_exclusive}' "
-        "AND f.seriousness IN (1,2,3,4) AND f.SLAresponseState IN ('I','O') "
-        f"AND f.slastate IN ('I','O') AND a.aareadesc = '{client}' "
-        "GROUP BY f.seriousness, a.aareadesc "
-        ") c ON c.Priority = p.Priority AND c.SLAType = p.SLAType"
+        "SELECT f.seriousness AS Priority, f.areaint AS areaint, "
+        "'Resolution SLA' AS SLAType, a.aareadesc AS client_name, "
+        "COUNT(CASE WHEN f.slastate = 'I' THEN 1 END) AS CurrentQuarterCount, "
+        "COUNT(*) AS TotalTickets "
+        "FROM Faults f JOIN Area a ON a.aarea = f.areaint "
+        f"WHERE f.datecleared >= '{current_start}' AND f.datecleared < '{current_end_exclusive}' "
+        "AND f.STATUS IN (9,146) AND f.FexcludefromSLA = 0 "
+        f"AND f.sectio_ IN ({sections}) AND f.areaint = {client_id} "
+        "GROUP BY f.seriousness, a.aareadesc, f.areaint "
+        ") c ON c.Priority = p.Priority AND c.SLAType = p.SLAType "
+        "AND c.client_name = p.client_name AND c.areaint = p.areaint"
     )
 
 
@@ -676,9 +678,9 @@ async def priority_sla_tickets(
     force_refresh_auth: bool = False,
     use_cache: bool = False,
 ) -> Any:
-    canonical_client_name = _canonicalize_client_name(client_name)
+    client = _resolve_halo_client(client_name)
     report_url = _get_halo_report_url()
-    sql = _build_priority_sla_sql(canonical_client_name, window)
+    sql = _build_priority_sla_sql(client["id"], window)
     return await _execute_halo_sql_report(
         report_url,
         sql,
