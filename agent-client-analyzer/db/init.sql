@@ -65,7 +65,8 @@ INSERT INTO integration_definitions (name, display_name, supported_auth_types) V
     ('generic_rest',    'Generic REST API',     ARRAY['api_key', 'basic_auth', 'bearer_token', 'oauth2', 'no_auth']::auth_type[]),
     ('halo-psa',        'Halo PSA',             ARRAY['oauth2']::auth_type[]),
     ('connectwise',     'ConnectWise Manage',   ARRAY['api_key']::auth_type[]),
-    ('sharepoint',      'SharePoint',           ARRAY['oauth2']::auth_type[]);
+    ('sharepoint',      'SharePoint',           ARRAY['oauth2']::auth_type[]),
+    ('nable_ncentral', 'N-able N-central',     ARRAY['bearer_token']::auth_type[]);
 
 -- One integration instance per agent (an agent may have multiple integrations)
 CREATE TABLE agent_integrations (
@@ -197,6 +198,13 @@ VALUES
     (
         (SELECT id FROM integration_definitions WHERE name = 'halo-psa'),
         'integrations/halopsa',
+        TRUE,
+        TRUE,
+        '%Y-%m-%d'
+    ),
+    (
+        (SELECT id FROM integration_definitions WHERE name = 'nable_ncentral'),
+        'integrations/nable',
         TRUE,
         TRUE,
         '%Y-%m-%d'

@@ -11,7 +11,8 @@ export default function IntegrationsTab({
   const availableTools = [
     { name: 'Halo PSA', id: 'halo-psa', icon: 'https://usehalo.com/wp-content/uploads/2024/05/HaloPSA_RZ_SVG.svg' },
     { name: 'ConnectWise Manage', id: 'connectwise', icon: 'https://www.connectwise.com/globalassets/media/logos/company-logos/connectwise-horiz-master.png' },
-    { name: 'SharePoint', id: 'sharepoint', icon: 'https://res-1.cdn.office.net/files/fabric-cdn-prod_20251008.001/assets/brand-icons/product/svg/sharepoint_48x1.svg' }
+    { name: 'SharePoint', id: 'sharepoint', icon: 'https://res-1.cdn.office.net/files/fabric-cdn-prod_20251008.001/assets/brand-icons/product/svg/sharepoint_48x1.svg' },
+    { name: 'N-able N-central', id: 'nable', icon: null }
   ];
 
   return (

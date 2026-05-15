@@ -33,9 +33,7 @@ function App() {
 
               {/* Generic Agent Settings — must come BEFORE wildcard agent routes */}
               {/* Note: agent-digital-qa has its own settings page, so we exclude it here */}
-              <Route path="agents/agent-client-analyzer/settings" element={<AgentSettingsPage />} />
-              <Route path="agents/agent-digital-qbr/settings" element={<AgentSettingsPage />} />
-              <Route path="agents/agent-project-manager/settings" element={<AgentSettingsPage />} />
+              <Route path="agents/:agentName/settings" element={<AgentSettingsPage />} />
 
               {/* Agent Feature Modules (To be configured per agent) */}
               <Route path="agents/agent-client-analyzer/*" element={<ClientAnalyzerRoutes />} />

@@ -92,9 +92,11 @@ def register_integration_tools():
                         SELECT s.id 
                         FROM agent_client_analyzer.integration_sources s
                         JOIN agent_client_analyzer.integration_definitions d ON s.integration_definition_id = d.id
-                        WHERE d.name = %s OR REPLACE(d.name, '-', '') = %s;
+                        WHERE d.name = %s
+                           OR REPLACE(REPLACE(d.name, '-', ''), '_', '') = %s
+                           OR split_part(s.integration_path, '/', array_length(string_to_array(s.integration_path, '/'), 1)) = %s;
                         """
-                        cur.execute(lookup_query, (slug, slug))
+                        cur.execute(lookup_query, (slug, slug, slug))
                         source_row = cur.fetchone()
                         
                         if not source_row:

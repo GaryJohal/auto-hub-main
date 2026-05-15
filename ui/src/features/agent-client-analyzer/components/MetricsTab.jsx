@@ -7,6 +7,8 @@ const analyzerClient = createAgentClient('agent-client-analyzer');
 export default function MetricsTab() {
   const [metrics, setMetrics] = useState([]);
   const [tools, setTools] = useState([]);
+  const [sources, setSources] = useState([]);
+  const [selectedSourceId, setSelectedSourceId] = useState(null);
   
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncLogs, setSyncLogs] = useState(null);
@@ -39,7 +41,7 @@ export default function MetricsTab() {
 
   useEffect(() => {
     fetchMetrics();
-    fetchTools();
+    fetchSources();
   }, []);
 
   const fetchMetrics = async () => {
@@ -51,9 +53,37 @@ export default function MetricsTab() {
     }
   };
 
-  const fetchTools = async () => {
+  const fetchSources = async () => {
     try {
-      const res = await analyzerClient.get('/api/proxy/integration-tools/');
+      const res = await analyzerClient.get('/api/proxy/integration-sources/');
+      const sourceList = res.data || [];
+      setSources(sourceList);
+
+      let defaultSource = sourceList.find(src => src.name === 'nable_ncentral');
+      if (!defaultSource) {
+        defaultSource = sourceList.find(src => String(src.display_name).toLowerCase().includes('n-able'));
+      }
+      if (!defaultSource && sourceList.length > 0) {
+        defaultSource = sourceList[0];
+      }
+
+      if (defaultSource) {
+        setSelectedSourceId(defaultSource.id);
+        fetchTools(defaultSource.id);
+      }
+    } catch (err) {
+      console.error("Failed to fetch integration sources:", err);
+      fetchTools();
+    }
+  };
+
+  const fetchTools = async (sourceId = selectedSourceId) => {
+    try {
+      let url = '/api/proxy/integration-tools/';
+      if (sourceId) {
+        url += `?source_id=${encodeURIComponent(sourceId)}`;
+      }
+      const res = await analyzerClient.get(url);
       setTools(res.data);
     } catch (err) {
       console.error("Failed to fetch tools:", err);
@@ -66,7 +96,7 @@ export default function MetricsTab() {
     try {
       const res = await analyzerClient.post('/api/proxy/integration-tools/sync');
       setSyncLogs(res.data.logs || "Sync complete, no logs returned.");
-      fetchTools(); // Refresh the list
+      fetchTools(selectedSourceId); // Refresh the list
     } catch (err) {
       console.error("Failed to sync tools:", err);
       const errorText = err.response?.data?.detail || err.response?.data?.logs || err.message;
@@ -74,6 +104,12 @@ export default function MetricsTab() {
     } finally {
       setIsSyncing(false);
     }
+  };
+
+  const handleSourceChange = (event) => {
+    const sourceId = event.target.value;
+    setSelectedSourceId(sourceId);
+    fetchTools(sourceId);
   };
 
   const handleCreateMetric = async (e) => {
@@ -447,19 +483,37 @@ export default function MetricsTab() {
 
         {/* RIGHT COLUMN: Integration Tools */}
         <div className="flex flex-col gap-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Terminal className="text-brand" size={24} />
-              <h2 className="text-xl font-semibold text-text-primary">Integration Tools</h2>
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Terminal className="text-brand" size={24} />
+                <h2 className="text-xl font-semibold text-text-primary">Integration Tools</h2>
+              </div>
+              <button
+                onClick={syncTools}
+                disabled={isSyncing}
+                className="btn-primary py-2 px-4 flex items-center gap-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <RefreshCw size={16} className={isSyncing ? "animate-spin" : ""} /> 
+                {isSyncing ? 'Syncing...' : 'Sync Scripts Now'}
+              </button>
             </div>
-            <button
-              onClick={syncTools}
-              disabled={isSyncing}
-              className="btn-primary py-2 px-4 flex items-center gap-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <RefreshCw size={16} className={isSyncing ? "animate-spin" : ""} /> 
-              {isSyncing ? 'Syncing...' : 'Sync Scripts Now'}
-            </button>
+            {sources.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium text-text-secondary">Integration Source</label>
+                <select
+                  className="input-glass max-w-xs"
+                  value={selectedSourceId || ''}
+                  onChange={handleSourceChange}
+                >
+                  {sources.map(source => (
+                    <option key={source.id} value={source.id}>
+                      {source.display_name || source.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           {/* Sync Terminal Block */}
